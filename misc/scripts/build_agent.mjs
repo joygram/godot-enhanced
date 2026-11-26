@@ -6,7 +6,7 @@
 //        → 로그 스트림, 끝줄 "@@FILES <json>"
 //      GET /result/<job>, /log/<job>, /files/<job>/<파일>, /status
 import { spawn, spawnSync } from "node:child_process";
-import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, statSync, copyFileSync, writeFileSync } from "node:fs";
+import { createReadStream, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, copyFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join, resolve } from "node:path";
 import { cpus, freemem, homedir, hostname, loadavg, totalmem, uptime } from "node:os";
@@ -23,6 +23,10 @@ const self = fileURLToPath(import.meta.url);
 const selfSource = readFileSync(self, "utf8");
 let busy = false;
 let current = null; // { job, child }
+// /exec 미러와 허용 도구
+const mirrorRoot = resolve(process.env.BUILD_AGENT_MIRROR || join(homedir(), "agent-mirror"));
+mkdirSync(mirrorRoot, { recursive: true });
+const EXEC_TOOLS = ["cmake", "g++", "clang++", "python3", "node"];
 
 // 단계별 시간 제한 (초): 빌드 BUILD_AGENT_BUILD_TIMEOUT 기본 7200, 검사 BUILD_AGENT_CHECK_TIMEOUT 기본 1800
 const sh = (script, log, seconds = 7200) => new Promise((done) => {
@@ -78,6 +82,53 @@ createServer(async (req, res) => {
 		const file = join(out, job, kind === "result" ? "result.json" : "log.txt");
 		if (!existsSync(file)) { res.writeHead(kind === "result" && existsSync(join(out, job)) ? 202 : 404).end(); return; }
 		createReadStream(file).pipe(res);
+		return;
+	}
+	// 원격 실행 (다른 저장소의 검사, 예: DeukPack serializer-gate 의 linux 빌드와 실행)
+	//   POST /exec?root=<미러 상대 경로>&cwd=<미러 상대 경로>&argv=<JSON 배열>  본문 = root 아래 파일 tar.gz (없으면 빈 본문)
+	//   → JSON { code, stdout, stderr, changed: <실행 중 바뀐 파일 tar.gz base64, build* 폴더 제외> }
+	//   미러 = ~/agent-mirror. argv[0] = 허용 도구(cmake, g++, clang++, python3, node) 또는 미러 안 실행 파일만
+	//   GET /exec-root → 미러 절대 경로
+	if (url.pathname === "/exec-root") { res.end(mirrorRoot); return; }
+	if (req.method === "POST" && url.pathname === "/exec") {
+		if (busy) { res.writeHead(409).end("busy"); return; }
+		const clean = (p) => (p || "").replace(/\\/g, "/").replace(/^\/+/, "");
+		const rel = clean(url.searchParams.get("root"));
+		const cwdRel = clean(url.searchParams.get("cwd") || rel);
+		let argv;
+		try { argv = JSON.parse(url.searchParams.get("argv") || "[]"); } catch { argv = []; }
+		const inside = (p) => { const r = resolve(mirrorRoot, p); return r === mirrorRoot || r.startsWith(mirrorRoot + "/"); };
+		const tool = argv[0];
+		const allowed = typeof tool === "string" && (EXEC_TOOLS.includes(tool) || (tool.startsWith(mirrorRoot + "/") && inside(tool)));
+		if (!rel || /(^|\/)\.\.(\/|$)/.test(rel + "/" + cwdRel) || !Array.isArray(argv) || !argv.every((a) => typeof a === "string") || !allowed) {
+			res.writeHead(400).end("bad exec request");
+			return;
+		}
+		busy = true;
+		current = { job: `exec-${Date.now()}`, child: null };
+		try {
+			const base = resolve(mirrorRoot, rel);
+			mkdirSync(base, { recursive: true });
+			const incoming = join(mirrorRoot, `.in-${process.pid}-${Date.now()}.tar.gz`);
+			await new Promise((done) => req.pipe(createWriteStream(incoming)).on("finish", done));
+			if (statSync(incoming).size > 0) spawnSync("tar", ["-xzf", incoming, "-C", base]);
+			rmSync(incoming, { force: true });
+			const marker = join(mirrorRoot, `.mark-${process.pid}-${Date.now()}`);
+			writeFileSync(marker, "");
+			const run = spawnSync(tool, argv.slice(1), { cwd: resolve(mirrorRoot, cwdRel), encoding: "utf8", maxBuffer: 512 * 1024 * 1024,
+				timeout: Number(process.env.BUILD_AGENT_EXEC_TIMEOUT || 3600) * 1000 });
+			// 실행 중 바뀐 파일만 돌려줌 (빌드 폴더 제외: 호출자는 결과 파일만 읽음)
+			const list = spawnSync("bash", ["-lc", `cd "${base}" && find . -type f -newer "${marker}" -not -path '*/build*/*' -print0 | tar --null -T - -czf - | base64 -w0`],
+				{ encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
+			rmSync(marker, { force: true });
+			res.setHeader("Content-Type", "application/json");
+			res.end(JSON.stringify({ code: run.error ? -1 : run.status, stdout: run.stdout ?? "", stderr: `${run.stderr ?? ""}${run.error ? String(run.error) : ""}`, changed: list.stdout.trim() }));
+		} catch (e) {
+			res.writeHead(500).end(String(e));
+		} finally {
+			busy = false;
+			current = null;
+		}
 		return;
 	}
 	if (req.method !== "POST" || url.pathname !== "/build") { res.writeHead(404).end(); return; }
