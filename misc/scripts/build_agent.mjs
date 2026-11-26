@@ -85,7 +85,7 @@ createServer(async (req, res) => {
 		return;
 	}
 	// 원격 실행 (다른 저장소의 검사, 예: DeukPack serializer-gate 의 linux 빌드와 실행)
-	//   POST /exec?root=<미러 상대 경로>&cwd=<미러 상대 경로>&argv=<JSON 배열>  본문 = root 아래 파일 tar.gz (없으면 빈 본문)
+	//   POST /exec?root=<미러 상대 경로>&cwd=<미러 상대 경로>&argv=<JSON 배열>[&fresh=1]  본문 = root 아래 파일 tar.gz (없으면 빈 본문)
 	//   → JSON { code, stdout, stderr, changed: <실행 중 바뀐 파일 tar.gz base64, build* 폴더 제외> }
 	//   미러 = ~/agent-mirror. argv[0] = 허용 도구(cmake, g++, clang++, python3, node) 또는 미러 안 실행 파일만
 	//   GET /exec-root → 미러 절대 경로
@@ -108,6 +108,8 @@ createServer(async (req, res) => {
 		current = { job: `exec-${Date.now()}`, child: null };
 		try {
 			const base = resolve(mirrorRoot, rel);
+			// fresh=1: 이전 실행이 남긴 파일 없이 받은 그대로 시작
+			if (url.searchParams.get("fresh") === "1") rmSync(base, { recursive: true, force: true });
 			mkdirSync(base, { recursive: true });
 			const incoming = join(mirrorRoot, `.in-${process.pid}-${Date.now()}.tar.gz`);
 			await new Promise((done) => req.pipe(createWriteStream(incoming)).on("finish", done));
