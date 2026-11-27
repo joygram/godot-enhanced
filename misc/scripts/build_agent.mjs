@@ -26,7 +26,7 @@ let current = null; // { job, child }
 // /exec 미러와 허용 도구
 const mirrorRoot = resolve(process.env.BUILD_AGENT_MIRROR || join(homedir(), "agent-mirror"));
 mkdirSync(mirrorRoot, { recursive: true });
-const EXEC_TOOLS = ["cmake", "g++", "clang++", "python3", "node"];
+const EXEC_TOOLS = ["cmake", "g++", "clang++", "python3", "node", "cargo"];
 
 // 단계별 시간 제한 (초): 빌드 BUILD_AGENT_BUILD_TIMEOUT 기본 7200, 검사 BUILD_AGENT_CHECK_TIMEOUT 기본 1800
 const sh = (script, log, seconds = 7200) => new Promise((done) => {
