@@ -3030,6 +3030,8 @@ Error _parse_resource_dummy(void *p_data, VariantParser::Stream *p_stream, Ref<R
 	return OK;
 }
 
+static bool _apply_project_icon();
+
 Error Main::setup2(bool p_show_boot_logo) {
 	GodotProfileZone("setup2");
 	OS::get_singleton()->benchmark_begin_measure("Startup", "Main::Setup2");
@@ -3652,6 +3654,10 @@ Error Main::setup2(bool p_show_boot_logo) {
 		GLOBAL_DEF(PropertyInfo(Variant::STRING, "application/config/macos_native_icon", PROPERTY_HINT_FILE, "*.icns"), String());
 		GLOBAL_DEF(PropertyInfo(Variant::STRING, "application/config/windows_native_icon", PROPERTY_HINT_FILE, "*.ico"), String());
 
+		if (!editor && !project_manager) {
+			_apply_project_icon();
+		}
+
 		MAIN_PRINT("Main: Touch Input");
 
 		Input *id = Input::get_singleton();
@@ -3918,6 +3924,55 @@ Error Main::setup2(bool p_show_boot_logo) {
 	return OK;
 }
 
+// Window icon from the project settings.
+// Runs right after the boot splash (so the window does not keep the engine icon while the
+// main scene loads) and again from Main::start() for anything that could not be applied yet:
+// image loaders registered at scene level (SVG, ...) are not available during the splash.
+// Returns true once the icon is settled.
+static bool project_icon_applied = false;
+
+static bool _apply_project_icon() {
+	if (project_icon_applied) {
+		return true;
+	}
+	DisplayServer *ds = DisplayServer::get_singleton();
+
+#ifdef MACOS_ENABLED
+#ifndef TOOLS_ENABLED
+	if ((FileAccess::exists(OS::get_singleton()->get_bundle_resource_dir().path_join("Assets.car")) && !OS::get_singleton()->get_bundle_icon_name().is_empty()) || (!OS::get_singleton()->get_bundle_icon_path().is_empty())) {
+		project_icon_applied = true; // Bundle has embedded icon, do not override with project icon.
+		return true;
+	}
+#endif
+	String mac_icon_path = GLOBAL_GET("application/config/macos_native_icon");
+	if (ds->has_feature(DisplayServerEnums::FEATURE_NATIVE_ICON) && !mac_icon_path.is_empty()) {
+		ds->set_native_icon(mac_icon_path);
+		project_icon_applied = true;
+		return true;
+	}
+#endif
+
+#ifdef WINDOWS_ENABLED
+	String win_icon_path = GLOBAL_GET("application/config/windows_native_icon");
+	if (ds->has_feature(DisplayServerEnums::FEATURE_NATIVE_ICON) && !win_icon_path.is_empty()) {
+		ds->set_native_icon(win_icon_path);
+		project_icon_applied = true;
+		return true;
+	}
+#endif
+
+	String icon_path = GLOBAL_GET("application/config/icon");
+	if (ds->has_feature(DisplayServerEnums::FEATURE_ICON) && !icon_path.is_empty() && ImageLoader::recognize(icon_path.get_extension()).is_valid()) {
+		Ref<Image> icon;
+		icon.instantiate();
+		if (ImageLoader::load_image(icon_path, icon) == OK) {
+			ds->set_icon(icon);
+			project_icon_applied = true;
+		}
+	}
+	return project_icon_applied;
+}
+
 void Main::setup_boot_logo() {
 	GodotProfileZone("setup_boot_logo");
 	MAIN_PRINT("Main: Load Boot Image");
@@ -4016,7 +4071,7 @@ int Main::start() {
 
 	ERR_FAIL_COND_V(!_start_success, EXIT_FAILURE);
 
-	bool has_icon = false;
+	bool has_icon = project_icon_applied;
 	String positional_arg;
 	String game_path;
 	String script;
@@ -4767,36 +4822,7 @@ int Main::start() {
 				ERR_FAIL_NULL_V_MSG(scene, EXIT_FAILURE, "Failed loading scene: " + local_game_path + ".");
 				sml->add_current_scene(scene);
 
-#ifdef MACOS_ENABLED
-#ifndef TOOLS_ENABLED
-				if ((FileAccess::exists(OS::get_singleton()->get_bundle_resource_dir().path_join("Assets.car")) && !OS::get_singleton()->get_bundle_icon_name().is_empty()) || (!OS::get_singleton()->get_bundle_icon_path().is_empty())) {
-					has_icon = true; // Bundle has embedded icon, do not override with project icon.
-				}
-#endif
-				String mac_icon_path = GLOBAL_GET("application/config/macos_native_icon");
-				if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_NATIVE_ICON) && !mac_icon_path.is_empty() && !has_icon) {
-					DisplayServer::get_singleton()->set_native_icon(mac_icon_path);
-					has_icon = true;
-				}
-#endif
-
-#ifdef WINDOWS_ENABLED
-				String win_icon_path = GLOBAL_GET("application/config/windows_native_icon");
-				if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_NATIVE_ICON) && !win_icon_path.is_empty()) {
-					DisplayServer::get_singleton()->set_native_icon(win_icon_path);
-					has_icon = true;
-				}
-#endif
-
-				String icon_path = GLOBAL_GET("application/config/icon");
-				if (DisplayServer::get_singleton()->has_feature(DisplayServerEnums::FEATURE_ICON) && !icon_path.is_empty() && !has_icon) {
-					Ref<Image> icon;
-					icon.instantiate();
-					if (ImageLoader::load_image(icon_path, icon) == OK) {
-						DisplayServer::get_singleton()->set_icon(icon);
-						has_icon = true;
-					}
-				}
+				has_icon = _apply_project_icon();
 			}
 
 			OS::get_singleton()->benchmark_end_measure("Startup", "Load Game");
