@@ -71,6 +71,8 @@ ls -la "$work/$name.zip"
 if [ -z "${NO_UPLOAD:-}" ]; then
 	gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" -R "$repo" --target "$(git rev-parse HEAD)" \
 		--title "C# web export kit $version (godot-enhanced)" --notes "C# (.NET 11) editor + GodotSharp + NuGet + web templates, per platform." || true
-	gh release upload "$tag" -R "$repo" "$work/$name.zip" --clobber
+	# GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
+	upload_retry() { local i; for i in 1 2 3 4 5 6; do gh release upload "$@" --clobber && return 0; echo "[release] 업로드 실패 ($i/6)" >&2; sleep 5; done; return 1; }
+upload_retry "$tag" -R "$repo" "$work/$name.zip"
 	echo "✔ 올림: $tag/$name.zip"
 fi

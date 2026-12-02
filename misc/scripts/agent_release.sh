@@ -32,5 +32,7 @@ ls "$out"/* >/dev/null 2>&1 || { echo "[release] 올릴 산출물 없음"; exit 
 repo="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##')"
 gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" -R "$repo" --target "$sha" \
 	--title "$kind $version (godot-enhanced)" --notes "godot-enhanced $version — $kind." || true
-gh release upload "$tag" -R "$repo" "$out"/* --clobber
+# GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
+upload_retry() { local i; for i in 1 2 3 4 5 6; do gh release upload "$@" --clobber && return 0; echo "[release] 업로드 실패 ($i/6)" >&2; sleep 5; done; return 1; }
+upload_retry "$tag" -R "$repo" "$out"/*
 echo "[release] ✔ $tag ← $(ls "$out" | tr '\n' ' ') ($host, ${sha:0:10})"
