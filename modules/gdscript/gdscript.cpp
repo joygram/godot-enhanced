@@ -55,7 +55,9 @@
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
 #include "core/core_constants.h"
+#include "core/io/dir_access.h"
 #include "core/io/file_access.h"
+#include "core/io/marshalls.h"
 #include "scene/resources/packed_scene.h"
 #include "scene/scene_string_names.h"
 
@@ -781,6 +783,185 @@ void GDScript::_restore_old_static_data() {
 
 #endif
 
+// godot-enhanced: prebuilt cache for source runs (patches/gdscript-dev-cache.md).
+// A project run from .gd sources parses, analyzes and compiles every script at each start.
+// With debug/gdscript/prebuilt_cache the compiled class tree (GDScriptPrebuild) is kept in
+// <project data>/gdscript_prebuilt and applied on the next run, as long as the script and every
+// script its compiled result depends on are unchanged. Anything else falls back to compiling.
+namespace GDScriptDevCache {
+static const uint32_t MAGIC = 0x43444447; // "GDDC"
+static const uint32_t VERSION = 1;
+static const uint32_t NOT_STORABLE = 0xFFFFFFFF; // In place of the dependency count: compiled result cannot be stored.
+static Mutex mutex;
+static HashMap<String, uint64_t> source_hashes; // Script path → hash of its file.
+static HashMap<String, HashSet<String>> closures; // Script path → every script it depends on.
+static int enabled = -1;
+
+static bool usable(const String &p_path) {
+#ifdef TOOLS_ENABLED
+	if (p_path.is_empty() || !p_path.begins_with("res://") || p_path.contains("::") || p_path.get_extension() != "gd") {
+		return false;
+	}
+	// Not inside the editor: scripts are edited and reloaded there, and docs come from the parser.
+	if (Engine::get_singleton()->is_editor_hint() || Engine::get_singleton()->is_project_manager_hint()) {
+		return false;
+	}
+	MutexLock lock(mutex);
+	if (enabled == -1) {
+		enabled = bool(GLOBAL_GET("debug/gdscript/prebuilt_cache")) ? 1 : 0;
+	}
+	return enabled == 1;
+#else
+	return false; // Exports ship prebuilt scripts (script_export_mode).
+#endif
+}
+
+static String file_for(const String &p_path) {
+	return ProjectSettings::get_singleton()->get_project_data_path().path_join("gdscript_prebuilt").path_join(p_path.md5_text() + ".gdpc");
+}
+
+// Hash of the script file on disk. One definition for a script and for its dependencies, whether
+// they are loaded yet or not. p_refresh reads the file again (the script is being reloaded).
+static uint64_t source_hash(const String &p_path, bool p_refresh = false) {
+	if (!p_refresh) {
+		MutexLock lock(mutex);
+		if (const uint64_t *known = source_hashes.getptr(p_path)) {
+			return *known;
+		}
+	}
+	const Vector<uint8_t> bytes = FileAccess::exists(p_path) ? FileAccess::get_file_as_bytes(p_path) : Vector<uint8_t>();
+	const uint64_t hash = (uint64_t(hash_murmur3_buffer(bytes.ptr(), bytes.size(), 0x9747b28c)) << 32) | hash_murmur3_buffer(bytes.ptr(), bytes.size(), 0x1b873593);
+	MutexLock lock(mutex);
+	source_hashes[p_path] = hash;
+	return hash;
+}
+
+// The stored compiled result, or empty when there is none or something it depends on changed.
+// r_not_storable: this very source is known not to be storable, no point in trying again.
+static Vector<uint8_t> load(const String &p_path, uint64_t p_hash, bool &r_not_storable) {
+	const String cache_file = file_for(p_path);
+	if (!FileAccess::exists(cache_file)) {
+		return Vector<uint8_t>();
+	}
+	const Vector<uint8_t> file = FileAccess::get_file_as_bytes(cache_file);
+	const int size = file.size();
+	const uint8_t *data = file.ptr();
+	if (size < 20 || decode_uint32(data) != MAGIC || decode_uint32(data + 4) != VERSION || decode_uint64(data + 8) != p_hash) {
+		return Vector<uint8_t>();
+	}
+	int at = 16;
+	const uint32_t count = decode_uint32(data + at);
+	at += 4;
+	if (count == NOT_STORABLE) {
+		r_not_storable = true;
+		return Vector<uint8_t>();
+	}
+	HashSet<String> closure;
+	for (uint32_t i = 0; i < count; i++) {
+		if (at + 4 > size) {
+			return Vector<uint8_t>();
+		}
+		const uint32_t length = decode_uint32(data + at);
+		at += 4;
+		if (at + int(length) + 8 > size) {
+			return Vector<uint8_t>();
+		}
+		const String dependency = String::utf8(reinterpret_cast<const char *>(data + at), length);
+		at += length;
+		if (decode_uint64(data + at) != source_hash(dependency)) {
+			print_verbose(vformat("GDScript prebuilt cache: %s stale (%s changed).", p_path, dependency));
+			return Vector<uint8_t>();
+		}
+		at += 8;
+		closure.insert(dependency);
+	}
+	{
+		MutexLock lock(mutex);
+		closures[p_path] = closure;
+	}
+	return file.slice(at);
+}
+
+static void store(const GDScript *p_script, const String &p_path, uint64_t p_hash) {
+	// Every script the compiled result depends on, directly or through another script.
+	// A dependency whose own set is already known (compiled or applied earlier) is not walked again.
+	HashSet<String> closure;
+	LocalVector<String> pending;
+	pending.push_back(p_path);
+	while (!pending.is_empty()) {
+		const String current = pending[pending.size() - 1];
+		pending.remove_at(pending.size() - 1);
+		HashSet<String> next;
+		bool known = false;
+		if (current != p_path) {
+			MutexLock lock(mutex);
+			if (const HashSet<String> *stored = closures.getptr(current)) {
+				known = true;
+				for (const String &dependency : *stored) {
+					if (dependency != p_path) {
+						closure.insert(dependency);
+					}
+				}
+			}
+		}
+		if (known) {
+			continue;
+		}
+		next = GDScript::get_compile_dependencies(current);
+		for (const String &dependency : next) {
+			if (dependency != p_path && !closure.has(dependency)) {
+				closure.insert(dependency);
+				pending.push_back(dependency);
+			}
+		}
+	}
+	{
+		MutexLock lock(mutex);
+		closures[p_path] = closure;
+	}
+
+	String error;
+	const Vector<uint8_t> blob = GDScriptPrebuild::save(p_script, error);
+	if (blob.is_empty()) {
+		print_verbose(vformat("GDScript prebuilt cache: %s not stored (%s).", p_path, error));
+	}
+
+	const String file = file_for(p_path);
+	DirAccess::make_dir_recursive_absolute(file.get_base_dir());
+	Ref<FileAccess> out = FileAccess::open(file, FileAccess::WRITE);
+	if (out.is_null()) {
+		return;
+	}
+	out->store_32(MAGIC);
+	out->store_32(VERSION);
+	out->store_64(p_hash);
+	if (blob.is_empty()) {
+		out->store_32(NOT_STORABLE);
+		return;
+	}
+	out->store_32(closure.size());
+	for (const String &dependency : closure) {
+		const CharString utf8 = dependency.utf8();
+		out->store_32(utf8.length());
+		out->store_buffer(reinterpret_cast<const uint8_t *>(utf8.get_data()), utf8.length());
+		out->store_64(source_hash(dependency));
+	}
+	out->store_buffer(blob.ptr(), blob.size());
+}
+} // namespace GDScriptDevCache
+
+HashSet<String> GDScript::get_compile_dependencies(const String &p_path) {
+	MutexLock lock(GDScriptCache::singleton->mutex);
+	const HashMap<String, HashSet<String>>::ConstIterator direct = GDScriptCache::singleton->dependencies.find(p_path);
+	HashSet<String> result;
+	if (direct) {
+		for (const String &dependency : direct->value) {
+			result.insert(dependency);
+		}
+	}
+	return result;
+}
+
 Error GDScript::reload(bool p_keep_state) {
 	if (reloading) {
 		return OK;
@@ -869,6 +1050,18 @@ Error GDScript::reload(bool p_keep_state) {
 	if (!prebuilt.is_empty()) {
 		GDScriptTimings::Stage timing(&GDScriptTimings::prebuild_us);
 		prebuilt_applied = GDScriptPrebuild::apply(this, prebuilt) == OK;
+	}
+	// Source run: the compiled result kept from an earlier run, if nothing it depends on changed.
+	const bool dev_cache = prebuilt.is_empty() && binary_tokens.is_empty() && GDScriptDevCache::usable(path);
+	uint64_t dev_cache_hash = 0;
+	bool dev_cache_not_storable = false;
+	if (dev_cache) {
+		dev_cache_hash = GDScriptDevCache::source_hash(path, true);
+		const Vector<uint8_t> cached = GDScriptDevCache::load(path, dev_cache_hash, dev_cache_not_storable);
+		if (!cached.is_empty()) {
+			GDScriptTimings::Stage timing(&GDScriptTimings::prebuild_us);
+			prebuilt_applied = GDScriptPrebuild::apply(this, cached) == OK;
+		}
 	}
 	if (!prebuilt_applied) {
 	GDScriptParser parser;
@@ -981,6 +1174,10 @@ Error GDScript::reload(bool p_keep_state) {
 		update_exports();
 	}
 #endif
+
+	if (dev_cache && !prebuilt_applied && !dev_cache_not_storable) {
+		GDScriptDevCache::store(this, path, dev_cache_hash);
+	}
 
 	reloading = false;
 	return OK;
@@ -2967,6 +3164,7 @@ GDScriptLanguage::GDScriptLanguage() {
 	track_call_stack = true;
 	track_locals = track_locals || EngineDebugger::is_active();
 
+	GLOBAL_DEF("debug/gdscript/prebuilt_cache", false);
 	GLOBAL_DEF("debug/gdscript/warnings/enable", true);
 
 	GLOBAL_DEF(PropertyInfo(Variant::DICTIONARY,

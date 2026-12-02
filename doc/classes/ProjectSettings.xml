@@ -581,6 +581,10 @@
 		<member name="debug/gdscript/warnings/empty_file" type="int" setter="" getter="" default="1">
 			When set to [b]Warn[/b] or [b]Error[/b], produces a warning or an error respectively when an empty file is parsed.
 		</member>
+		<member name="debug/gdscript/prebuilt_cache" type="bool" setter="" getter="" default="false">
+			If [code]true[/code], a project run from [code].gd[/code] sources keeps the compiled result of each script in the project data folder ([code]gdscript_prebuilt[/code]) and applies it on the next run instead of parsing, analyzing and compiling again. A stored result is used only while the script file and every script it was compiled against are unchanged.
+			[b]Note:[/b] Only used when running the project with an editor build, not inside the editor and not in exported projects (see the script export mode for those).
+		</member>
 		<member name="debug/gdscript/warnings/enable" type="bool" setter="" getter="" default="true">
 			If [code]true[/code], enables specific GDScript warnings (see [code]debug/gdscript/warnings/*[/code] settings). If [code]false[/code], disables all GDScript warnings.
 		</member>
