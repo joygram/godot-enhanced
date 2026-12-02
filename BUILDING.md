@@ -118,5 +118,8 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 - 우선순위: 환경 변수 → `.env` → `~/.config/godot-enhanced/agents.json`
 - 토큰 = 에이전트 쪽 `~/.config/godot-enhanced/agent.env` 의 `BUILD_AGENT_TOKEN`
 - 에이전트 설치: `curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/misc/scripts/setup_build_agent.sh | bash`
-- macOS 에이전트 = 로그인 세션 LaunchAgent → 재부팅 후 로그인해야 뜸
+- macOS 에이전트 = launchd 데몬 (`/Library/LaunchDaemons`) → 부팅 때 시작, 로그인 불필요. 설치 때 sudo 한 번
+- 기존 로그인 세션 에이전트 → 설치 명령 재실행으로 데몬 전환. sudo 없이 두려면 `BUILD_AGENT_LOGIN_ONLY=1`
+- 에이전트 주소가 Tailscale 이면 Tailscale 도 시스템 데몬으로 떠야 로그인 없이 닿음
+- 맥 에이전트 불통 시 = CI 로 맥만: `gh workflow run enhanced_editor_release.yml -f platforms=macos` (C# = `enhanced_dotnet_release.yml`)
 - 릴리스 노트·로그에 주소 안 남김 (노트 = "Built on a build agent")
