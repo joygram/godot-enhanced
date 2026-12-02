@@ -10,7 +10,8 @@
 - 메인 창 크기, 위치, 모드 → `user://window_geometry.cfg` (변경 뒤 0.5초 안정 시 저장)
 - `Main::setup` 이 창 생성 전에 읽어 생성 인자로 넘김 → 스플래시부터 저장된 자리
 - 화면보다 큰 저장값 = 생성 직후 비율 유지 축소 (`_window_geometry_after_create`)
-- 명령줄 창 옵션 우선. 최대화, 전체 화면 = 모드만 갱신, 창 크기 보존
+- 명령줄 창 옵션(`--resolution`, `--position`, `--screen`, 창 모드) 또는 `--script` 실행 = 기억을 쓰지도 덮어쓰지도 않음
+- 최대화, 전체 화면 = 모드만 갱신, 창 크기 보존
 
 ## follow_content_aspect
 

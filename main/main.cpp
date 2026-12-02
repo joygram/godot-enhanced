@@ -2761,8 +2761,13 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 		}
 		window_mode = (DisplayServerEnums::WindowMode)(GLOBAL_GET("display/window/size/mode").operator int());
 
-		window_geometry.usable = !editor && !project_manager && init_embed_parent_window_id == 0;
-		if (window_geometry.usable && !force_res && bool(GLOBAL_GET("display/window/size/remember"))) {
+		// Only a plain game run owns the remembered window. A run that sets its window on the
+		// command line or runs a script (tests, tools) neither uses nor overwrites it.
+		const List<String> cmdline_args = OS::get_singleton()->get_cmdline_args();
+		const bool window_from_cmdline = force_res || init_use_custom_pos || init_use_custom_screen || init_windowed || init_fullscreen || init_maximized;
+		const bool scripted_run = cmdline_args.find("--script") || cmdline_args.find("-s");
+		window_geometry.usable = !editor && !project_manager && init_embed_parent_window_id == 0 && !window_from_cmdline && !scripted_run;
+		if (window_geometry.usable && bool(GLOBAL_GET("display/window/size/remember"))) {
 			Ref<ConfigFile> saved;
 			saved.instantiate();
 			if (saved->load(WINDOW_GEOMETRY_PATH) == OK && saved->has_section_key("window", "size")) {
@@ -3331,6 +3336,85 @@ public:
 		gauge->set_custom_minimum_size(Size2(0, step->get_minimum_size().y + 4));
 	}
 };
+
+// Runs that cannot use the boot screen (--script: the script needs everything loaded first)
+// load on the main thread as before. So that the window is not frozen meanwhile, every loaded
+// resource and compiled script (ResourceLoader::load_tick) gives this a chance to process OS
+// events and redraw the boot splash with a progress bar.
+struct BootWaitState {
+	bool active = false;
+	BootSplashArt art;
+	uint64_t last_msec = 0;
+	int resources_base = 0;
+	int resources_expected = 0;
+};
+static BootWaitState boot_wait;
+static const uint64_t BOOT_WAIT_INTERVAL_MSEC = 66;
+
+static void _boot_wait_draw(float p_fraction) {
+	const BootSplashArt &art = boot_wait.art;
+	Ref<Image> frame = art.image->duplicate();
+	const Size2 window = DisplayServer::get_singleton()->window_get_size();
+	const Size2 image_size = frame->get_size();
+	if (window.x <= 0 || window.y <= 0 || image_size.x <= 0 || image_size.y <= 0) {
+		return;
+	}
+	// Part of the image that is on screen with this stretch mode, in image pixels.
+	const real_t by_width = window.x / image_size.x;
+	const real_t by_height = window.y / image_size.y;
+	Size2 scale(1, 1);
+	switch (art.stretch_mode) {
+		case RSE::SPLASH_STRETCH_MODE_DISABLED: {
+		} break;
+		case RSE::SPLASH_STRETCH_MODE_KEEP: {
+			scale = Size2(1, 1) * MIN(by_width, by_height);
+		} break;
+		case RSE::SPLASH_STRETCH_MODE_KEEP_WIDTH: {
+			scale = Size2(1, 1) * by_width;
+		} break;
+		case RSE::SPLASH_STRETCH_MODE_KEEP_HEIGHT: {
+			scale = Size2(1, 1) * by_height;
+		} break;
+		case RSE::SPLASH_STRETCH_MODE_COVER: {
+			scale = Size2(1, 1) * MAX(by_width, by_height);
+		} break;
+		case RSE::SPLASH_STRETCH_MODE_IGNORE: {
+			scale = Size2(by_width, by_height);
+		} break;
+	}
+	const Size2 seen = (window / scale).min(image_size);
+	const Rect2 visible((image_size - seen) * 0.5, seen);
+
+	const int bar_height = MAX(4, Math::round(visible.size.y * 0.012));
+	const Rect2i bar(visible.position.x + visible.size.x * 0.08, visible.position.y + visible.size.y * 0.86, visible.size.x * 0.84, bar_height);
+	frame->fill_rect(bar.grow(1), Color(0.05, 0.09, 0.16));
+	frame->fill_rect(Rect2i(bar.position, Size2i(bar.size.x * CLAMP(p_fraction, 0.0f, 1.0f), bar.size.y)), Color(0.44, 0.88, 0.78));
+	RenderingServer::get_singleton()->set_boot_image_with_stretch(frame, art.bg_color, art.stretch_mode, art.use_filter);
+}
+
+static void _boot_wait_tick() {
+	if (!boot_wait.active || !Thread::is_main_thread()) {
+		return;
+	}
+	const uint64_t now = OS::get_singleton()->get_ticks_msec();
+	if (now - boot_wait.last_msec < BOOT_WAIT_INTERVAL_MSEC) {
+		return;
+	}
+	boot_wait.last_msec = now;
+#if defined(WINDOWS_ENABLED) || defined(MACOS_ENABLED)
+	// Not on Linux: processing events before the main loop runs causes issues on Wayland.
+	DisplayServer::get_singleton()->process_events();
+#endif
+	const int loaded = MAX(0, ResourceCache::get_cached_resource_count() - boot_wait.resources_base);
+	_boot_wait_draw(boot_wait.resources_expected > 0 ? MIN(0.99f, float(loaded) / boot_wait.resources_expected) : 0.95f * (1.0f - Math::exp(-loaded / 600.0f)));
+}
+
+static void _boot_wait_end() {
+	if (boot_wait.active) {
+		ResourceLoader::load_tick_callback = nullptr;
+	}
+	boot_wait = BootWaitState();
+}
 
 struct BootSceneState {
 	bool active = false;
@@ -4567,6 +4651,26 @@ int Main::start() {
 	// Taken over here so the image is released on every way out of this function.
 	const BootSplashArt splash_art = boot_splash_art;
 	boot_splash_art.image.unref();
+
+	// A project that asks for a boot screen gets a live window in every windowed run: until the
+	// boot scene takes over (or for the whole start in a --script run) the splash shows progress.
+	if (!editor && !project_manager && splash_art.image.is_valid() && DisplayServer::get_singleton()->get_name() != "headless" &&
+			(!String(GLOBAL_GET("application/boot_splash/scene")).is_empty() || bool(GLOBAL_GET("application/boot_splash/show_progress")))) {
+		boot_wait.art = splash_art;
+		boot_wait.art.image = splash_art.image->duplicate();
+		if (boot_wait.art.image->is_compressed()) {
+			boot_wait.art.image->decompress();
+		}
+		boot_wait.art.image->convert(Image::FORMAT_RGBA8);
+		boot_wait.resources_base = ResourceCache::get_cached_resource_count();
+		Ref<ConfigFile> stats;
+		stats.instantiate();
+		if (stats->load(BOOT_SCENE_STATS_PATH) == OK) {
+			boot_wait.resources_expected = stats->get_value("boot", "resources", 0);
+		}
+		boot_wait.active = true;
+		ResourceLoader::load_tick_callback = _boot_wait_tick;
+	}
 	String positional_arg;
 	String game_path;
 	String script;
@@ -5079,6 +5183,7 @@ int Main::start() {
 						sml->get_root()->add_child(boot_node);
 						boot_scene.node = boot_node->get_instance_id();
 						boot_scene.active = true;
+						_boot_wait_end(); // The boot screen shows progress from here.
 					}
 				}
 
@@ -5392,6 +5497,8 @@ int Main::start() {
 		}
 	}
 #endif
+
+	_boot_wait_end();
 
 	OS::get_singleton()->benchmark_end_measure("Startup", "Main::Start");
 	OS::get_singleton()->benchmark_dump();
@@ -5737,6 +5844,7 @@ void Main::cleanup(bool p_force) {
 	OS::get_singleton()->benchmark_begin_measure("Shutdown", "Main::Cleanup");
 
 	// Boot screen state holds engine objects: released here, not at static destruction.
+	_boot_wait_end();
 	boot_splash_art.image.unref();
 	boot_scene = BootSceneState();
 	if (!p_force) {

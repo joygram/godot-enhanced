@@ -618,6 +618,7 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 		if (_loaded_callback) {
 			_loaded_callback(load_task.resource, load_task.local_path);
 		}
+		load_tick();
 	} else if (!ignoring) {
 		Ref<Resource> existing = ResourceCache::get_ref(load_task.local_path);
 		if (existing.is_valid()) {
@@ -631,6 +632,7 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
 			if (_loaded_callback) {
 				_loaded_callback(load_task.resource, load_task.local_path);
 			}
+			load_tick();
 		}
 	}
 
@@ -1643,6 +1645,7 @@ void ResourceLoader::set_load_callback(ResourceLoadedCallback p_callback) {
 }
 
 ResourceLoadedCallback ResourceLoader::_loaded_callback = nullptr;
+ResourceLoader::LoadTickCallback ResourceLoader::load_tick_callback = nullptr;
 
 Ref<ResourceFormatLoader> ResourceLoader::_find_custom_resource_format_loader(const String &path) {
 	for (int i = 0; i < loader_count; ++i) {

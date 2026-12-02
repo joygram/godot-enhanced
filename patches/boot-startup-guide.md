@@ -1,4 +1,4 @@
-# Guide: boot screen and window memory (0.3.5)
+# Guide: boot screen and window memory (0.3.6)
 
 - Design: [boot-scene.md](boot-scene.md), [window-geometry.md](window-geometry.md)
 
@@ -94,7 +94,9 @@ ProjectSettings.set_setting("display/window/size/follow_content_aspect", false)
 
 ## Limits
 
-- Boot screen skipped: editor, `--script`, headless driver
+- Boot screen skipped: editor, headless driver
+- `--script` runs: loading stays on the main thread; the splash shows a progress bar (no text) and the window stays responsive
+- Window memory is not used or changed by `--script` runs or runs with window options on the command line
 - Scene autoloads (`.tscn`) still load on the main thread
 - Web builds without threads: screen updates between items, not during one
 - Window memory: desktop windowed game only (not editor, embedded game, mobile, web)
