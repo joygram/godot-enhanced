@@ -300,6 +300,8 @@ public:
 #endif // TOOLS_ENABLED
 
 	virtual Error reload(bool p_keep_state = false) override;
+	// godot-enhanced: scripts p_path was compiled against, for the source-run prebuilt cache.
+	static HashSet<String> get_compile_dependencies(const String &p_path);
 
 	virtual void set_path_cache(const String &p_path) override;
 	virtual void set_path(const String &p_path, bool p_take_over = false) override;

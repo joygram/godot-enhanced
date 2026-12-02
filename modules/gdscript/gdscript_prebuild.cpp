@@ -36,6 +36,7 @@
 #include "gdscript_utility_functions.h"
 
 #include "core/io/marshalls.h"
+#include "core/config/engine.h"
 #include "core/io/resource_loader.h"
 #include "core/object/class_db.h"
 #include "core/object/method_bind.h"
@@ -322,8 +323,77 @@ struct GDScriptPrebuild::Saver {
 				w.str(path);
 				return true;
 			}
+			// Engine singleton (Time, OS, ...): by name.
+			List<Engine::Singleton> singletons;
+			Engine::get_singleton()->get_singletons(&singletons);
+			for (const Engine::Singleton &E : singletons) {
+				if (E.ptr == obj) {
+					w.u8(5);
+					w.str(E.name);
+					return true;
+				}
+			}
 			error = vformat("object constant (%s)", obj->get_class());
 			return false;
+		}
+		// Containers that hold objects: element by element, so each object goes through the cases above.
+		if (p_v.get_type() == Variant::ARRAY && has_object(p_v)) {
+			const Array array = p_v;
+			w.u8(6);
+			w.u8(array.is_read_only());
+			w.u32(array.get_typed_builtin());
+			w.str(array.get_typed_class_name());
+			if (!constant(w, array.get_typed_script())) {
+				return false;
+			}
+			w.u32(array.size());
+			for (int i = 0; i < array.size(); i++) {
+				if (!constant(w, array[i])) {
+					return false;
+				}
+			}
+			return true;
+		}
+		if (p_v.get_type() == Variant::DICTIONARY && has_object(p_v)) {
+			const Dictionary dictionary = p_v;
+			w.u8(7);
+			w.u8(dictionary.is_read_only());
+			w.u32(dictionary.get_typed_key_builtin());
+			w.str(dictionary.get_typed_key_class_name());
+			w.u32(dictionary.get_typed_value_builtin());
+			w.str(dictionary.get_typed_value_class_name());
+			if (!constant(w, dictionary.get_typed_key_script()) || !constant(w, dictionary.get_typed_value_script())) {
+				return false;
+			}
+			w.u32(dictionary.size());
+			for (const KeyValue<Variant, Variant> &E : dictionary) {
+				if (!constant(w, E.key) || !constant(w, E.value)) {
+					return false;
+				}
+			}
+			return true;
+		}
+		// Callables and signals: empty ones, and a method of a script (static function reference).
+		if (p_v.get_type() == Variant::CALLABLE) {
+			const Callable callable = p_v;
+			if (callable.is_null()) {
+				w.u8(8);
+				return true;
+			}
+			if (callable.is_standard() && Object::cast_to<GDScript>(callable.get_object())) {
+				w.u8(9);
+				if (!constant(w, callable.get_object())) {
+					return false;
+				}
+				w.str(callable.get_method());
+				return true;
+			}
+			error = "callable constant bound to an object";
+			return false;
+		}
+		if (p_v.get_type() == Variant::SIGNAL && Signal(p_v).is_null()) {
+			w.u8(10);
+			return true;
 		}
 		if (has_object(p_v)) {
 			error = "container constant holding objects";
@@ -628,6 +698,69 @@ struct GDScriptPrebuild::Applier {
 			}
 			case 4:
 				return Variant((Object *)nullptr);
+			case 5: {
+				StringName name = r.str();
+				Object *singleton = Engine::get_singleton()->has_singleton(name) ? Engine::get_singleton()->get_singleton_object(name) : nullptr;
+				if (!singleton) {
+					fail(vformat("missing singleton %s", name));
+					return Variant();
+				}
+				return singleton;
+			}
+			case 6: {
+				const bool read_only = r.u8();
+				const uint32_t builtin = r.u32();
+				const StringName class_name = r.str();
+				const Variant script = constant();
+				Array array;
+				if (builtin != Variant::NIL) {
+					array.set_typed(builtin, class_name, script);
+				}
+				const int count = (int)r.u32();
+				for (int i = 0; i < count && !r.fail; i++) {
+					array.push_back(constant());
+				}
+				if (read_only) {
+					array.make_read_only();
+				}
+				return array;
+			}
+			case 8:
+				return Callable();
+			case 9: {
+				const Variant script = constant();
+				const StringName method = r.str();
+				Object *target = script.get_validated_object();
+				if (!target) {
+					fail(vformat("missing callable target for %s", method));
+					return Variant();
+				}
+				return Callable(target, method);
+			}
+			case 10:
+				return Signal();
+			case 7: {
+				const bool read_only = r.u8();
+				const uint32_t key_builtin = r.u32();
+				const StringName key_class = r.str();
+				const uint32_t value_builtin = r.u32();
+				const StringName value_class = r.str();
+				const Variant key_script = constant();
+				const Variant value_script = constant();
+				Dictionary dictionary;
+				if (key_builtin != Variant::NIL || value_builtin != Variant::NIL) {
+					dictionary.set_typed(key_builtin, key_class, key_script, value_builtin, value_class, value_script);
+				}
+				const int count = (int)r.u32();
+				for (int i = 0; i < count && !r.fail; i++) {
+					const Variant key = constant();
+					dictionary[key] = constant();
+				}
+				if (read_only) {
+					dictionary.make_read_only();
+				}
+				return dictionary;
+			}
 			default:
 				fail("bad constant tag");
 				return Variant();
