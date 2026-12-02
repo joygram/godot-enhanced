@@ -93,5 +93,13 @@ const viewOk = () => spawnSync("gh", ["release", "view", tag, "--repo", REPO], {
 const exists = viewOk() || viewOk() || viewOk();
 if (!exists) run("gh", ["release", "create", tag, "--repo", REPO, "--target", sha, "--title", `${kind} ${version} (godot-enhanced)`, "--notes", `godot-enhanced ${version} — ${kind}. Built ${via === "local" ? "locally" : "on a build agent"} from ${sha.slice(0, 10)}.`]);
 // 릴리스 자산 = 템플릿 zip·편집기 묶음만 (빌드 중간 산출물 wasm·js 는 올리지 않음)
-run("gh", ["release", "upload", tag, "--repo", REPO, ...files.filter((f) => !/\.(wasm|js)$/.test(f)), "--clobber"]);
+// GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
+const uploadArgs = ["release", "upload", tag, "--repo", REPO, ...files.filter((f) => !/\.(wasm|js)$/.test(f)), "--clobber"];
+const UPLOAD_TRIES = 6;
+let uploaded = false;
+for (let attempt = 1; attempt <= UPLOAD_TRIES && !uploaded; attempt++) {
+	uploaded = spawnSync("gh", uploadArgs, { cwd: root, stdio: "inherit" }).status === 0;
+	if (!uploaded) console.error(`[release] 업로드 실패 (${attempt}/${UPLOAD_TRIES})${attempt < UPLOAD_TRIES ? " → 다시 시도" : ""}`);
+}
+if (!uploaded) { console.error(`[release] ✘ gh ${uploadArgs.join(" ")}`); process.exit(1); }
 console.log(`[release] ✔ ${tag} ← ${files.length}개 (${via})\n  ${files.map((f) => f.slice(root.length + 1)).join("\n  ")}`);
