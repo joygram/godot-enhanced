@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/install
 - Latest = newest release that has a file for your OS and arch (a platform still building stays on its previous release)
 - Run: `godot-enhanced` (added to PATH)
 - Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.7.2.stable.enhanced-<version>`
-- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.8` (or `dotnet-web-…`) before the command
+- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.6` (or `dotnet-web-…`) before the command
 - C#: [.NET 11 SDK](https://dotnet.microsoft.com/download) first; project `net11.0` + kit `Program.cs`
 - Project shortcut: `package.json` `"engine:update": "curl -fsSL <install.sh URL> | bash"` → `npm run engine:update`
 
@@ -96,6 +96,7 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 | After editing a function body | every script compiled | that script only |
 | Scripts storable as prebuilt | 495 of 722 | all 722 |
 
+- Status: editor only (web and C# templates stay on 0.3.6). The cache is not recommended yet: one unexplained crash seen on rpg2d, see [known issue](patches/gdscript-dev-cache.md)
 - Opt-in: `debug/gdscript/prebuilt_cache=true`. Compiled results kept in the project data folder, applied on the next run
 - A dependency is compared by its declarations, not its whole source: editing a function body or a comment keeps dependents valid
 - Kept per mode: release, debug, debug with a debugger attached (local variable names). Bound to the engine build
@@ -517,6 +518,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 | 함수 본문을 고친 뒤 | 전 스크립트 컴파일 | 그 스크립트만 |
 | 사전 컴파일로 저장 가능 | 722개 중 495개 | 722개 전부 |
 
+- 상태: 편집기만 배포 (웹, C# 템플릿은 0.3.6). 캐시는 아직 권하지 않음: rpg2d 에서 원인 모를 충돌 1건, [알려진 문제](patches/gdscript-dev-cache.md) 참고
 - 켜기: `debug/gdscript/prebuilt_cache=true`. 컴파일 결과를 프로젝트 데이터 폴더에 두고 다음 실행에 적용
 - 의존 스크립트는 소스 전체가 아니라 선언으로 비교: 함수 본문이나 주석만 고치면 기댄 스크립트 유지
 - 모드별 보관: 릴리스, 디버그, 디버거 연결(지역 변수 이름 포함). 엔진 빌드에 묶임
