@@ -61,6 +61,17 @@ if (via === "local") {
 	run(process.execPath, [join("misc", "scripts", "remote_build.mjs"), via, ...sconsArgs, "--wait"]);
 	const dir = join(root, "bin", "remote", via);
 	files = readdirSync(dir).map((f) => join(dir, f)).filter((p) => releasable(p, started));
+	// 다시 돌린 경우: 에이전트는 이미 빌드돼 있어 새 파일을 안 보냄 → 앞선 실행이 받아 둔 이 버전의 편집기를 올림
+	// (앞선 실행이 빌드와 수신까지 하고 업로드에서만 실패했을 때)
+	if (!files.length && kind === "editor") {
+		const arg = (k) => sconsArgs.find((a) => a.startsWith(`${k}=`))?.slice(k.length + 1);
+		const fetched = join(dir, `godot.${arg("platform")}.editor.${arg("arch")}`);
+		const enhanced = version.split("-")[1];
+		if (existsSync(fetched) && readFileSync(fetched).includes(`enhanced-${enhanced}`)) {
+			console.log(`[release] 새 산출물 없음 → 받아 둔 ${enhanced} 편집기 사용: ${fetched}`);
+			files = [fetched];
+		}
+	}
 }
 if (!files.length) { console.error("[release] ✘ 올릴 산출물 없음"); process.exit(1); }
 
@@ -70,7 +81,8 @@ if (kind === "editor") {
 		const m = f.match(/godot\.(\w+)\.editor\.(\w+?)(?:\.console)?(?:\.exe)?$/);
 		if (!m) return null;
 		const zip = join(dirname(f), `godot-${version}-enhanced.${m[1]}.editor.${m[2]}.zip`);
-		const parts = readdirSync(dirname(f)).filter((n) => n.startsWith(`godot.${m[1]}.editor.${m[2]}`) && !/\.(lib|exp|pdb|zip)$/.test(n));
+		const parts = readdirSync(dirname(f)).filter((n) => n.startsWith(`godot.${m[1]}.editor.${m[2]}`) && !/\.(lib|exp|pdb|zip)$/.test(n)
+			&& /\.mono/.test(n) === /\.mono/.test(f)); // C# 편집기(.mono)가 같은 폴더에 있어도 일반 편집기 zip 에 섞지 않음
 		if (!existsSync(zip) || statSync(zip).mtimeMs < statSync(f).mtimeMs) run("tar", ["-a", "-c", "-f", zip, "-C", dirname(f), ...parts]);
 		return zip;
 	}).filter((z, i, a) => z && a.indexOf(z) === i);
