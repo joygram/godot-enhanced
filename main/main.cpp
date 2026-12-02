@@ -45,6 +45,7 @@
 #include "core/io/file_access_pack.h"
 #include "core/io/file_access_zip.h"
 #include "core/io/image.h"
+#include "core/io/config_file.h"
 #include "core/io/image_loader.h"
 #include "core/io/resource_loader.h"
 #include "core/io/resource_saver.h"
@@ -254,6 +255,33 @@ static bool init_use_custom_pos = false;
 static bool init_use_custom_screen = false;
 static Vector2 init_custom_pos;
 static int64_t init_embed_parent_window_id = 0;
+
+// Main window geometry kept by the engine (see patches/window-geometry.md).
+//   display/window/size/remember: size, position and mode are saved to WINDOW_GEOMETRY_PATH
+//     and the window is created with them, so the boot splash is already in the right place.
+//   display/window/size/follow_content_aspect: while the root window keeps a content aspect
+//     (content_scale_aspect = keep), the window takes that aspect instead of showing bars.
+// Both can be turned off at runtime to pause them (e.g. while a temporary window size is used).
+static const char *WINDOW_GEOMETRY_PATH = "user://window_geometry.cfg";
+static const uint64_t WINDOW_GEOMETRY_SETTLE_MSEC = 500;
+
+struct WindowGeometryState {
+	bool usable = false; // Game run in its own window.
+	bool restored = false;
+	Size2i size; // Last windowed size and position.
+	Point2i position;
+	bool has_position = false;
+	int mode = 0;
+	Size2i seen_size;
+	Point2i seen_position;
+	int seen_mode = -1;
+	uint64_t changed_msec = 0;
+	bool dirty = false;
+	Size2i content_size;
+	int content_aspect = -1;
+	int poll = 0;
+};
+static WindowGeometryState window_geometry;
 #ifdef TOOLS_ENABLED
 static bool init_display_scale_found = false;
 static int init_display_scale = 0;
@@ -2727,6 +2755,31 @@ Error Main::setup(const char *execpath, int argc, char *argv[], bool p_second_ph
 			window_flags |= DisplayServerEnums::WINDOW_FLAG_SHARP_CORNERS_BIT;
 		}
 		window_mode = (DisplayServerEnums::WindowMode)(GLOBAL_GET("display/window/size/mode").operator int());
+
+		window_geometry.usable = !editor && !project_manager && init_embed_parent_window_id == 0;
+		if (window_geometry.usable && !force_res && bool(GLOBAL_GET("display/window/size/remember"))) {
+			Ref<ConfigFile> saved;
+			saved.instantiate();
+			if (saved->load(WINDOW_GEOMETRY_PATH) == OK && saved->has_section_key("window", "size")) {
+				const Size2i saved_size = saved->get_value("window", "size");
+				if (saved_size.x >= 64 && saved_size.y >= 64) {
+					window_geometry.restored = true;
+					window_geometry.size = saved_size;
+					window_geometry.mode = saved->get_value("window", "mode", 0);
+					window_size = saved_size;
+					if (saved->has_section_key("window", "position") && !init_use_custom_pos && !init_use_custom_screen) {
+						window_geometry.position = saved->get_value("window", "position");
+						window_geometry.has_position = true;
+						init_custom_pos = window_geometry.position;
+						init_use_custom_pos = true;
+					}
+					if (window_geometry.mode == DisplayServerEnums::WINDOW_MODE_MAXIMIZED || window_geometry.mode == DisplayServerEnums::WINDOW_MODE_FULLSCREEN || window_geometry.mode == DisplayServerEnums::WINDOW_MODE_EXCLUSIVE_FULLSCREEN) {
+						window_mode = (DisplayServerEnums::WindowMode)window_geometry.mode;
+					}
+				}
+			}
+		}
+
 		int initial_position_type = GLOBAL_GET("display/window/size/initial_position_type").operator int();
 		if (initial_position_type == Window::WINDOW_INITIAL_POSITION_ABSOLUTE) { // Absolute.
 			if (!init_use_custom_pos) {
@@ -3031,6 +3084,110 @@ Error _parse_resource_dummy(void *p_data, VariantParser::Stream *p_stream, Ref<R
 }
 
 static bool _apply_project_icon();
+
+// Size and position for the main window that fit its screen: a window larger than the screen
+// is scaled down keeping its shape and moved inside. A window that fits is left as it is.
+static Rect2i _window_geometry_fit(const Size2i &p_size, const Point2i &p_position) {
+	DisplayServer *ds = DisplayServer::get_singleton();
+	const Rect2i usable = ds->screen_get_usable_rect(ds->window_get_current_screen());
+	const Size2i frame = ds->window_get_size_with_decorations() - ds->window_get_size();
+	const Point2i client_offset = ds->window_get_position() - ds->window_get_position_with_decorations();
+	const Size2i room = usable.size - frame;
+	if (room.x <= 0 || room.y <= 0 || (p_size.x <= room.x && p_size.y <= room.y)) {
+		return Rect2i(p_position, p_size);
+	}
+	const float scale = MIN(float(room.x) / p_size.x, float(room.y) / p_size.y);
+	const Size2i fitted = Size2i(Math::round(p_size.x * scale), Math::round(p_size.y * scale)).min(room);
+	const Point2i low = usable.position + client_offset;
+	const Point2i high = usable.position + usable.size - (frame - client_offset) - fitted;
+	return Rect2i(p_position.clamp(low, high), fitted);
+}
+
+static void _window_geometry_set(const Rect2i &p_rect) {
+	DisplayServer *ds = DisplayServer::get_singleton();
+	if (ds->window_get_size() != p_rect.size) {
+		ds->window_set_size(p_rect.size);
+	}
+	if (ds->window_get_position() != p_rect.position) {
+		ds->window_set_position(p_rect.position);
+	}
+}
+
+// Right after the window is created: the saved size may not fit the screens of this run.
+static void _window_geometry_after_create() {
+	WindowGeometryState &g = window_geometry;
+	DisplayServer *ds = DisplayServer::get_singleton();
+	if (!g.restored || ds->get_name() == "headless" || ds->window_get_mode() != DisplayServerEnums::WINDOW_MODE_WINDOWED) {
+		return;
+	}
+	_window_geometry_set(_window_geometry_fit(g.size, g.has_position ? g.position : ds->window_get_position()));
+}
+
+// Called every main loop iteration: keeps the window on the content aspect and saves changes.
+static void _window_geometry_poll() {
+	WindowGeometryState &g = window_geometry;
+	if (++g.poll < 6) {
+		return;
+	}
+	g.poll = 0;
+	DisplayServer *ds = DisplayServer::get_singleton();
+	SceneTree *sml = Object::cast_to<SceneTree>(OS::get_singleton()->get_main_loop());
+	if (!sml || ds->get_name() == "headless" || !ds->has_feature(DisplayServerEnums::FEATURE_SUBWINDOWS)) {
+		g.usable = false; // No free main window (mobile, web, headless).
+		return;
+	}
+	const bool remember = GLOBAL_GET("display/window/size/remember");
+	const bool follow = GLOBAL_GET("display/window/size/follow_content_aspect");
+	if (!remember && !follow) {
+		return;
+	}
+
+	const uint64_t now = OS::get_singleton()->get_ticks_msec();
+	const int mode = ds->window_get_mode();
+	const Size2i size = ds->window_get_size();
+	const Point2i position = ds->window_get_position();
+	if (mode != g.seen_mode || size != g.seen_size || position != g.seen_position) {
+		const bool first = g.seen_mode == -1;
+		g.seen_mode = mode;
+		g.seen_size = size;
+		g.seen_position = position;
+		g.changed_msec = now;
+		g.dirty = !first;
+		if (!first) {
+			return; // Still moving, wait until it settles.
+		}
+	}
+	const bool settled = now - g.changed_msec >= WINDOW_GEOMETRY_SETTLE_MSEC;
+
+	if (follow && mode == DisplayServerEnums::WINDOW_MODE_WINDOWED) {
+		Window *root = sml->get_root();
+		const Size2i content = root->get_content_scale_size();
+		const int aspect = root->get_content_scale_aspect();
+		const bool content_changed = content != g.content_size || aspect != g.content_aspect;
+		g.content_size = content;
+		g.content_aspect = aspect;
+		if (aspect == Window::CONTENT_SCALE_ASPECT_KEEP && content.x > 0 && content.y > 0 && (content_changed || settled)) {
+			const Rect2i wanted = _window_geometry_fit(Size2i(size.x, Math::round(float(size.x) * content.y / content.x)), position);
+			if (Math::abs(wanted.size.y - size.y) > 2 || Math::abs(wanted.size.x - size.x) > 2) {
+				_window_geometry_set(wanted);
+				return; // Seen as a change on the next poll.
+			}
+		}
+	}
+
+	if (remember && g.dirty && settled && mode != DisplayServerEnums::WINDOW_MODE_MINIMIZED) {
+		g.dirty = false;
+		Ref<ConfigFile> saved;
+		saved.instantiate();
+		saved->load(WINDOW_GEOMETRY_PATH); // Keeps the last windowed size while maximized or fullscreen.
+		saved->set_value("window", "mode", mode);
+		if (mode == DisplayServerEnums::WINDOW_MODE_WINDOWED) {
+			saved->set_value("window", "size", size);
+			saved->set_value("window", "position", position);
+		}
+		saved->save(WINDOW_GEOMETRY_PATH);
+	}
+}
 
 // Boot scene (application/boot_splash/scene): the project's own first screen.
 // Main::start() puts it in the tree and returns, so the main loop draws it right after the
@@ -3773,6 +3930,8 @@ Error Main::setup2(bool p_show_boot_logo) {
 		OS::get_singleton()->benchmark_begin_measure("Startup", "Setup Window and Boot");
 
 		MAIN_PRINT("Main: Setup Logo");
+
+		_window_geometry_after_create();
 
 		if (!init_embed_parent_window_id) {
 			if (init_windowed) {
@@ -5120,6 +5279,9 @@ bool Main::iteration() {
 
 	if (boot_scene.active) {
 		_boot_scene_step();
+	}
+	if (window_geometry.usable) {
+		_window_geometry_poll();
 	}
 
 	// process all our active interfaces

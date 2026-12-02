@@ -1021,6 +1021,10 @@
 			Main window content is expanded to the full size of the window. Unlike a borderless window, the frame is left intact and can be used to resize the window, and the title bar is transparent, but has minimize/maximize/close buttons.
 			[b]Note:[/b] This setting is implemented only on macOS.
 		</member>
+		<member name="display/window/size/follow_content_aspect" type="bool" setter="" getter="" default="false">
+			If [code]true[/code], while the root window keeps a content aspect ([member Window.content_scale_aspect] set to [constant Window.CONTENT_SCALE_ASPECT_KEEP]), the main window is resized to that aspect instead of showing bars. The width is kept and a window larger than its screen is scaled down keeping its shape. Applied when the content scale changes and once a manual resize settles.
+			Can be set to [code]false[/code] at runtime to pause it. Only affects a windowed main window on desktop platforms.
+		</member>
 		<member name="display/window/size/initial_position" type="Vector2i" setter="" getter="" default="Vector2i(0, 0)">
 			Main window initial position (in virtual desktop coordinates), this setting is used only if [member display/window/size/initial_position_type] is set to "Absolute" ([code]0[/code]).
 			[b]Note:[/b] This setting only affects the exported project, or when the project is run from the command line. In the editor, the value of [member EditorSettings.run/window_placement/rect_custom_position] is used instead.
@@ -1050,6 +1054,10 @@
 		</member>
 		<member name="display/window/size/no_focus" type="bool" setter="" getter="" default="false">
 			Main window can't be focused. No-focus window will ignore all input, except mouse clicks.
+		</member>
+		<member name="display/window/size/remember" type="bool" setter="" getter="" default="false">
+			If [code]true[/code], the engine saves the main window's size, position and mode to [code]user://window_geometry.cfg[/code] when they change, and creates the window with them on the next run, so the boot splash is already shown in the right place. A saved window larger than its screen is scaled down keeping its shape.
+			Can be set to [code]false[/code] at runtime to pause saving. Command-line window options take precedence. Not used in the editor or when the game is embedded.
 		</member>
 		<member name="display/window/size/resizable" type="bool" setter="" getter="" default="true">
 			If [code]true[/code], allows the window to be resizable by default.
