@@ -91,7 +91,11 @@ if (kind === "editor") {
 // 업로드 (릴리스 없으면 생성). 조회 실패가 네트워크 탓일 수 있어 3번 확인
 const viewOk = () => spawnSync("gh", ["release", "view", tag, "--repo", REPO], { cwd: root, stdio: "ignore" }).status === 0;
 const exists = viewOk() || viewOk() || viewOk();
-if (!exists) run("gh", ["release", "create", tag, "--repo", REPO, "--target", sha, "--title", `${kind} ${version} (godot-enhanced)`, "--notes", `godot-enhanced ${version} — ${kind}. Built ${via === "local" ? "locally" : "on a build agent"} from ${sha.slice(0, 10)}.`]);
+// 조회 3번이 다 네트워크로 실패하면 이미 있는 릴리스를 또 만들려다 실패함 → 생성 실패는 넘기고 업로드(재시도)가 판정
+if (!exists) {
+	const created = spawnSync("gh", ["release", "create", tag, "--repo", REPO, "--target", sha, "--title", `${kind} ${version} (godot-enhanced)`, "--notes", `godot-enhanced ${version} — ${kind}. Built ${via === "local" ? "locally" : "on a build agent"} from ${sha.slice(0, 10)}.`], { cwd: root, stdio: "inherit" });
+	if (created.status !== 0) console.error("[release] 릴리스 생성 실패 (이미 있거나 접속 문제) → 업로드로 계속");
+}
 // 릴리스 자산 = 템플릿 zip·편집기 묶음만 (빌드 중간 산출물 wasm·js 는 올리지 않음)
 // GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
 const uploadArgs = ["release", "upload", tag, "--repo", REPO, ...files.filter((f) => !/\.(wasm|js)$/.test(f)), "--clobber"];
