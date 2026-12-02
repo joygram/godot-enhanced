@@ -41,7 +41,8 @@ static int gdsqlite_vfs_open(sqlite3_vfs *pVfs, const char *zName, sqlite3_file 
 	// TODO: Figure out if checking for SQLITE_OPEN_READWRITE is necessary when the database is readonly?
 	if (flags & SQLITE_OPEN_READWRITE) {
 		if (flags & SQLITE_OPEN_CREATE) {
-			if (file->file_exists(String(zName))) {
+			// godot-enhanced: engine build = FileAccess::file_exists is an instance method, `file` is null here → static exists()
+			if (FileAccess::exists(String(zName))) {
 				// UtilityFunctions::print("READ WRITE");
 				godot_flags = FileAccess::READ_WRITE;
 			} else {
@@ -98,7 +99,8 @@ static int gdsqlite_vfs_access(sqlite3_vfs *pVfs, const char *zPath, int flags, 
 
 	switch (flags) {
 		case SQLITE_ACCESS_EXISTS:
-			*pResOut = file->file_exists(zPath);
+			// godot-enhanced: see gdsqlite_vfs_open — null `file`, static exists() instead
+			*pResOut = FileAccess::exists(String(zPath));
 			break;
 
 		case SQLITE_ACCESS_READWRITE:
