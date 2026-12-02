@@ -1,4 +1,4 @@
-# Guide: boot screen and window memory (0.3.4)
+# Guide: boot screen and window memory (0.3.5)
 
 - Design: [boot-scene.md](boot-scene.md), [window-geometry.md](window-geometry.md)
 
