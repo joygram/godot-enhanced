@@ -11,6 +11,11 @@ on:
       ref:
         description: "Commit to build (default: branch head)"
         default: ""
+      platforms:
+        description: "all = every kit, macos = macOS kit only (shared parts taken from the released Linux kit)"
+        type: choice
+        options: [all, macos]
+        default: all
 
 permissions:
   contents: write
@@ -38,6 +43,7 @@ jobs:
   # Linux C# editor: only needed to generate the C# glue (platform independent) and as the Linux editor.
   editor-linux:
     needs: prepare
+    if: inputs.platforms != 'macos'
     env:
       GODOT_VERSION: ${{ needs.prepare.outputs.version }}
     runs-on: ubuntu-22.04
@@ -69,6 +75,7 @@ jobs:
 
   editor-windows:
     needs: prepare
+    if: inputs.platforms != 'macos'
     env:
       GODOT_VERSION: ${{ needs.prepare.outputs.version }}
     runs-on: windows-latest
@@ -241,8 +248,12 @@ jobs:
 
   package-macos:
     needs: [prepare, editor-macos, package]
+    # macos only: package is skipped, shared parts come from the released Linux kit.
+    if: always() && needs.editor-macos.result == 'success' && (needs.package.result == 'success' || inputs.platforms == 'macos')
     env:
       GODOT_VERSION: ${{ needs.prepare.outputs.version }}
+      PLATFORMS: ${{ inputs.platforms }}
+      GH_TOKEN: ${{ github.token }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -254,14 +265,25 @@ jobs:
       - name: Assemble macOS kit
         run: |
           name="godot-${GODOT_VERSION}-enhanced.dotnet-web.macos-arm64"
-          mkdir "$name"
-          unzip -q art/kit-common/kit-common.zip -d "$name"
+          sharp=art/csharp-assemblies/GodotSharp
+          if [ "$PLATFORMS" = macos ]; then
+            linux="godot-${GODOT_VERSION}-enhanced.dotnet-web.linux-x86_64"
+            gh release download "${{ needs.prepare.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p "$linux.zip" -D from-release
+            unzip -q "from-release/$linux.zip" -d from-release
+            mv "from-release/$linux" "$name"
+            rm -f "$name"/godot.linuxbsd.editor.*
+            mv "$name/GodotSharp" from-release/GodotSharp
+            sharp=from-release/GodotSharp
+          else
+            mkdir "$name"
+            unzip -q art/kit-common/kit-common.zip -d "$name"
+          fi
           app="$name/Godot.app"
           cp -R misc/dist/macos_tools.app "$app"
           mkdir -p "$app/Contents/MacOS"
           cp art/editor-macos/godot.macos.editor.arm64.mono "$app/Contents/MacOS/Godot"
           chmod +x "$app/Contents/MacOS/Godot"
-          cp -R art/csharp-assemblies/GodotSharp "$app/Contents/Resources/GodotSharp"
+          cp -R "$sharp" "$app/Contents/Resources/GodotSharp"
           codesign --force --deep --sign - "$app"
           chmod +x "$name/install.sh"
           ditto -c -k --keepParent "$name" "$name.zip"
