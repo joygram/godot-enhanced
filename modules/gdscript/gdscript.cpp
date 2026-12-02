@@ -790,10 +790,11 @@ void GDScript::_restore_old_static_data() {
 // script its compiled result depends on are unchanged. Anything else falls back to compiling.
 namespace GDScriptDevCache {
 static const uint32_t MAGIC = 0x43444447; // "GDDC"
-static const uint32_t VERSION = 1;
+static const uint32_t VERSION = 3; // 2 = dependencies compared by what they declare, 3 = engine build key.
 static const uint32_t NOT_STORABLE = 0xFFFFFFFF; // In place of the dependency count: compiled result cannot be stored.
 static Mutex mutex;
 static HashMap<String, uint64_t> source_hashes; // Script path → hash of its file.
+static HashMap<String, uint64_t> interface_hashes; // Script path → hash of what other scripts can see of it.
 static HashMap<String, HashSet<String>> closures; // Script path → every script it depends on.
 static int enabled = -1;
 
@@ -816,8 +817,133 @@ static bool usable(const String &p_path) {
 #endif
 }
 
+// Results are kept per mode, since the compiler output differs:
+//   release       release build, no debug information
+//   debug         debug build, no debugger attached
+//   debug_locals  debug build with a debugger attached: local variable names are tracked
 static String file_for(const String &p_path) {
-	return ProjectSettings::get_singleton()->get_project_data_path().path_join("gdscript_prebuilt").path_join(p_path.md5_text() + ".gdpc");
+#ifdef DEBUG_ENABLED
+	const char *mode = GDScriptLanguage::get_singleton()->should_track_locals() ? "debug_locals" : "debug";
+#else
+	const char *mode = "release";
+#endif
+	return ProjectSettings::get_singleton()->get_project_data_path().path_join("gdscript_prebuilt").path_join(mode).path_join(p_path.md5_text() + ".gdpc");
+}
+
+// A line of code without its trailing comment (quotes respected).
+static String code_of(const String &p_line) {
+	char32_t quote = 0;
+	for (int i = 0; i < p_line.length(); i++) {
+		const char32_t c = p_line[i];
+		if (quote) {
+			if (c == '\\') {
+				i++;
+			} else if (c == quote) {
+				quote = 0;
+			}
+		} else if (c == '"' || c == '\'') {
+			quote = c;
+		} else if (c == '#') {
+			return p_line.substr(0, i).strip_edges();
+		}
+	}
+	return p_line.strip_edges();
+}
+
+static int bracket_depth_of(const String &p_code) {
+	int depth = 0;
+	char32_t quote = 0;
+	for (int i = 0; i < p_code.length(); i++) {
+		const char32_t c = p_code[i];
+		if (quote) {
+			if (c == '\\') {
+				i++;
+			} else if (c == quote) {
+				quote = 0;
+			}
+		} else if (c == '"' || c == '\'') {
+			quote = c;
+		} else if (c == '(' || c == '[' || c == '{') {
+			depth++;
+		} else if (c == ')' || c == ']' || c == '}') {
+			depth--;
+		}
+	}
+	return depth;
+}
+
+// What other scripts can see of a script: its source without function bodies, comments and blank
+// lines. Another script is compiled against declarations only (signatures, variables, constants,
+// signals, enums, inner classes), so editing a function body must not invalidate its dependents.
+// Anything this cannot tell apart is kept, which only makes a dependent recompile.
+static String interface_of(const String &p_source) {
+	const Vector<String> lines = p_source.split("\n");
+	String kept;
+	int body_indent = -1; // Indentation of the function header whose body is being skipped.
+	bool in_header = false; // Inside a function header that spans several lines.
+	int header_indent = 0;
+	int header_depth = 0;
+	bool in_long_string = false;
+
+	for (const String &raw : lines) {
+		const String line = raw.trim_suffix("\r");
+		const String stripped = line.strip_edges();
+		int indent = 0;
+		while (indent < line.length() && (line[indent] == '\t' || line[indent] == ' ')) {
+			indent++;
+		}
+		const bool long_string_toggle = ((line.count("\"\"\"") + line.count("'''")) % 2) == 1;
+
+		if (in_long_string) {
+			kept += line + "\n";
+			if (long_string_toggle) {
+				in_long_string = false;
+			}
+			continue;
+		}
+		if (body_indent >= 0) {
+			if (stripped.is_empty() || stripped.begins_with("#") || indent > body_indent) {
+				continue; // Function body.
+			}
+			body_indent = -1;
+		}
+		if (stripped.is_empty() || stripped.begins_with("#")) {
+			continue;
+		}
+
+		kept += line + "\n";
+		if (long_string_toggle) {
+			in_long_string = true;
+			continue;
+		}
+		const String code = code_of(line);
+		if (in_header) {
+			header_depth += bracket_depth_of(code);
+			if (header_depth <= 0) {
+				in_header = false;
+				if (code.ends_with(":")) {
+					body_indent = header_indent;
+				}
+			}
+			continue;
+		}
+		const bool function_header = code.begins_with("func ") || code.begins_with("static func ") || (code.begins_with("@") && code.contains(" func "));
+		if (function_header) {
+			const int depth = bracket_depth_of(code);
+			if (depth > 0) {
+				in_header = true;
+				header_indent = indent;
+				header_depth = depth;
+			} else if (code.ends_with(":")) {
+				body_indent = indent;
+			}
+		}
+	}
+	return kept;
+}
+
+static uint64_t hash_of_bytes(const uint8_t *p_data, int p_size) {
+	return (uint64_t(hash_murmur3_buffer(p_data, p_size, 0x9747b28c)) << 32) | hash_murmur3_buffer(p_data, p_size, 0x1b873593);
 }
 
 // Hash of the script file on disk. One definition for a script and for its dependencies, whether
@@ -830,10 +956,25 @@ static uint64_t source_hash(const String &p_path, bool p_refresh = false) {
 		}
 	}
 	const Vector<uint8_t> bytes = FileAccess::exists(p_path) ? FileAccess::get_file_as_bytes(p_path) : Vector<uint8_t>();
-	const uint64_t hash = (uint64_t(hash_murmur3_buffer(bytes.ptr(), bytes.size(), 0x9747b28c)) << 32) | hash_murmur3_buffer(bytes.ptr(), bytes.size(), 0x1b873593);
+	const uint64_t hash = hash_of_bytes(bytes.ptr(), bytes.size());
+	const CharString interface = interface_of(String::utf8(reinterpret_cast<const char *>(bytes.ptr()), bytes.size())).utf8();
 	MutexLock lock(mutex);
 	source_hashes[p_path] = hash;
+	interface_hashes[p_path] = hash_of_bytes(reinterpret_cast<const uint8_t *>(interface.get_data()), interface.length());
 	return hash;
+}
+
+// Hash of the declarations of a script (see interface_of). What dependents are checked against.
+static uint64_t interface_hash(const String &p_path) {
+	{
+		MutexLock lock(mutex);
+		if (const uint64_t *known = interface_hashes.getptr(p_path)) {
+			return *known;
+		}
+	}
+	source_hash(p_path, true);
+	MutexLock lock(mutex);
+	return interface_hashes[p_path];
 }
 
 // The stored compiled result, or empty when there is none or something it depends on changed.
@@ -846,10 +987,11 @@ static Vector<uint8_t> load(const String &p_path, uint64_t p_hash, bool &r_not_s
 	const Vector<uint8_t> file = FileAccess::get_file_as_bytes(cache_file);
 	const int size = file.size();
 	const uint8_t *data = file.ptr();
-	if (size < 20 || decode_uint32(data) != MAGIC || decode_uint32(data + 4) != VERSION || decode_uint64(data + 8) != p_hash) {
+	// Made by another engine build, or from another source: not usable.
+	if (size < 28 || decode_uint32(data) != MAGIC || decode_uint32(data + 4) != VERSION || decode_uint64(data + 8) != GDScriptPrebuild::build_key().hash64() || decode_uint64(data + 16) != p_hash) {
 		return Vector<uint8_t>();
 	}
-	int at = 16;
+	int at = 24;
 	const uint32_t count = decode_uint32(data + at);
 	at += 4;
 	if (count == NOT_STORABLE) {
@@ -868,8 +1010,8 @@ static Vector<uint8_t> load(const String &p_path, uint64_t p_hash, bool &r_not_s
 		}
 		const String dependency = String::utf8(reinterpret_cast<const char *>(data + at), length);
 		at += length;
-		if (decode_uint64(data + at) != source_hash(dependency)) {
-			print_verbose(vformat("GDScript prebuilt cache: %s stale (%s changed).", p_path, dependency));
+		if (decode_uint64(data + at) != interface_hash(dependency)) {
+			print_verbose(vformat("GDScript prebuilt cache: %s stale (declarations of %s changed).", p_path, dependency));
 			return Vector<uint8_t>();
 		}
 		at += 8;
@@ -921,7 +1063,12 @@ static void store(const GDScript *p_script, const String &p_path, uint64_t p_has
 	}
 
 	String error;
-	const Vector<uint8_t> blob = GDScriptPrebuild::save(p_script, error);
+#ifdef DEBUG_ENABLED
+	const bool debug_info = true;
+#else
+	const bool debug_info = false;
+#endif
+	const Vector<uint8_t> blob = GDScriptPrebuild::save(p_script, error, debug_info);
 	if (blob.is_empty()) {
 		print_verbose(vformat("GDScript prebuilt cache: %s not stored (%s).", p_path, error));
 	}
@@ -934,6 +1081,7 @@ static void store(const GDScript *p_script, const String &p_path, uint64_t p_has
 	}
 	out->store_32(MAGIC);
 	out->store_32(VERSION);
+	out->store_64(GDScriptPrebuild::build_key().hash64());
 	out->store_64(p_hash);
 	if (blob.is_empty()) {
 		out->store_32(NOT_STORABLE);
@@ -944,7 +1092,7 @@ static void store(const GDScript *p_script, const String &p_path, uint64_t p_has
 		const CharString utf8 = dependency.utf8();
 		out->store_32(utf8.length());
 		out->store_buffer(reinterpret_cast<const uint8_t *>(utf8.get_data()), utf8.length());
-		out->store_64(source_hash(dependency));
+		out->store_64(interface_hash(dependency));
 	}
 	out->store_buffer(blob.ptr(), blob.size());
 }

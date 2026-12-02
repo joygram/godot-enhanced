@@ -582,7 +582,7 @@
 			When set to [b]Warn[/b] or [b]Error[/b], produces a warning or an error respectively when an empty file is parsed.
 		</member>
 		<member name="debug/gdscript/prebuilt_cache" type="bool" setter="" getter="" default="false">
-			If [code]true[/code], a project run from [code].gd[/code] sources keeps the compiled result of each script in the project data folder ([code]gdscript_prebuilt[/code]) and applies it on the next run instead of parsing, analyzing and compiling again. A stored result is used only while the script file and every script it was compiled against are unchanged.
+			If [code]true[/code], a project run from [code].gd[/code] sources keeps the compiled result of each script in the project data folder ([code]gdscript_prebuilt[/code]) and applies it on the next run instead of parsing, analyzing and compiling again. A stored result is used only by the same engine build, while the script file is unchanged and the declarations (everything except function bodies and comments) of every script it was compiled against are unchanged. Results are kept separately for release builds, debug builds, and debug builds with a debugger attached (which keep local variable names).
 			[b]Note:[/b] Only used when running the project with an editor build, not inside the editor and not in exported projects (see the script export mode for those).
 		</member>
 		<member name="debug/gdscript/warnings/enable" type="bool" setter="" getter="" default="true">
