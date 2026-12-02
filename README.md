@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/install
 - Latest = newest release that has a file for your OS and arch (a platform still building stays on its previous release)
 - Run: `godot-enhanced` (added to PATH)
 - Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.7.2.stable.enhanced-<version>`
-- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.9` (or `dotnet-web-…`) before the command
+- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.10` (or `dotnet-web-…`) before the command
 - C#: [.NET 11 SDK](https://dotnet.microsoft.com/download) first; project `net11.0` + kit `Program.cs`
 - Project shortcut: `package.json` `"engine:update": "curl -fsSL <install.sh URL> | bash"` → `npm run engine:update`
 
@@ -86,6 +86,17 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 - AOT template = game AOT output linked via `mono_wasm_aot_dir=` (agent test `dotnet-web-aot`)
 - AOT gives no startup gain: startup = wasm compile + engine init; AOT helps C# run time
 - Reproduce: `node scripts/web/compare.mjs 3` in yangvil-godot-csharp
+
+## 🗄️ 0.3.10 — Static web export works: built-in SQLite no longer crashes, extensions dropped automatically
+
+| rpg2d web (threads) | dlink 0.3.9 | **static 0.3.10** |
+|---|---|---|
+| Engine wasm files | `index.wasm` + `index.side.wasm` 43 MB + `libgdsqlite` | **`index.wasm` only (39 MB)** |
+| Boot to the game's settle log line (headless Chrome) | 9.6 to 11.0 s | 9.2 to 9.4 s |
+
+- Fixed: static templates stopped with `RuntimeError: unreachable` when the game opened a database (the SQLite file layer called `file_exists` on an empty object). Static SQLite never worked before this version
+- New: a web export with `variant/extensions_support=false` leaves out every `.gdextension` (file, extension list entry, library). No exclude rule needed in the project
+- Project side: only `variant/extensions_support=false`
 
 ## ⚡ 0.3.8 — GDScript compiled once, not at every start (source runs), more scripts prebuilt in exports
 
@@ -390,8 +401,8 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 
 - Measured: Windows, headless Chrome, debug = release
 - Reference: official Godot empty GDScript web = 55.4 MB WASM heap
-- Version `<godot>-<enhanced>` → `4.7.2-0.3.9`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
-- Engine build name: `enhanced-0.3.9`
+- Version `<godot>-<enhanced>` → `4.7.2-0.3.10`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
+- Engine build name: `enhanced-0.3.10`
 
 **Keywords:**
 - Godot 4 C# web export, Godot 4.7 C# HTML5, "C# projects cannot be exported to the web" fix
@@ -511,7 +522,18 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 
 바로가기: [0.3.5 부팅 개선](#-035--부팅-개선-멈춘-스플래시-없음-살아-있는-로딩-화면-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-a-live-boot-screen-no-frozen-splash-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
 
-### ⚡ 0.3.8 — GDScript 를 뜰 때마다가 아니라 한 번만 컴파일 (소스 실행), 내보내기에서 사전 컴파일되는 스크립트 확대
+### 🗄️ 0.3.10 — Static web export works: built-in SQLite no longer crashes, extensions dropped automatically
+
+| rpg2d web (threads) | dlink 0.3.9 | **static 0.3.10** |
+|---|---|---|
+| Engine wasm files | `index.wasm` + `index.side.wasm` 43 MB + `libgdsqlite` | **`index.wasm` only (39 MB)** |
+| Boot to the game's settle log line (headless Chrome) | 9.6 to 11.0 s | 9.2 to 9.4 s |
+
+- Fixed: static templates stopped with `RuntimeError: unreachable` when the game opened a database (the SQLite file layer called `file_exists` on an empty object). Static SQLite never worked before this version
+- New: a web export with `variant/extensions_support=false` leaves out every `.gdextension` (file, extension list entry, library). No exclude rule needed in the project
+- Project side: only `variant/extensions_support=false`
+
+## ⚡ 0.3.8 — GDScript 를 뜰 때마다가 아니라 한 번만 컴파일 (소스 실행), 내보내기에서 사전 컴파일되는 스크립트 확대
 
 | 개선 | 전 | 0.3.8 |
 |---|---|---|
