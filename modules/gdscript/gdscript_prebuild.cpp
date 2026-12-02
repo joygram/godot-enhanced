@@ -1029,11 +1029,23 @@ struct GDScriptPrebuild::Applier {
 		s->global_name = r.str();
 		s->fully_qualified_name = r.str();
 		s->simplified_icon_path = r.str();
+		// Inner class objects that already exist are kept. When this script is applied next to
+		// freshly compiled ones (source run, some scripts changed), a script compiled earlier may
+		// already hold these objects as types: replacing them would leave two objects for one class.
+		HashMap<StringName, Ref<GDScript>> existing;
+		for (const KeyValue<StringName, Ref<GDScript>> &E : s->subclasses) {
+			existing.insert(E.key, E.value);
+		}
 		s->subclasses.clear();
 		int n = (int)r.u32();
 		for (int i = 0; i < n && !r.fail; i++) {
 			StringName name = r.str();
-			Ref<GDScript> sub = GDScriptLanguage::get_singleton()->get_orphan_subclass(s->fully_qualified_name + "::" + String(name));
+			Ref<GDScript> sub;
+			if (const Ref<GDScript> *kept = existing.getptr(name)) {
+				sub = *kept;
+			} else {
+				sub = GDScriptLanguage::get_singleton()->get_orphan_subclass(s->fully_qualified_name + "::" + String(name));
+			}
 			if (sub.is_null()) {
 				sub.instantiate();
 			}
