@@ -12,6 +12,11 @@ on:
       ref:
         description: "Commit to build (default: branch head)"
         default: ""
+      platforms:
+        description: "all = every platform + export templates, macos = macOS editor only (rest built on build agents)"
+        type: choice
+        options: [all, macos]
+        default: all
 
 permissions:
   contents: write
@@ -28,7 +33,25 @@ jobs:
       tag: ${{ steps.ref.outputs.tag }}
       version: ${{ steps.ref.outputs.version }}
       template_dir: ${{ steps.ref.outputs.template_dir }}
+      build_matrix: ${{ steps.plan.outputs.build_matrix }}
+      verify_matrix: ${{ steps.plan.outputs.verify_matrix }}
+      targets: ${{ steps.plan.outputs.targets }}
     steps:
+      - id: plan
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          mac_build='{"platform":"macos","arch":"x86_64","runner":"macos-latest","flags":"vulkan=no angle=no"},{"platform":"macos","arch":"arm64","runner":"macos-latest","flags":"vulkan=no angle=no"}'
+          mac_verify='{"platform":"macos","arch":"universal","runner":"macos-latest"}'
+          if [ "$PLATFORMS" = macos ]; then
+            echo "build_matrix=[$mac_build]" >> "$GITHUB_OUTPUT"
+            echo "verify_matrix=[$mac_verify]" >> "$GITHUB_OUTPUT"
+            echo "targets=editor" >> "$GITHUB_OUTPUT"
+          else
+            echo "build_matrix=[{\"platform\":\"windows\",\"arch\":\"x86_64\",\"runner\":\"windows-latest\",\"flags\":\"d3d12=no\"},{\"platform\":\"windows\",\"arch\":\"arm64\",\"runner\":\"windows-latest\",\"flags\":\"d3d12=no\"},{\"platform\":\"linuxbsd\",\"arch\":\"x86_64\",\"runner\":\"ubuntu-22.04\",\"flags\":\"\"},{\"platform\":\"linuxbsd\",\"arch\":\"arm64\",\"runner\":\"ubuntu-24.04-arm\",\"flags\":\"\"},$mac_build]" >> "$GITHUB_OUTPUT"
+            echo "verify_matrix=[{\"platform\":\"windows\",\"arch\":\"x86_64\",\"runner\":\"windows-latest\"},{\"platform\":\"windows\",\"arch\":\"arm64\",\"runner\":\"windows-11-arm\"},{\"platform\":\"linuxbsd\",\"arch\":\"x86_64\",\"runner\":\"ubuntu-22.04\"},{\"platform\":\"linuxbsd\",\"arch\":\"arm64\",\"runner\":\"ubuntu-24.04-arm\"},$mac_verify]" >> "$GITHUB_OUTPUT"
+            echo "targets=editor template_release template_debug" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref || github.ref }}
@@ -57,13 +80,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { platform: windows, arch: x86_64, runner: windows-latest, flags: "d3d12=no" }
-          - { platform: windows, arch: arm64, runner: windows-latest, flags: "d3d12=no" }
-          - { platform: linuxbsd, arch: x86_64, runner: ubuntu-22.04, flags: "" }
-          - { platform: linuxbsd, arch: arm64, runner: ubuntu-24.04-arm, flags: "" }
-          - { platform: macos, arch: x86_64, runner: macos-latest, flags: "vulkan=no angle=no" }
-          - { platform: macos, arch: arm64, runner: macos-latest, flags: "vulkan=no angle=no" }
+        include: ${{ fromJSON(needs.prepare.outputs.build_matrix) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 240
     steps:
@@ -85,7 +102,7 @@ jobs:
         shell: bash
         run: |
           jobs=$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)
-          for target in editor template_release template_debug; do
+          for target in ${{ needs.prepare.outputs.targets }}; do
             python -m SCons platform=${{ matrix.platform }} arch=${{ matrix.arch }} target=$target \
               $COMMON_FLAGS ${{ matrix.flags }} -j"$jobs"
           done
@@ -106,6 +123,7 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       TEMPLATE_DIR: ${{ needs.prepare.outputs.template_dir }}
+      PLATFORMS: ${{ inputs.platforms }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,10 +139,12 @@ jobs:
           mkdir -p out tpz/templates
           b=bin
           # Editors
-          for arch in x86_64 arm64; do
-            (cd $b && zip -q -9 "../out/godot-$VERSION-enhanced.windows.editor.$arch.zip" godot.windows.editor.$arch.exe godot.windows.editor.$arch.console.exe)
-            (cd $b && zip -q -9 "../out/godot-$VERSION-enhanced.linuxbsd.editor.$arch.zip" godot.linuxbsd.editor.$arch)
-          done
+          if [ "$PLATFORMS" != macos ]; then
+            for arch in x86_64 arm64; do
+              (cd $b && zip -q -9 "../out/godot-$VERSION-enhanced.windows.editor.$arch.zip" godot.windows.editor.$arch.exe godot.windows.editor.$arch.console.exe)
+              (cd $b && zip -q -9 "../out/godot-$VERSION-enhanced.linuxbsd.editor.$arch.zip" godot.linuxbsd.editor.$arch)
+            done
+          fi
           # macOS editor: universal binary in Godot.app
           cp -R misc/dist/macos_tools.app Godot.app
           mkdir -p Godot.app/Contents/MacOS
@@ -132,6 +152,7 @@ jobs:
           chmod +x Godot.app/Contents/MacOS/Godot
           codesign --force --deep -s - Godot.app
           ditto -c -k --keepParent Godot.app "out/godot-$VERSION-enhanced.macos.editor.universal.zip"
+          if [ "$PLATFORMS" = macos ]; then ls -la out; exit 0; fi
 
           # Export templates (official names)
           t=tpz/templates
@@ -165,12 +186,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { platform: windows, arch: x86_64, runner: windows-latest }
-          - { platform: windows, arch: arm64, runner: windows-11-arm }
-          - { platform: linuxbsd, arch: x86_64, runner: ubuntu-22.04 }
-          - { platform: linuxbsd, arch: arm64, runner: ubuntu-24.04-arm }
-          - { platform: macos, arch: universal, runner: macos-latest }
+        include: ${{ fromJSON(needs.prepare.outputs.verify_matrix) }}
     runs-on: ${{ matrix.runner }}
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
@@ -183,7 +199,7 @@ jobs:
           set -euo pipefail
           enh=$(echo "$VERSION" | cut -d- -f2)
           asset="godot-$VERSION-enhanced.${{ matrix.platform }}.editor.${{ matrix.arch }}.zip"
-          gh release download "${{ needs.prepare.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p "$asset" -p "godot-$VERSION-enhanced.export_templates.tpz"
+          gh release download "${{ needs.prepare.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p "$asset"
           unzip -q "$asset"
           case "${{ matrix.platform }}" in
             windows) exe="./godot.windows.editor.${{ matrix.arch }}.console.exe" ;;
@@ -194,4 +210,7 @@ jobs:
           echo "$out"
           echo "$out" | grep -q "enhanced-$enh" || { echo "::error::version does not contain enhanced-$enh"; exit 1; }
           # Export templates archive: required files present
-          unzip -l "godot-$VERSION-enhanced.export_templates.tpz" | grep -E "version.txt|macos.zip|linux_release.arm64|windows_release_arm64.exe"
+          if [ "${{ inputs.platforms }}" != macos ]; then
+            gh release download "${{ needs.prepare.outputs.tag }}" -R "$GITHUB_REPOSITORY" -p "godot-$VERSION-enhanced.export_templates.tpz"
+            unzip -l "godot-$VERSION-enhanced.export_templates.tpz" | grep -E "version.txt|macos.zip|linux_release.arm64|windows_release_arm64.exe"
+          fi
