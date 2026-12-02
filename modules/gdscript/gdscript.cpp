@@ -67,6 +67,7 @@
 #endif
 
 #include "core/os/os.h"
+#include "core/version.h"
 
 ///////////////////////////
 
@@ -790,7 +791,7 @@ void GDScript::_restore_old_static_data() {
 // script its compiled result depends on are unchanged. Anything else falls back to compiling.
 namespace GDScriptDevCache {
 static const uint32_t MAGIC = 0x43444447; // "GDDC"
-static const uint32_t VERSION = 3; // 2 = dependencies compared by what they declare, 3 = engine build key.
+static const uint32_t VERSION = 4; // 2 = dependencies compared by what they declare, 3 = engine build key, 4 = key of the exact engine binary.
 static const uint32_t NOT_STORABLE = 0xFFFFFFFF; // In place of the dependency count: compiled result cannot be stored.
 static Mutex mutex;
 static HashMap<String, uint64_t> source_hashes; // Script path → hash of its file.
@@ -828,6 +829,22 @@ static String file_for(const String &p_path) {
 	const char *mode = "release";
 #endif
 	return ProjectSettings::get_singleton()->get_project_data_path().path_join("gdscript_prebuilt").path_join(mode).path_join(p_path.md5_text() + ".gdpc");
+}
+
+// Identifies the engine binary that made a result. The version string alone is not enough: two
+// builds of the same version (a rebuilt editor, a local build with changes) must not read each
+// other's results. So: prebuild compatibility key + commit + size and time of the executable.
+static uint64_t engine_key() {
+	static uint64_t key = 0;
+	MutexLock lock(mutex);
+	if (key == 0) {
+		const String exe = OS::get_singleton()->get_executable_path();
+		key = vformat("%s|%s|%d|%d", GDScriptPrebuild::build_key(), GODOT_VERSION_HASH, FileAccess::get_size(exe), FileAccess::get_modified_time(exe)).hash64();
+		if (key == 0) {
+			key = 1;
+		}
+	}
+	return key;
 }
 
 // A line of code without its trailing comment (quotes respected).
@@ -988,7 +1005,7 @@ static Vector<uint8_t> load(const String &p_path, uint64_t p_hash, bool &r_not_s
 	const int size = file.size();
 	const uint8_t *data = file.ptr();
 	// Made by another engine build, or from another source: not usable.
-	if (size < 28 || decode_uint32(data) != MAGIC || decode_uint32(data + 4) != VERSION || decode_uint64(data + 8) != GDScriptPrebuild::build_key().hash64() || decode_uint64(data + 16) != p_hash) {
+	if (size < 28 || decode_uint32(data) != MAGIC || decode_uint32(data + 4) != VERSION || decode_uint64(data + 8) != engine_key() || decode_uint64(data + 16) != p_hash) {
 		return Vector<uint8_t>();
 	}
 	int at = 24;
@@ -1081,7 +1098,7 @@ static void store(const GDScript *p_script, const String &p_path, uint64_t p_has
 	}
 	out->store_32(MAGIC);
 	out->store_32(VERSION);
-	out->store_64(GDScriptPrebuild::build_key().hash64());
+	out->store_64(engine_key());
 	out->store_64(p_hash);
 	if (blob.is_empty()) {
 		out->store_32(NOT_STORABLE);
