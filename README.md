@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/install
 - Latest = newest release that has a file for your OS and arch (a platform still building stays on its previous release)
 - Run: `godot-enhanced` (added to PATH)
 - Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.7.2.stable.enhanced-<version>`
-- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.7` (or `dotnet-web-…`) before the command
+- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.6` (or `dotnet-web-…`) before the command
 - C#: [.NET 11 SDK](https://dotnet.microsoft.com/download) first; project `net11.0` + kit `Program.cs`
 - Project shortcut: `package.json` `"engine:update": "curl -fsSL <install.sh URL> | bash"` → `npm run engine:update`
 
@@ -87,7 +87,11 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 - AOT gives no startup gain: startup = wasm compile + engine init; AOT helps C# run time
 - Reproduce: `node scripts/web/compare.mjs 3` in yangvil-godot-csharp
 
-## ⚡ 0.3.7 — GDScript compiled once, not at every start (source runs), more scripts prebuilt in exports
+## ⛔ 0.3.7 — withdrawn (GDScript prebuilt cache for source runs)
+
+- Withdrawn, releases removed. Latest release = 0.3.6
+- Defects: one changed script invalidated every script depending on it, no debug / release distinction in the stored result
+- What it tried, kept here for the record:
 
 - Running a project from `.gd` sources compiled every script at each start. `debug/gdscript/prebuilt_cache=true` keeps the compiled result on disk and applies it next time
 - rpg2d (722 scripts), unchanged rerun: autoloads + main scene 17.7 s → 13.2 s; script work 10.4 s → 1.5 s
@@ -366,8 +370,8 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 
 - Measured: Windows, headless Chrome, debug = release
 - Reference: official Godot empty GDScript web = 55.4 MB WASM heap
-- Version `<godot>-<enhanced>` → `4.7.2-0.3.7`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
-- Engine build name: `enhanced-0.3.7`
+- Version `<godot>-<enhanced>` → `4.7.2-0.3.6`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
+- Engine build name: `enhanced-0.3.6`
 
 **Keywords:**
 - Godot 4 C# web export, Godot 4.7 C# HTML5, "C# projects cannot be exported to the web" fix
@@ -487,7 +491,11 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 
 바로가기: [0.3.5 부팅 개선](#-035--부팅-개선-멈춘-스플래시-없음-살아-있는-로딩-화면-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-a-live-boot-screen-no-frozen-splash-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
 
-### ⚡ 0.3.7 — GDScript 를 뜰 때마다가 아니라 한 번만 컴파일 (소스 실행), 내보내기에서 사전 컴파일되는 스크립트 확대
+### ⛔ 0.3.7 — 회수 (소스 실행용 GDScript 사전 컴파일 캐시)
+
+- 회수, 릴리스 삭제. 최신 릴리스 = 0.3.6
+- 결함: 스크립트 하나가 바뀌면 그에 기댄 스크립트가 전부 무효, 저장분에 디버그와 릴리스 구분 없음
+- 시도한 내용 (기록용):
 
 - 소스(.gd) 실행은 뜰 때마다 전 스크립트를 컴파일. `debug/gdscript/prebuilt_cache=true` = 컴파일 결과를 디스크에 두고 다음 실행에 그대로 적용
 - rpg2d (722개), 변경 없는 재실행: autoload + 메인 씬 17.7초 → 13.2초, 스크립트 작업 10.4초 → 1.5초
