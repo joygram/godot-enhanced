@@ -3032,6 +3032,154 @@ Error _parse_resource_dummy(void *p_data, VariantParser::Stream *p_stream, Ref<R
 
 static bool _apply_project_icon();
 
+// Boot scene (application/boot_splash/scene): the project's own first screen.
+// Main::start() puts it in the tree and returns, so the main loop draws it right after the
+// boot splash image. Autoloads and the main scene are then loaded on a loader thread, one per
+// frame step, instead of blocking the window until everything is loaded.
+// The boot scene must not depend on autoloads. Optional methods on its root node:
+//   _boot_progress(fraction: float)  called while loading, 0.0 to 1.0
+//   _boot_finished()                 called once the main scene is in the tree; the node then
+//                                    frees itself when it wants. Without it the node is freed.
+struct BootSceneState {
+	bool active = false;
+	ObjectID node;
+	Vector<ProjectSettings::AutoloadInfo> autoloads;
+	LocalVector<Node *> autoload_nodes;
+	int next = 0;
+	bool requested = false;
+	bool autoloads_added = false;
+	String main_scene;
+	int frames = 0;
+};
+static BootSceneState boot_scene;
+
+// Makes the autoload node and registers it as a global. p_loaded is the already loaded
+// resource (boot scene path); when null the resource is loaded here.
+static Node *_instantiate_autoload(const ProjectSettings::AutoloadInfo &p_info, const Ref<Resource> &p_loaded) {
+	Node *n = nullptr;
+	if (ResourceLoader::get_resource_type(p_info.path) == "PackedScene") {
+		// Cache the scene reference before loading it (for cyclic references)
+		Ref<PackedScene> scn;
+		scn.instantiate();
+		scn->set_path(ResourceUID::ensure_path(p_info.path));
+		scn->reload_from_file();
+		ERR_FAIL_COND_V_MSG(scn.is_null(), nullptr, vformat("Failed to instantiate an autoload, can't load from path: %s.", p_info.path));
+
+		if (scn.is_valid()) {
+			n = scn->instantiate();
+		}
+	} else {
+		Ref<Resource> res = p_loaded.is_valid() ? p_loaded : ResourceLoader::load(p_info.path);
+		ERR_FAIL_COND_V_MSG(res.is_null(), nullptr, vformat("Failed to instantiate an autoload, can't load from path: %s.", p_info.path));
+
+		Ref<Script> script_res = res;
+		if (script_res.is_valid()) {
+			StringName ibt = script_res->get_instance_base_type();
+			bool valid_type = ClassDB::is_parent_class(ibt, "Node");
+			ERR_FAIL_COND_V_MSG(!valid_type, nullptr, vformat("Failed to instantiate an autoload, script '%s' does not inherit from 'Node'.", p_info.path));
+
+			Object *obj = ClassDB::instantiate(ibt);
+			ERR_FAIL_NULL_V_MSG(obj, nullptr, vformat("Failed to instantiate an autoload, cannot instantiate '%s'.", ibt));
+
+			n = Object::cast_to<Node>(obj);
+			n->set_script(script_res);
+		}
+	}
+
+	ERR_FAIL_NULL_V_MSG(n, nullptr, vformat("Failed to instantiate an autoload, path is not pointing to a scene or a script: %s.", p_info.path));
+	n->set_name(p_info.name);
+
+	if (p_info.is_singleton) {
+		for (int i = 0; i < ScriptServer::get_language_count(); i++) {
+			ScriptServer::get_language(i)->add_global_constant(p_info.name, n);
+		}
+	}
+	return n;
+}
+
+// One step of the boot scene startup, called at the start of every main loop iteration.
+static void _boot_scene_step() {
+	BootSceneState &b = boot_scene;
+	SceneTree *sml = Object::cast_to<SceneTree>(OS::get_singleton()->get_main_loop());
+	if (!sml) {
+		b.active = false;
+		return;
+	}
+	if (b.frames++ < 1) {
+		return; // The boot scene gets drawn once before anything is loaded.
+	}
+
+	float item_progress = 0.0;
+	bool finished = false;
+
+	if (b.next < b.autoloads.size()) {
+		const ProjectSettings::AutoloadInfo &info = b.autoloads[b.next];
+		Ref<Resource> res;
+		bool waiting = false;
+		if (ResourceLoader::get_resource_type(info.path) != "PackedScene") {
+			if (!b.requested) {
+				b.requested = ResourceLoader::load_threaded_request(info.path) == OK;
+			}
+			if (b.requested) {
+				if (ResourceLoader::load_threaded_get_status(info.path, &item_progress) == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+					waiting = true;
+				} else {
+					res = ResourceLoader::load_threaded_get(info.path);
+				}
+			}
+		}
+		if (!waiting) {
+			Node *n = _instantiate_autoload(info, res);
+			if (n) {
+				b.autoload_nodes.push_back(n);
+			}
+			b.next++;
+			b.requested = false;
+			item_progress = 0.0;
+		}
+	} else {
+		if (!b.autoloads_added) {
+			// Added together so references are all valid on _ready().
+			for (Node *n : b.autoload_nodes) {
+				sml->get_root()->add_child(n);
+			}
+			b.autoload_nodes.clear();
+			b.autoloads_added = true;
+		}
+		if (!b.requested) {
+			b.requested = ResourceLoader::load_threaded_request(b.main_scene) == OK;
+		}
+		if (!b.requested || ResourceLoader::load_threaded_get_status(b.main_scene, &item_progress) != ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+			Ref<PackedScene> scenedata = b.requested ? ResourceLoader::load_threaded_get(b.main_scene) : Ref<Resource>();
+			Node *scene = scenedata.is_valid() ? scenedata->instantiate() : nullptr;
+			b.active = false;
+			if (!scene) {
+				ERR_PRINT("Failed loading scene: " + b.main_scene + ".");
+				sml->quit(EXIT_FAILURE);
+				return;
+			}
+			sml->add_current_scene(scene);
+			_apply_project_icon();
+			finished = true;
+		}
+	}
+
+	Node *boot_node = ObjectDB::get_instance<Node>(b.node);
+	if (!boot_node) {
+		return;
+	}
+	if (finished) {
+		if (boot_node->has_method("_boot_finished")) {
+			sml->get_root()->move_child(boot_node, -1); // Stays above the main scene until it frees itself.
+			boot_node->call("_boot_finished");
+		} else {
+			boot_node->queue_free();
+		}
+	} else if (boot_node->has_method("_boot_progress")) {
+		boot_node->call("_boot_progress", (b.next + item_progress) / float(b.autoloads.size() + 1));
+	}
+}
+
 Error Main::setup2(bool p_show_boot_logo) {
 	GodotProfileZone("setup2");
 	OS::get_singleton()->benchmark_begin_measure("Startup", "Main::Setup2");
@@ -3657,6 +3805,8 @@ Error Main::setup2(bool p_show_boot_logo) {
 		if (!editor && !project_manager) {
 			_apply_project_icon();
 		}
+
+		GLOBAL_DEF_BASIC(PropertyInfo(Variant::STRING, "application/boot_splash/scene", PROPERTY_HINT_FILE, "*.tscn,*.scn"), String());
 
 		MAIN_PRINT("Main: Touch Input");
 
@@ -4566,51 +4716,31 @@ int Main::start() {
 					}
 				}
 
+				// Boot scene: shown first, autoloads and the main scene load behind it (_boot_scene_step).
+				String boot_scene_path = GLOBAL_GET("application/boot_splash/scene");
+				if (!boot_scene_path.is_empty() && script.is_empty() && !game_path.is_empty() && DisplayServer::get_singleton()->get_name() != "headless") {
+					Ref<PackedScene> boot_data = ResourceLoader::load(boot_scene_path);
+					Node *boot_node = boot_data.is_valid() ? boot_data->instantiate() : nullptr;
+					if (boot_node) {
+						sml->get_root()->add_child(boot_node);
+						boot_scene.node = boot_node->get_instance_id();
+						boot_scene.active = true;
+					} else {
+						ERR_PRINT("Failed loading boot scene: " + boot_scene_path + ". Starting without it.");
+					}
+				}
+
 				//second pass, load into global constants
 				List<Node *> to_add;
 				for (const KeyValue<StringName, ProjectSettings::AutoloadInfo> &E : autoloads) {
-					const ProjectSettings::AutoloadInfo &info = E.value;
-
-					Node *n = nullptr;
-					if (ResourceLoader::get_resource_type(info.path) == "PackedScene") {
-						// Cache the scene reference before loading it (for cyclic references)
-						Ref<PackedScene> scn;
-						scn.instantiate();
-						scn->set_path(ResourceUID::ensure_path(info.path));
-						scn->reload_from_file();
-						ERR_CONTINUE_MSG(scn.is_null(), vformat("Failed to instantiate an autoload, can't load from path: %s.", info.path));
-
-						if (scn.is_valid()) {
-							n = scn->instantiate();
-						}
-					} else {
-						Ref<Resource> res = ResourceLoader::load(info.path);
-						ERR_CONTINUE_MSG(res.is_null(), vformat("Failed to instantiate an autoload, can't load from path: %s.", info.path));
-
-						Ref<Script> script_res = res;
-						if (script_res.is_valid()) {
-							StringName ibt = script_res->get_instance_base_type();
-							bool valid_type = ClassDB::is_parent_class(ibt, "Node");
-							ERR_CONTINUE_MSG(!valid_type, vformat("Failed to instantiate an autoload, script '%s' does not inherit from 'Node'.", info.path));
-
-							Object *obj = ClassDB::instantiate(ibt);
-							ERR_CONTINUE_MSG(!obj, vformat("Failed to instantiate an autoload, cannot instantiate '%s'.", ibt));
-
-							n = Object::cast_to<Node>(obj);
-							n->set_script(script_res);
-						}
+					if (boot_scene.active) {
+						boot_scene.autoloads.push_back(E.value);
+						continue;
 					}
-
-					ERR_CONTINUE_MSG(!n, vformat("Failed to instantiate an autoload, path is not pointing to a scene or a script: %s.", info.path));
-					n->set_name(info.name);
-
-					//defer so references are all valid on _ready()
-					to_add.push_back(n);
-
-					if (info.is_singleton) {
-						for (int i = 0; i < ScriptServer::get_language_count(); i++) {
-							ScriptServer::get_language(i)->add_global_constant(info.name, n);
-						}
+					Node *n = _instantiate_autoload(E.value, Ref<Resource>());
+					if (n) {
+						//defer so references are all valid on _ready()
+						to_add.push_back(n);
 					}
 				}
 
@@ -4812,7 +4942,9 @@ int Main::start() {
 			// Load SSL Certificates from Project Settings (or builtin).
 			Crypto::load_default_certificates(GLOBAL_GET("network/tls/certificate_bundle_override"));
 
-			if (!game_path.is_empty()) {
+			if (boot_scene.active) {
+				boot_scene.main_scene = local_game_path;
+			} else if (!game_path.is_empty()) {
 				Node *scene = nullptr;
 				Ref<PackedScene> scenedata = ResourceLoader::load(local_game_path);
 				if (scenedata.is_valid()) {
@@ -4985,6 +5117,10 @@ bool Main::iteration() {
 	}
 
 	bool exit = false;
+
+	if (boot_scene.active) {
+		_boot_scene_step();
+	}
 
 	// process all our active interfaces
 #ifndef XR_DISABLED
