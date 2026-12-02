@@ -1,4 +1,4 @@
-# godot-enhanced — Godot 4.7.2 with smaller web downloads, Web (WASM) memory patch, C# web export, Korean IME fix and verified Japanese input
+# godot-enhanced — Godot 4.7.2 with a live boot screen (no frozen splash), smaller web downloads, Web (WASM) memory patch, C# web export, Korean IME fix and verified Japanese input
 
 Patched build of [Godot Engine](https://github.com/godotengine/godot) `4.7.2-stable`. Upstream history kept intact; patches on top.
 
@@ -87,18 +87,25 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 - AOT gives no startup gain: startup = wasm compile + engine init; AOT helps C# run time
 - Reproduce: `node scripts/web/compare.mjs 3` in yangvil-godot-csharp
 
-## 🚪 0.3.5 — Your own boot screen runs while the game loads, window opens where it was
+## 🚪 0.3.5 — Boot improved: no frozen splash, live loading screen, window opens where it was
 
-- Before: the window sat on a frozen splash until every autoload and the main scene were loaded (rpg2d: 17.4 s, 16.5 s of it autoloads), with the engine icon, then the game script moved and resized it
-- Boot scene (`application/boot_splash/scene`): the project's first screen runs right after the splash image; autoloads and the main scene load on a loader thread. Longest unresponsive stretch 17 s → 1.2 s
-- No scene needed: `application/boot_splash/show_progress` shows the engine default screen (splash image, progress bar, item being loaded); your scene overrides it
-- The boot scene is told what the engine is loading (`_boot_progress(fraction, step, name)`) and when the main scene is in (`_boot_finished()`)
-- Window memory (`display/window/size/remember`): the engine saves size, position, mode and creates the window with them
-- Aspect (`display/window/size/follow_content_aspect`): the window takes the kept content aspect instead of showing bars
-- Project icon is applied right after the splash, not after the main scene load
+| Improved | Before | 0.3.5 |
+|---|---|---|
+| Window while loading | Frozen splash, not responding (17 s) | Live boot screen, stall about 1 s |
+| Progress | None | Bar + the item being loaded |
+| Window icon | Engine icon until the game is in | Project icon from the first frame |
+| Window place and size | Default, then jumps after load | Created where it was |
+| Aspect | Bars around the kept aspect | Window takes the game's aspect |
+| Game code needed | Loader scene, window restore script | Project settings only |
+
+- Measured on rpg2d (Windows): 17.4 s load, 16.5 s of it autoloads, all of it on a frozen window before
+- Faster to feel, same load: autoloads and the main scene load on a loader thread while the screen keeps running
+- Works with no code: `application/boot_splash/show_progress=true` → engine default boot screen
+- Make it yours: `application/boot_splash/scene` → your own scene replaces the default
+- Your scene hears what is loading (`_boot_progress(fraction, step, name)`) and when the game is in (`_boot_finished()`)
+- Window: `display/window/size/remember`, `display/window/size/follow_content_aspect`
 - 0.3.4 was withdrawn (editor crashed on exit): its features are in 0.3.5
 - Guide: [patches/boot-startup-guide.md](patches/boot-startup-guide.md), design: [boot scene](patches/boot-scene.md), [window geometry](patches/window-geometry.md)
-
 ## 🔧 0.3.3 — Fix: static web templates expose `Module.FS` and `Module.GL`
 
 - 0.3.2 static templates: `Module.FS` undefined → custom loaders mounting lazy files crash (`Cannot read properties of undefined (reading 'cwd')`)
@@ -464,20 +471,27 @@ git cherry-pick 4.7.2-stable..origin/main
 
 Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커밋 이력은 그대로 유지합니다.
 
-바로가기: [0.3.5 부트 화면](#-035--로드-중에도-앱의-부트-화면이-돌고-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
+바로가기: [0.3.5 부팅 개선](#-035--부팅-개선-멈춘-스플래시-없음-살아-있는-로딩-화면-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-a-live-boot-screen-no-frozen-splash-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
 
-### 🚪 0.3.5 — 로드 중에도 앱의 부트 화면이 돌고, 창은 있던 자리에서 열림
+### 🚪 0.3.5 — 부팅 개선: 멈춘 스플래시 없음, 살아 있는 로딩 화면, 창은 있던 자리에서 열림
 
-- 전: autoload 와 메인 씬 로드가 끝날 때까지 정지 스플래시 (rpg2d 17.4초, 그중 autoload 16.5초), 엔진 아이콘, 로드 뒤 게임 스크립트가 창을 옮김
-- 부트 씬 (`application/boot_splash/scene`): 스플래시 이미지 직후 프로젝트의 첫 화면이 돌고 autoload 와 메인 씬은 로더 스레드에서 로드. 무응답 최장 17초 → 1.2초
-- 씬 없이도: `application/boot_splash/show_progress` = 엔진 기본 화면 (스플래시 그림, 진행 막대, 읽는 항목), 앱 씬 지정 시 덮어씀
-- 부트 씬이 받는 것: 지금 읽는 항목 (`_boot_progress(fraction, step, name)`), 메인 씬 진입 (`_boot_finished()`)
-- 창 기억 (`display/window/size/remember`): 엔진이 크기, 위치, 모드를 저장하고 그 값으로 창 생성
-- 비율 맞춤 (`display/window/size/follow_content_aspect`): 내용 비율 고정 중 창이 그 비율을 따름 (띠 없음)
-- 프로젝트 아이콘 = 스플래시 직후 적용
+| 개선 | 전 | 0.3.5 |
+|---|---|---|
+| 로드 중 창 | 정지 스플래시, 응답 없음 (17초) | 살아 있는 부트 화면, 멈춤 약 1초 |
+| 진행 표시 | 없음 | 진행 막대 + 지금 읽는 항목 |
+| 창 아이콘 | 게임이 뜰 때까지 엔진 아이콘 | 첫 프레임부터 프로젝트 아이콘 |
+| 창 위치와 크기 | 기본값으로 뜬 뒤 로드 후 튐 | 있던 자리, 있던 크기로 생성 |
+| 화면 비율 | 고정 비율 둘레에 띠 | 창이 게임 비율을 따름 |
+| 필요한 게임 코드 | 로더 씬, 창 복원 스크립트 | 프로젝트 설정만 |
+
+- 실측 (rpg2d, Windows): 로드 17.4초, 그중 autoload 16.5초, 전에는 그 내내 정지 창
+- 로드량은 같고 체감이 달라짐: autoload 와 메인 씬을 로더 스레드에서 읽는 동안 화면은 계속 돎
+- 코드 없이: `application/boot_splash/show_progress=true` → 엔진 기본 부트 화면
+- 내 화면으로: `application/boot_splash/scene` → 앱 씬이 기본 화면을 덮어씀
+- 앱 씬이 받는 것: 지금 읽는 항목 (`_boot_progress(fraction, step, name)`), 게임 진입 (`_boot_finished()`)
+- 창: `display/window/size/remember`, `display/window/size/follow_content_aspect`
 - 0.3.4 = 회수 (편집기 종료 시 충돌), 기능은 0.3.5 에 포함
-- 설치 명령 = OS 와 아키텍처용 파일이 있는 가장 최신 릴리스 (빌드 중인 플랫폼은 이전 릴리스 유지)
-- 가이드: [patches/boot-startup-guide.md](patches/boot-startup-guide.md), 설계: [부트 씬](patches/boot-scene.md), [창 기억](patches/window-geometry.md)
+- 설치 명령 = OS 와 아키텍처용 파일이 있는 가장 최신 릴리스 (빌드 중인 플랫폼은 이전 릴리스 유지)- 가이드: [patches/boot-startup-guide.md](patches/boot-startup-guide.md), 설계: [부트 씬](patches/boot-scene.md), [창 기억](patches/window-geometry.md)
 
 ### 🔧 0.3.3 — 수정: 정적 웹 템플릿이 `Module.FS`·`Module.GL` 내보냄
 
