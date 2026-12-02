@@ -70,6 +70,11 @@
 #include "scene/property_list_helper.h"
 #include "scene/register_scene_types.h"
 #include "scene/resources/packed_scene.h"
+#include "scene/gui/color_rect.h"
+#include "scene/gui/label.h"
+#include "scene/gui/progress_bar.h"
+#include "scene/gui/texture_rect.h"
+#include "scene/resources/image_texture.h"
 #include "scene/theme/theme_db.h"
 #include "servers/audio/audio_driver_dummy.h"
 #include "servers/audio/audio_server.h"
@@ -3195,8 +3200,138 @@ static void _window_geometry_poll() {
 // frame step, instead of blocking the window until everything is loaded.
 // The boot scene must not depend on autoloads. Optional methods on its root node:
 //   _boot_progress(fraction: float)  called while loading, 0.0 to 1.0
+//   _boot_progress(fraction: float, step: String, name: String)
+//                                    same, with what is being loaded: step "autoload" or
+//                                    "main_scene" and the autoload or scene name
 //   _boot_finished()                 called once the main scene is in the tree; the node then
 //                                    frees itself when it wants. Without it the node is freed.
+//
+// Without a scene, application/boot_splash/show_progress shows the engine's own boot screen
+// the same way: the boot splash image as it was drawn, a progress bar and the current step.
+
+// What the boot splash drew, kept for the built-in boot screen.
+struct BootSplashArt {
+	Ref<Image> image;
+	Color bg_color;
+	RSE::SplashStretchMode stretch_mode = RSE::SPLASH_STRETCH_MODE_KEEP;
+	bool use_filter = true;
+};
+static BootSplashArt boot_splash_art;
+
+class BootScreen : public Control {
+	GDCLASS(BootScreen, Control);
+
+	TextureRect *art = nullptr;
+	ProgressBar *gauge = nullptr;
+	Label *step = nullptr;
+	RSE::SplashStretchMode stretch_mode = RSE::SPLASH_STRETCH_MODE_KEEP;
+
+	static constexpr int STEP_FONT_SIZE_MAX = 14;
+	static constexpr int STEP_FONT_SIZE_MIN = 7;
+
+	// Same placement as the boot splash image.
+	void _place() {
+		if (!art || art->get_texture().is_null()) {
+			return;
+		}
+		const Size2 area = get_size();
+		const Size2 image_size = art->get_texture()->get_size();
+		if (area.x <= 0 || area.y <= 0 || image_size.x <= 0 || image_size.y <= 0) {
+			return;
+		}
+		const real_t by_width = area.x / image_size.x;
+		const real_t by_height = area.y / image_size.y;
+		Size2 placed = image_size;
+		switch (stretch_mode) {
+			case RSE::SPLASH_STRETCH_MODE_DISABLED: {
+			} break;
+			case RSE::SPLASH_STRETCH_MODE_KEEP: {
+				placed = image_size * MIN(by_width, by_height);
+			} break;
+			case RSE::SPLASH_STRETCH_MODE_KEEP_WIDTH: {
+				placed = image_size * by_width;
+			} break;
+			case RSE::SPLASH_STRETCH_MODE_KEEP_HEIGHT: {
+				placed = image_size * by_height;
+			} break;
+			case RSE::SPLASH_STRETCH_MODE_COVER: {
+				placed = image_size * MAX(by_width, by_height);
+			} break;
+			case RSE::SPLASH_STRETCH_MODE_IGNORE: {
+				placed = area;
+			} break;
+		}
+		art->set_position(((area - placed) * 0.5).round());
+		art->set_size(placed);
+	}
+
+protected:
+	void _notification(int p_what) {
+		if (p_what == NOTIFICATION_RESIZED || p_what == NOTIFICATION_READY) {
+			_place();
+		}
+	}
+
+public:
+	void set_progress(float p_fraction, const String &p_step) {
+		gauge->set_value(p_fraction * 100.0);
+		step->set_text(p_step);
+		// Largest font size at which the step fits inside the bar.
+		const Ref<Font> font = step->get_theme_font(SceneStringName(font));
+		const real_t room = gauge->get_size().x - 8;
+		int font_size = STEP_FONT_SIZE_MAX;
+		while (font.is_valid() && font_size > STEP_FONT_SIZE_MIN && font->get_string_size(p_step, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > room) {
+			font_size--;
+		}
+		step->add_theme_font_size_override(SceneStringName(font_size), font_size);
+	}
+
+	BootScreen(const BootSplashArt &p_art) {
+		stretch_mode = p_art.stretch_mode;
+		set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+		set_mouse_filter(MOUSE_FILTER_IGNORE);
+		set_clip_contents(true);
+
+		ColorRect *backdrop = memnew(ColorRect);
+		backdrop->set_color(p_art.bg_color);
+		backdrop->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+		backdrop->set_mouse_filter(MOUSE_FILTER_IGNORE);
+		add_child(backdrop);
+
+		if (p_art.image.is_valid()) {
+			art = memnew(TextureRect);
+			art->set_texture(ImageTexture::create_from_image(p_art.image));
+			art->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
+			art->set_stretch_mode(TextureRect::STRETCH_SCALE);
+			art->set_texture_filter(p_art.use_filter ? TEXTURE_FILTER_LINEAR : TEXTURE_FILTER_NEAREST);
+			art->set_mouse_filter(MOUSE_FILTER_IGNORE);
+			add_child(art);
+		}
+
+		gauge = memnew(ProgressBar);
+		gauge->set_show_percentage(false);
+		gauge->set_mouse_filter(MOUSE_FILTER_IGNORE);
+		gauge->set_anchor(SIDE_LEFT, 0.08);
+		gauge->set_anchor(SIDE_RIGHT, 0.92);
+		gauge->set_anchor(SIDE_TOP, 0.86);
+		gauge->set_anchor(SIDE_BOTTOM, 0.86);
+		gauge->set_h_grow_direction(GROW_DIRECTION_BOTH);
+		gauge->set_v_grow_direction(GROW_DIRECTION_BOTH);
+		add_child(gauge);
+
+		step = memnew(Label);
+		step->set_anchors_and_offsets_preset(PRESET_FULL_RECT);
+		step->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
+		step->set_vertical_alignment(VERTICAL_ALIGNMENT_CENTER);
+		step->set_clip_text(true);
+		step->set_text_overrun_behavior(TextServer::OVERRUN_TRIM_ELLIPSIS);
+		step->add_theme_font_size_override(SceneStringName(font_size), STEP_FONT_SIZE_MAX);
+		step->set_mouse_filter(MOUSE_FILTER_IGNORE);
+		gauge->add_child(step);
+		gauge->set_custom_minimum_size(Size2(0, step->get_minimum_size().y + 4));
+	}
+};
+
 struct BootSceneState {
 	bool active = false;
 	ObjectID node;
@@ -3207,8 +3342,12 @@ struct BootSceneState {
 	bool autoloads_added = false;
 	String main_scene;
 	int frames = 0;
+	// Progress = resources loaded so far against the count of the previous run.
+	int resources_base = -1;
+	int resources_expected = 0;
 };
 static BootSceneState boot_scene;
+static const char *BOOT_SCENE_STATS_PATH = "user://boot_scene.cfg";
 
 // Makes the autoload node and registers it as a global. p_loaded is the already loaded
 // resource (boot scene path); when null the resource is loaded here.
@@ -3269,6 +3408,15 @@ static void _boot_scene_step() {
 	float item_progress = 0.0;
 	bool finished = false;
 
+	if (b.resources_base < 0) {
+		b.resources_base = ResourceCache::get_cached_resource_count();
+		Ref<ConfigFile> stats;
+		stats.instantiate();
+		if (stats->load(BOOT_SCENE_STATS_PATH) == OK) {
+			b.resources_expected = stats->get_value("boot", "resources", 0);
+		}
+	}
+
 	if (b.next < b.autoloads.size()) {
 		const ProjectSettings::AutoloadInfo &info = b.autoloads[b.next];
 		Ref<Resource> res;
@@ -3318,6 +3466,11 @@ static void _boot_scene_step() {
 			sml->add_current_scene(scene);
 			_apply_project_icon();
 			finished = true;
+
+			Ref<ConfigFile> stats;
+			stats.instantiate();
+			stats->set_value("boot", "resources", ResourceCache::get_cached_resource_count() - b.resources_base);
+			stats->save(BOOT_SCENE_STATS_PATH);
 		}
 	}
 
@@ -3325,6 +3478,23 @@ static void _boot_scene_step() {
 	if (!boot_node) {
 		return;
 	}
+	const bool on_autoload = b.next < b.autoloads.size();
+	const String step_name = on_autoload ? String(b.autoloads[b.next].name) : b.main_scene.get_file().get_basename();
+	// One autoload can pull in most of the project, so items alone would sit on one value.
+	// Count loaded resources instead: against the previous run, or easing out on the first run.
+	const int loaded = MAX(0, ResourceCache::get_cached_resource_count() - b.resources_base);
+	const float fraction = b.resources_expected > 0 ? MIN(0.99f, float(loaded) / b.resources_expected) : 0.95f * (1.0f - Math::exp(-loaded / 600.0f));
+
+	BootScreen *builtin = Object::cast_to<BootScreen>(boot_node);
+	if (builtin) {
+		if (finished) {
+			builtin->queue_free();
+		} else {
+			builtin->set_progress(fraction, vformat(on_autoload ? "Loading autoload: %s" : "Loading scene: %s", step_name));
+		}
+		return;
+	}
+
 	if (finished) {
 		if (boot_node->has_method("_boot_finished")) {
 			sml->get_root()->move_child(boot_node, -1); // Stays above the main scene until it frees itself.
@@ -3333,7 +3503,12 @@ static void _boot_scene_step() {
 			boot_node->queue_free();
 		}
 	} else if (boot_node->has_method("_boot_progress")) {
-		boot_node->call("_boot_progress", (b.next + item_progress) / float(b.autoloads.size() + 1));
+		if (boot_node->get_method_argument_count("_boot_progress") >= 3) {
+			// What the engine is loading right now: step "autoload" or "main_scene", and its name.
+			boot_node->call("_boot_progress", fraction, on_autoload ? "autoload" : "main_scene", step_name);
+		} else {
+			boot_node->call("_boot_progress", fraction);
+		}
 	}
 }
 
@@ -3966,6 +4141,7 @@ Error Main::setup2(bool p_show_boot_logo) {
 		}
 
 		GLOBAL_DEF_BASIC(PropertyInfo(Variant::STRING, "application/boot_splash/scene", PROPERTY_HINT_FILE, "*.tscn,*.scn"), String());
+		GLOBAL_DEF_BASIC("application/boot_splash/show_progress", false);
 
 		MAIN_PRINT("Main: Touch Input");
 
@@ -4334,8 +4510,12 @@ void Main::setup_boot_logo() {
 #if defined(TOOLS_ENABLED) && !defined(NO_EDITOR_SPLASH)
 		boot_bg_color = GLOBAL_DEF_BASIC("application/boot_splash/bg_color", (editor || project_manager) ? boot_splash_editor_bg_color : boot_splash_bg_color);
 #endif
+		boot_splash_art.bg_color = boot_bg_color;
 		if (boot_logo.is_valid()) {
 			RenderingServer::get_singleton()->set_boot_image_with_stretch(boot_logo, boot_bg_color, boot_stretch_mode, boot_logo_filter);
+			boot_splash_art.image = boot_logo;
+			boot_splash_art.stretch_mode = boot_stretch_mode;
+			boot_splash_art.use_filter = boot_logo_filter;
 
 		} else {
 #ifndef NO_DEFAULT_BOOT_LOGO
@@ -4350,6 +4530,8 @@ void Main::setup_boot_logo() {
 			RenderingServer::get_singleton()->set_default_clear_color(boot_bg_color);
 			MAIN_PRINT("Main: Image");
 			RenderingServer::get_singleton()->set_boot_image_with_stretch(splash, boot_bg_color, RSE::SPLASH_STRETCH_MODE_DISABLED);
+			boot_splash_art.image = splash;
+			boot_splash_art.stretch_mode = RSE::SPLASH_STRETCH_MODE_DISABLED;
 #endif
 		}
 
@@ -4876,18 +5058,26 @@ int Main::start() {
 				}
 
 				// Boot scene: shown first, autoloads and the main scene load behind it (_boot_scene_step).
+				// The project's scene overrides the engine's built-in screen (show_progress).
 				String boot_scene_path = GLOBAL_GET("application/boot_splash/scene");
-				if (!boot_scene_path.is_empty() && script.is_empty() && !game_path.is_empty() && DisplayServer::get_singleton()->get_name() != "headless") {
-					Ref<PackedScene> boot_data = ResourceLoader::load(boot_scene_path);
-					Node *boot_node = boot_data.is_valid() ? boot_data->instantiate() : nullptr;
+				if (script.is_empty() && !game_path.is_empty() && DisplayServer::get_singleton()->get_name() != "headless") {
+					Node *boot_node = nullptr;
+					if (!boot_scene_path.is_empty()) {
+						Ref<PackedScene> boot_data = ResourceLoader::load(boot_scene_path);
+						boot_node = boot_data.is_valid() ? boot_data->instantiate() : nullptr;
+						if (!boot_node) {
+							ERR_PRINT("Failed loading boot scene: " + boot_scene_path + ". Starting without it.");
+						}
+					} else if (bool(GLOBAL_GET("application/boot_splash/show_progress"))) {
+						boot_node = memnew(BootScreen(boot_splash_art));
+					}
 					if (boot_node) {
 						sml->get_root()->add_child(boot_node);
 						boot_scene.node = boot_node->get_instance_id();
 						boot_scene.active = true;
-					} else {
-						ERR_PRINT("Failed loading boot scene: " + boot_scene_path + ". Starting without it.");
 					}
 				}
+				boot_splash_art.image.unref();
 
 				//second pass, load into global constants
 				List<Node *> to_add;

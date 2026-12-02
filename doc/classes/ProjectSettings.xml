@@ -314,8 +314,12 @@
 		</member>
 		<member name="application/boot_splash/scene" type="String" setter="" getter="" default="&quot;&quot;">
 			Path to a scene shown as the project's own first screen. If set, the engine adds it to the tree right after the boot splash image and keeps the main loop running while the autoloads and [member application/run/main_scene] are loaded on a loader thread, instead of blocking the window until everything is loaded.
-			The root node may define [code]_boot_progress(fraction: float)[/code], called while loading, and [code]_boot_finished()[/code], called once the main scene is in the tree. With [code]_boot_finished()[/code] the node stays above the main scene and must free itself; without it the node is freed automatically.
+			The root node may define [code]_boot_progress(fraction: float)[/code] or [code]_boot_progress(fraction: float, step: String, name: String)[/code], called while loading ([code]step[/code] is [code]"autoload"[/code] or [code]"main_scene"[/code], [code]name[/code] is the autoload or scene being loaded), and [code]_boot_finished()[/code], called once the main scene is in the tree. With [code]_boot_finished()[/code] the node stays above the main scene and must free itself; without it the node is freed automatically.
 			[b]Note:[/b] The scene must not depend on autoloads, as they are not loaded yet. Not used in the editor, with [code]--script[/code], or with the headless display driver.
+		</member>
+		<member name="application/boot_splash/show_progress" type="bool" setter="" getter="" default="false">
+			If [code]true[/code], the engine shows its built-in boot screen after the boot splash image: the same image with the same placement, a progress bar and the item being loaded. The autoloads and [member application/run/main_scene] are loaded on a loader thread meanwhile, as with [member application/boot_splash/scene].
+			[b]Note:[/b] [member application/boot_splash/scene] overrides the built-in screen when set.
 		</member>
 		<member name="application/boot_splash/show_image" type="bool" setter="" getter="" default="true">
 			If [code]true[/code], displays the image specified in [member application/boot_splash/image] when the engine starts. If [code]false[/code], only displays the plain color specified in [member application/boot_splash/bg_color].

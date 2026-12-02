@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/install
 - Update = same command again → latest release, installed releases skipped
 - Run: `godot-enhanced` (added to PATH)
 - Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.7.2.stable.enhanced-<version>`
-- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.3` (or `dotnet-web-…`) before the command
+- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.4` (or `dotnet-web-…`) before the command
 - C#: [.NET 11 SDK](https://dotnet.microsoft.com/download) first; project `net11.0` + kit `Program.cs`
 - Project shortcut: `package.json` `"engine:update": "curl -fsSL <install.sh URL> | bash"` → `npm run engine:update`
 
@@ -85,6 +85,17 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 - AOT template = game AOT output linked via `mono_wasm_aot_dir=` (agent test `dotnet-web-aot`)
 - AOT gives no startup gain: startup = wasm compile + engine init; AOT helps C# run time
 - Reproduce: `node scripts/web/compare.mjs 3` in yangvil-godot-csharp
+
+## 🚪 0.3.4 — Your own boot screen runs while the game loads, window opens where it was
+
+- Before: the window sat on a frozen splash until every autoload and the main scene were loaded (rpg2d: 17.4 s, 16.5 s of it autoloads), with the engine icon, then the game script moved and resized it
+- Boot scene (`application/boot_splash/scene`): the project's first screen runs right after the splash image; autoloads and the main scene load on a loader thread. Longest unresponsive stretch 17 s → 1.2 s
+- No scene needed: `application/boot_splash/show_progress` shows the engine default screen (splash image, progress bar, item being loaded); your scene overrides it
+- The boot scene is told what the engine is loading (`_boot_progress(fraction, step, name)`) and when the main scene is in (`_boot_finished()`)
+- Window memory (`display/window/size/remember`): the engine saves size, position, mode and creates the window with them
+- Aspect (`display/window/size/follow_content_aspect`): the window takes the kept content aspect instead of showing bars
+- Project icon is applied right after the splash, not after the main scene load
+- Guide: [patches/boot-startup-guide.md](patches/boot-startup-guide.md), design: [boot scene](patches/boot-scene.md), [window geometry](patches/window-geometry.md)
 
 ## 🔧 0.3.3 — Fix: static web templates expose `Module.FS` and `Module.GL`
 
@@ -333,8 +344,8 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 
 - Measured: Windows, headless Chrome, debug = release
 - Reference: official Godot empty GDScript web = 55.4 MB WASM heap
-- Version `<godot>-<enhanced>` → `4.7.2-0.3.3`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
-- Engine build name: `enhanced-0.3.3`
+- Version `<godot>-<enhanced>` → `4.7.2-0.3.4`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
+- Engine build name: `enhanced-0.3.4`
 
 **Keywords:**
 - Godot 4 C# web export, Godot 4.7 C# HTML5, "C# projects cannot be exported to the web" fix
@@ -368,6 +379,8 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 | Web pre-compression | Web | Big `.pck` / `.wasm` downloads, no server gzip |
 | [GDScript prebuild](patches/gdscript-prebuild.md) | All, aimed at Web / WASM | Ships compiled bytecode, no compile at boot (0.2.0) |
 | [SQLite engine module](patches/sqlite-module.md) | Web static templates | SQLite without dlink side module (0.3.2) |
+| [Boot scene](patches/boot-scene.md) | All | Project's first screen runs while autoloads and the main scene load on a loader thread; project icon from the first splash frame (0.3.4). [Guide](patches/boot-startup-guide.md) |
+| [Window geometry](patches/window-geometry.md) | Desktop | Engine remembers window size, position, mode and follows the kept content aspect (0.3.4) |
 | [Windows IME queued key](patches/windows-ime-queued-key.md) | Windows editor + game | Korean (Hangul) typing loses caret advance after a syllable is committed |
 | [GDScript parser release](patches/gdscript-parser-release.md) | All, aimed at Web / WASM | Syntax trees of mutually dependent scripts stay alive after compile → high peak memory at boot |
 | [C# (.NET) web export](patches/dotnet-web-export.md) | Web + C# editor | Export C# projects to the web (Mono on WebAssembly). Experimental. Taken from upstream PR #106125 and ComplexRobot's rebase |
@@ -449,7 +462,18 @@ git cherry-pick 4.7.2-stable..origin/main
 
 Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커밋 이력은 그대로 유지합니다.
 
-바로가기: [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
+바로가기: [0.3.4 부트 화면](#-034--로드-중에도-앱의-부트-화면이-돌고-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
+
+### 🚪 0.3.4 — 로드 중에도 앱의 부트 화면이 돌고, 창은 있던 자리에서 열림
+
+- 전: autoload 와 메인 씬 로드가 끝날 때까지 정지 스플래시 (rpg2d 17.4초, 그중 autoload 16.5초), 엔진 아이콘, 로드 뒤 게임 스크립트가 창을 옮김
+- 부트 씬 (`application/boot_splash/scene`): 스플래시 이미지 직후 프로젝트의 첫 화면이 돌고 autoload 와 메인 씬은 로더 스레드에서 로드. 무응답 최장 17초 → 1.2초
+- 씬 없이도: `application/boot_splash/show_progress` = 엔진 기본 화면 (스플래시 그림, 진행 막대, 읽는 항목), 앱 씬 지정 시 덮어씀
+- 부트 씬이 받는 것: 지금 읽는 항목 (`_boot_progress(fraction, step, name)`), 메인 씬 진입 (`_boot_finished()`)
+- 창 기억 (`display/window/size/remember`): 엔진이 크기, 위치, 모드를 저장하고 그 값으로 창 생성
+- 비율 맞춤 (`display/window/size/follow_content_aspect`): 내용 비율 고정 중 창이 그 비율을 따름 (띠 없음)
+- 프로젝트 아이콘 = 스플래시 직후 적용
+- 가이드: [patches/boot-startup-guide.md](patches/boot-startup-guide.md), 설계: [부트 씬](patches/boot-scene.md), [창 기억](patches/window-geometry.md)
 
 ### 🔧 0.3.3 — 수정: 정적 웹 템플릿이 `Module.FS`·`Module.GL` 내보냄
 
