@@ -312,6 +312,11 @@
 		<member name="application/boot_splash/minimum_display_time" type="int" setter="" getter="" default="0">
 			Minimum boot splash display time (in milliseconds). It is not recommended to set too high values for this setting.
 		</member>
+		<member name="application/boot_splash/scene" type="String" setter="" getter="" default="&quot;&quot;">
+			Path to a scene shown as the project's own first screen. If set, the engine adds it to the tree right after the boot splash image and keeps the main loop running while the autoloads and [member application/run/main_scene] are loaded on a loader thread, instead of blocking the window until everything is loaded.
+			The root node may define [code]_boot_progress(fraction: float)[/code], called while loading, and [code]_boot_finished()[/code], called once the main scene is in the tree. With [code]_boot_finished()[/code] the node stays above the main scene and must free itself; without it the node is freed automatically.
+			[b]Note:[/b] The scene must not depend on autoloads, as they are not loaded yet. Not used in the editor, with [code]--script[/code], or with the headless display driver.
+		</member>
 		<member name="application/boot_splash/show_image" type="bool" setter="" getter="" default="true">
 			If [code]true[/code], displays the image specified in [member application/boot_splash/image] when the engine starts. If [code]false[/code], only displays the plain color specified in [member application/boot_splash/bg_color].
 		</member>
