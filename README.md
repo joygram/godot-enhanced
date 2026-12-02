@@ -96,7 +96,7 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 | After editing a function body | every script compiled | that script only |
 | Scripts storable as prebuilt | 495 of 722 | all 722 |
 
-- Released as 0.3.9 (editor, web templates, C#, one version). 0.3.8 was editor only: with 0.3.6 web templates the prebuilt scripts are dropped and compiled at start
+- Released as 0.3.9 (editor, web templates, C#, one version). 0.3.8 was editor only and is removed: with 0.3.6 web templates the prebuilt scripts are dropped and compiled at start
 - Web boot on rpg2d (headless Chrome, to the game's boot log line): 10 s with matching templates, 22 s with 0.3.6 templates
 - The source-run cache stays opt-in and not recommended yet: one unexplained crash seen on rpg2d, see [known issue](patches/gdscript-dev-cache.md)
 - Opt-in: `debug/gdscript/prebuilt_cache=true`. Compiled results kept in the project data folder, applied on the next run
@@ -520,7 +520,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 | 함수 본문을 고친 뒤 | 전 스크립트 컴파일 | 그 스크립트만 |
 | 사전 컴파일로 저장 가능 | 722개 중 495개 | 722개 전부 |
 
-- 0.3.9 로 배포 (편집기, 웹 템플릿, C# 한 버전). 0.3.8 은 편집기만이었음: 웹 템플릿이 0.3.6 이면 사전 컴파일을 버리고 뜰 때 컴파일
+- 0.3.9 로 배포 (편집기, 웹 템플릿, C# 한 버전). 0.3.8 은 편집기만이었고 삭제됨: 웹 템플릿이 0.3.6 이면 사전 컴파일을 버리고 뜰 때 컴파일
 - rpg2d 웹 부팅 (헤드리스 Chrome, 게임의 부팅 완료 로그까지): 템플릿이 같은 버전이면 10초, 0.3.6 이면 22초
 - 소스 실행 캐시는 계속 선택 사항, 아직 권하지 않음: rpg2d 에서 원인 모를 충돌 1건, [알려진 문제](patches/gdscript-dev-cache.md) 참고
 - 켜기: `debug/gdscript/prebuilt_cache=true`. 컴파일 결과를 프로젝트 데이터 폴더에 두고 다음 실행에 적용
