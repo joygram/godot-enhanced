@@ -305,6 +305,16 @@ public:
 	static void clear_thread_load_tasks();
 
 	static void set_load_callback(ResourceLoadedCallback p_callback);
+
+	// Called for every loaded resource and every script being compiled, on the thread that loads it.
+	// Lets startup keep the window alive while it loads on the main thread (main/main.cpp).
+	typedef void (*LoadTickCallback)();
+	static LoadTickCallback load_tick_callback;
+	static void load_tick() {
+		if (load_tick_callback) {
+			load_tick_callback();
+		}
+	}
 	static ResourceLoaderImport import;
 
 	static bool add_custom_resource_format_loader(const String &script_path);
