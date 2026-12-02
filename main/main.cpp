@@ -4563,6 +4563,10 @@ int Main::start() {
 	ERR_FAIL_COND_V(!_start_success, EXIT_FAILURE);
 
 	bool has_icon = project_icon_applied;
+
+	// Taken over here so the image is released on every way out of this function.
+	const BootSplashArt splash_art = boot_splash_art;
+	boot_splash_art.image.unref();
 	String positional_arg;
 	String game_path;
 	String script;
@@ -5069,7 +5073,7 @@ int Main::start() {
 							ERR_PRINT("Failed loading boot scene: " + boot_scene_path + ". Starting without it.");
 						}
 					} else if (bool(GLOBAL_GET("application/boot_splash/show_progress"))) {
-						boot_node = memnew(BootScreen(boot_splash_art));
+						boot_node = memnew(BootScreen(splash_art));
 					}
 					if (boot_node) {
 						sml->get_root()->add_child(boot_node);
@@ -5077,7 +5081,6 @@ int Main::start() {
 						boot_scene.active = true;
 					}
 				}
-				boot_splash_art.image.unref();
 
 				//second pass, load into global constants
 				List<Node *> to_add;
@@ -5732,6 +5735,10 @@ void Main::cleanup(bool p_force) {
 
 	GodotProfileZone("cleanup");
 	OS::get_singleton()->benchmark_begin_measure("Shutdown", "Main::Cleanup");
+
+	// Boot screen state holds engine objects: released here, not at static destruction.
+	boot_splash_art.image.unref();
+	boot_scene = BootSceneState();
 	if (!p_force) {
 		ERR_FAIL_COND(!_start_success);
 	}
