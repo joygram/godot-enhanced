@@ -1373,6 +1373,17 @@ Error EditorExportPlatform::export_project_files(const Ref<EditorExportPreset> &
 	// Ignore import files, since these are automatically added to the jar later with the resources
 	_edit_filter_list(paths, String("*.import"), true);
 
+	// godot-enhanced: a web export without GDExtension support cannot load any extension → leave them out
+	// (the file, its extension list entry, its library). Their classes come from engine modules,
+	// e.g. SQLite in the static web templates (patches/sqlite-module.md).
+	{
+		List<String> preset_features;
+		get_preset_features(p_preset, &preset_features);
+		if (preset_features.find("web_noextensions")) {
+			_edit_filter_list(paths, String("*.gdextension"), true);
+		}
+	}
+
 	// Get encryption filters.
 	bool enc_pck = p_preset->get_enc_pck();
 	Vector<String> enc_in_filters;
