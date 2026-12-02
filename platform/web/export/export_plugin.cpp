@@ -584,9 +584,15 @@ Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_p
 		file_sizes[base_name + ".wasm"] = (uint64_t)f->get_length();
 	}
 	// godot-enhanced: listed only for extensions (dlink) exports → the loader preloads it (progress, gzip inflate).
-	f = FileAccess::open(base_path + ".side.wasm", FileAccess::READ);
-	if (f.is_valid()) {
-		file_sizes[base_name + ".side.wasm"] = (uint64_t)f->get_length();
+	// A static export has no side module: one left in the folder by an earlier extensions export is removed,
+	// not listed (the page would wait for a file the build does not use).
+	if ((bool)p_preset->get("variant/extensions_support")) {
+		f = FileAccess::open(base_path + ".side.wasm", FileAccess::READ);
+		if (f.is_valid()) {
+			file_sizes[base_name + ".side.wasm"] = (uint64_t)f->get_length();
+		}
+	} else if (FileAccess::exists(base_path + ".side.wasm")) {
+		DirAccess::remove_file_or_error(base_path + ".side.wasm");
 	}
 
 	// Read the HTML shell file (custom or from template).
