@@ -17,11 +17,16 @@ const release = (via, ...args) => run([join("misc", "scripts", "release.mjs"), "
 const remote = (host, ...args) => run([join("misc", "scripts", "remote_build.mjs"), host, ...args, "--wait"]);
 
 // 로컬 Windows: 버전 헤더가 바뀌어도 다시 컴파일 안 된 오브젝트가 이전 버전을 박는 일 → 바이너리 버전 확인, 어긋나면 그 오브젝트 지우고 재빌드
+// 바이너리에 박힌 버전 표기(stable.enhanced-<버전>)가 전부 이번 버전이어야 통과. 하나라도 다른 버전이면 --version 이 옛 버전을 찍음
+const versionOk = (exe) => {
+	const found = readFileSync(exe).toString("latin1").match(/stable\.enhanced-\d+\.\d+\.\d+/g) || [];
+	return found.length > 0 && found.every((v) => v === `stable.enhanced-${enhanced}`);
+};
 function windows(arch) {
 	const exe = join(root, "bin", `godot.windows.editor.${arch}.exe`);
 	const args = ["platform=windows", `arch=${arch}`, "d3d12=no", ...flags];
 	for (let attempt = 0; attempt < 2; attempt++) {
-		const stale = existsSync(exe) && !readFileSync(exe).includes(`enhanced-${enhanced}`);
+		const stale = existsSync(exe) && !versionOk(exe);
 		if (stale || attempt > 0) {
 			const objs = join(root, "bin", "obj");
 			const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]);
@@ -34,7 +39,7 @@ function windows(arch) {
 		// 늘 다시 링크 — release.mjs 는 이번 빌드에 새로 생긴 파일만 올림
 		for (const f of readdirSync(join(root, "bin"))) if (f.startsWith(`godot.windows.editor.${arch}`)) rmSync(join(root, "bin", f), { force: true });
 		if (!release("local", ...args)) return false;
-		if (readFileSync(exe).includes(`enhanced-${enhanced}`)) return true;
+		if (versionOk(exe)) return true;
 		console.error(`[build-editors] ${arch} 바이너리 버전이 enhanced-${enhanced} 아님 → 오래된 오브젝트 지우고 다시`);
 	}
 	return false;
