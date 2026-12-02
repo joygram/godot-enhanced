@@ -11,6 +11,7 @@
 #   WITH_EMSDK=0 / WITH_DOTNET=0  해당 도구 빼기
 #   BUILD_AGENT_PORT   기본 8790
 #   SKIP_SERVICE=1     서비스 등록 건너뜀 (에이전트가 스스로 재설치할 때)
+#   BUILD_AGENT_LOGIN_ONLY=1  macOS: 데몬 대신 로그인 세션 에이전트 (sudo 없이)
 set -euo pipefail
 
 REPO_URL="https://github.com/joygram/godot-enhanced.git"
@@ -99,25 +100,48 @@ cd "$REPO_DIR" && exec "$MISE" exec -- node misc/scripts/build_agent.mjs
 EOF
 chmod +x "$RUNNER"
 
-# 7) 서비스 (sudo 없음)
+# 7) 서비스 (macOS 데몬만 sudo 한 번, 나머지 sudo 없음)
 if [ "${SKIP_SERVICE:-0}" = "1" ]; then say "서비스 등록 건너뜀"
 elif [ "$OS" = "Darwin" ]; then
-	say "서비스: launchd"
-	PLIST="$HOME/Library/LaunchAgents/com.godot-enhanced.build-agent.plist"
-	mkdir -p "$(dirname "$PLIST")"
-	cat > "$PLIST" <<EOF
+	LABEL="com.godot-enhanced.build-agent"
+	AGENT_PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
+	DAEMON_PLIST="/Library/LaunchDaemons/$LABEL.plist"
+	plist() { # $1 = 추가 키
+		cat <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>Label</key><string>com.godot-enhanced.build-agent</string>
+<key>Label</key><string>$LABEL</string>
 <key>ProgramArguments</key><array><string>$RUNNER</string></array>
-<key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
+<key>RunAtLoad</key><true/><key>KeepAlive</key><true/><key>ThrottleInterval</key><integer>10</integer>
 <key>StandardOutPath</key><string>$CONF_DIR/agent.log</string>
 <key>StandardErrorPath</key><string>$CONF_DIR/agent.log</string>
+$1
 </dict></plist>
 EOF
-	launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
-	launchctl bootstrap "gui/$(id -u)" "$PLIST"
+	}
+	# 데몬(시스템 영역) = 부팅 때 시작, 로그인 불필요. sudo 한 번 필요. BUILD_AGENT_LOGIN_ONLY=1 또는 sudo 불가 → 로그인 세션 에이전트
+	if [ "${BUILD_AGENT_LOGIN_ONLY:-0}" != "1" ] && sudo -v; then
+		say "서비스: launchd 데몬 (부팅 때 시작, 로그인 불필요)"
+		launchctl bootout "gui/$(id -u)" "$AGENT_PLIST" 2>/dev/null || true
+		rm -f "$AGENT_PLIST"
+		plist "<key>UserName</key><string>$(id -un)</string>
+<key>EnvironmentVariables</key><dict><key>HOME</key><string>$HOME</string></dict>" > "$CONF_DIR/$LABEL.plist"
+		sudo launchctl bootout system "$DAEMON_PLIST" 2>/dev/null || true
+		sudo install -m 644 -o root -g wheel "$CONF_DIR/$LABEL.plist" "$DAEMON_PLIST"
+		sudo launchctl bootstrap system "$DAEMON_PLIST"
+		# 주소가 Tailscale 이면 Tailscale 도 부팅 때 떠야 닿음 (앱판은 로그인 뒤 시작 → 시스템 데몬판 tailscaled 필요)
+		[ "$BIND" = "0.0.0.0" ] || echo "⚠ 에이전트 주소 $BIND = Tailscale. 로그인 없이 닿으려면 Tailscale 도 시스템 데몬으로 떠 있어야 함"
+	elif [ -f "$DAEMON_PLIST" ]; then
+		say "서비스: 기존 launchd 데몬 유지 (실행 파일 $RUNNER 갱신됨)"
+		pkill -f 'misc/scripts/build_agent.mjs' || true   # KeepAlive → 새 설정으로 재시작
+	else
+		say "서비스: launchd 로그인 세션 (재부팅 뒤 로그인해야 시작)"
+		mkdir -p "$(dirname "$AGENT_PLIST")"
+		plist "" > "$AGENT_PLIST"
+		launchctl bootout "gui/$(id -u)" "$AGENT_PLIST" 2>/dev/null || true
+		launchctl bootstrap "gui/$(id -u)" "$AGENT_PLIST"
+	fi
 elif systemctl cat godot-enhanced-build-agent.service >/dev/null 2>&1; then
 	say "서비스: 기존 systemd 서비스 유지 (실행 파일 $RUNNER 갱신됨)"
 	pkill -f 'misc/scripts/build_agent.mjs' || true   # Restart=always → 새 설정으로 재시작
