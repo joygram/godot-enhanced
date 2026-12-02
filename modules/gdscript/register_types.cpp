@@ -115,7 +115,11 @@ protected:
 		}
 	}
 
+	// Debug export: prebuilt scripts keep what the debugger needs (local variable names). Release export: stripped.
+	bool export_debug = false;
+
 	virtual void _export_begin(const HashSet<String> &p_features, bool p_debug, const String &p_path, int p_flags) override {
+		export_debug = p_debug;
 		script_mode = DEFAULT_SCRIPT_MODE;
 		prebuilt_count = 0;
 		tokens_only_count = 0;
@@ -169,7 +173,7 @@ protected:
 		if (script_mode == EditorExportPreset::MODE_SCRIPT_PREBUILT) {
 			Ref<GDScript> script = ResourceLoader::load(p_path, "GDScript");
 			String error;
-			Vector<uint8_t> prebuilt = script.is_valid() ? GDScriptPrebuild::save(script.ptr(), error) : Vector<uint8_t>();
+			Vector<uint8_t> prebuilt = script.is_valid() ? GDScriptPrebuild::save(script.ptr(), error, export_debug) : Vector<uint8_t>();
 			if (!prebuilt.is_empty()) {
 				file = GDScriptPrebuild::pack(file, prebuilt);
 				prebuilt_count++;

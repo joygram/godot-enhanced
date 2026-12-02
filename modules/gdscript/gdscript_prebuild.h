@@ -46,12 +46,15 @@ class GDScriptPrebuild {
 	struct Applier;
 
 public:
-	static constexpr uint32_t FORMAT_VERSION = 3; // 2 = 연산 캐시 칸 고정 2칸(플랫폼 무관 명령 길이), 3 = 싱글턴 상수와 객체를 담은 배열, 딕셔너리 상수
+	static constexpr uint32_t FORMAT_VERSION = 4; // 2 = 연산 캐시 칸 고정 2칸(플랫폼 무관 명령 길이), 3 = 싱글턴 상수와 객체를 담은 배열, 딕셔너리 상수, 4 = 디버거용 지역 변수 정보
 
 	// Editor: serialize a fully compiled script. Empty result + r_error when it cannot be stored.
-	static Vector<uint8_t> save(const GDScript *p_script, String &r_error);
+	// p_debug_info: also store what the debugger needs (local variable names), for source runs.
+	static Vector<uint8_t> save(const GDScript *p_script, String &r_error, bool p_debug_info = false);
 	// Runtime: fill a GDScript (path set, not compiled) from saved data.
 	static Error apply(GDScript *p_script, const Vector<uint8_t> &p_data);
+	// Identifies the engine build a result was made by. A result is only valid for the same key.
+	static String build_key();
 
 	// .gdc container: "GDPB", format version, engine build, tokens, prebuilt data.
 	static Vector<uint8_t> pack(const Vector<uint8_t> &p_tokens, const Vector<uint8_t> &p_prebuilt);

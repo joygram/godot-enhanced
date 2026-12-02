@@ -290,6 +290,7 @@ bool save_table(Writer &w, const Vector<T> &p_table, const HashMap<uint64_t, FnK
 struct GDScriptPrebuild::Saver {
 	const GDScript *root = nullptr;
 	String error;
+	bool debug_info = false;
 
 	bool constant(Writer &w, const Variant &p_v) {
 		if (p_v.get_type() == Variant::OBJECT) {
@@ -452,6 +453,16 @@ struct GDScriptPrebuild::Saver {
 			return false;
 		}
 		w.i32(f->_initial_line);
+		// Debugger: names and ranges of local variables. Source runs only (exports stay small).
+		w.u32(debug_info ? f->stack_debug.size() : 0);
+		if (debug_info) {
+			for (const GDScriptFunction::StackDebug &sd : f->stack_debug) {
+				w.i32(sd.line);
+				w.i32(sd.pos);
+				w.u8(sd.added);
+				w.str(sd.identifier);
+			}
+		}
 		w.i32(f->_argument_count);
 		w.i32(f->_vararg_index);
 		w.i32(f->_stack_size);
@@ -636,6 +647,7 @@ struct GDScriptPrebuild::Applier {
 	GDScript *root = nullptr;
 	Reader r;
 	String error;
+	int debug_records = 0; // Local variable records restored for the debugger.
 
 	bool fail(const String &p_error) {
 		if (error.is_empty()) {
@@ -817,6 +829,16 @@ struct GDScriptPrebuild::Applier {
 		}
 		f->return_type = type();
 		f->_initial_line = r.i32();
+		const int stack_debug_count = (int)r.u32();
+		for (int i = 0; i < stack_debug_count && !r.fail; i++) {
+			GDScriptFunction::StackDebug sd;
+			sd.line = r.i32();
+			sd.pos = r.i32();
+			sd.added = r.u8();
+			sd.identifier = r.str();
+			f->stack_debug.push_back(sd);
+			debug_records++;
+		}
 		f->_argument_count = r.i32();
 		f->_vararg_index = r.i32();
 		f->_stack_size = r.i32();
@@ -1112,7 +1134,7 @@ struct GDScriptPrebuild::Applier {
 
 // ---------------------------------------------------------------- public
 
-Vector<uint8_t> GDScriptPrebuild::save(const GDScript *p_script, String &r_error) {
+Vector<uint8_t> GDScriptPrebuild::save(const GDScript *p_script, String &r_error, bool p_debug_info) {
 	ERR_FAIL_NULL_V(p_script, Vector<uint8_t>());
 	if (!p_script->is_valid()) {
 		r_error = "script not compiled";
@@ -1120,6 +1142,7 @@ Vector<uint8_t> GDScriptPrebuild::save(const GDScript *p_script, String &r_error
 	}
 	Saver saver;
 	saver.root = p_script;
+	saver.debug_info = p_debug_info;
 	Writer w;
 	saver.tree(w, p_script);
 	if (!saver.body(w, p_script)) {
@@ -1151,7 +1174,12 @@ Error GDScriptPrebuild::apply(GDScript *p_script, const Vector<uint8_t> &p_data)
 	if (add_static) {
 		GDScriptCache::add_static_script(Ref<GDScript>(p_script));
 	}
+	print_verbose(vformat("GDScript prebuild: %s applied (%d debugger records).", p_script->get_script_path(), a.debug_records));
 	return OK;
+}
+
+String GDScriptPrebuild::build_key() {
+	return compat_key();
 }
 
 Vector<uint8_t> GDScriptPrebuild::pack(const Vector<uint8_t> &p_tokens, const Vector<uint8_t> &p_prebuilt) {
