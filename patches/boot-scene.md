@@ -18,7 +18,21 @@
 
 - autoload 에 기대지 않음
 - 루트 노드 선택 메서드: `_boot_progress(fraction)`, `_boot_finished()`
+- 인자 3개 꼴 `_boot_progress(fraction, step, name)` = 지금 읽는 것 (step `autoload` 또는 `main_scene`, name = autoload 이름 또는 씬 이름)
 - `_boot_finished` 있음 → 메인 씬 위에 남고 스스로 해제. 없음 → 엔진이 해제
+
+## 엔진 기본 화면
+
+- `application/boot_splash/show_progress` = 씬 없이 엔진 기본 부트 화면 (`BootScreen`, main.cpp)
+- 구성: 스플래시 이미지(같은 배치, 필터, 배경색) + 진행 막대 + 막대 안 단계 글자(영문)
+- 글자 크기 = 막대 폭에 맞춰 14에서 7까지 줄임
+- `boot_splash/scene` 지정 시 = 앱 씬이 기본 화면을 덮어씀
+
+## 진행 비율
+
+- 읽은 리소스 수 / 지난 실행의 수 (`user://boot_scene.cfg`)
+- 첫 실행 = 95% 로 수렴하는 곡선
+- 까닭: autoload 하나가 프로젝트 대부분을 끌어와 항목 수 기준은 한 값에 멈춤
 
 ## 적용 안 됨
 
