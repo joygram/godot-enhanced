@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// 켜진 게임을 명령줄로 다룬다. 설계 = patches/gdx-cli.md, 쓰는 법 = SKILL.md
+// 켜진 게임을 명령줄로 다룬다. 설계 = patches/gdx-cli.md, 쓰는 법 = skills/play-godot-game/SKILL.md
 import { copyFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { findProject, GdxError, list, request, start, stop } from "./lib/session.mjs";
+import { installSkills, listSkills, readSkill } from "./lib/skills.mjs";
 
 const HELP = `gdx <command> [options]
 
@@ -29,6 +30,10 @@ Act
   open SCENE                res://x.tscn
   state NAME [ARG=VALUE...]
   command NAME [ARG=VALUE...]
+
+Agent skills (Claude Code, Codex)
+  skill list | skill show NAME
+  skill install             into this repository. --user = all projects  --agent claude|codex
 
 TARGET = id:NAME | path:root/Main/Button | text:TEXT (add --class Button)
 Coordinates = pixels of the picture from "shot"
@@ -85,6 +90,7 @@ async function main() {
 			env: { type: "string", multiple: true, default: [] }, timeout: { type: "string" }, class: { type: "string" },
 			controls: { type: "boolean" }, match: { type: "string" }, depth: { type: "string" }, limit: { type: "string" },
 			json: { type: "boolean" }, out: { type: "string" }, since: { type: "string" }, gone: { type: "boolean" }, frames: { type: "string" },
+			user: { type: "boolean" }, agent: { type: "string", multiple: true },
 		},
 	});
 	const terminator = tokens.find((token) => token.kind === "option-terminator");
@@ -92,7 +98,17 @@ async function main() {
 	const [cmd, ...rest] = passed.length ? positionals.slice(0, -passed.length) : positionals;
 	if (options.help || !cmd) return console.log(HELP);
 
-	const project = options.project ? findProject(options.project) : findProject();
+	if (cmd === "skill") {
+		if (rest[0] === "list") return console.log(listSkills().map((skill) => `${skill.name}: ${skill.description}`).join("\n"));
+		if (rest[0] === "show") return console.log(readSkill(rest[1]));
+		if (rest[0] === "install") {
+			const project = options.user ? null : findProject(options.project);
+			return console.log(installSkills(project, { user: options.user, agents: options.agent }).join("\n"));
+		}
+		usage("skill needs list, show or install");
+	}
+
+	const project = findProject(options.project);
 	const name = options.session;
 	const seconds = options.timeout === undefined ? undefined : number(options.timeout, "--timeout");
 	const ask = (command, args, timeoutMs) => request(project, name, command, args, timeoutMs);
