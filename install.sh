@@ -10,8 +10,8 @@ REPO="${GODOT_ENHANCED_REPO:-joygram/godot-enhanced}"
 ROOT="${GODOT_ENHANCED_HOME:-$HOME/.godot-enhanced}"
 BIN="${GODOT_ENHANCED_BIN:-$HOME/.local/bin}"
 mode="${1:-editor}"
-say() { printf '\033[1;36m[godot-enhanced]\033[0m %s\n' "$*"; }
-die() { printf '\033[1;31m[godot-enhanced]\033[0m %s\n' "$*" >&2; exit 1; }
+say() { printf '\033[1;36m%s\033[0m\n' "$*"; }
+die() { printf '\033[1;31m%s\033[0m\n' "$*" >&2; exit 1; }
 need() { command -v "$1" >/dev/null || die "'$1' is required."; }
 need curl; need unzip
 
