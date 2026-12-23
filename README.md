@@ -8,8 +8,8 @@
 
 <h1 align="center">Godot Enhanced</h1>
 
-<p align="center"><strong>Build the game you imagine. Shape the engine around it.</strong><br>
-<strong>게임은 상상대로. 엔진은 게임에 맞게.</strong></p>
+<p align="center"><strong>The Godot you know. More power to build, playtest, and ship.</strong><br>
+<strong>Godot의 강점은 그대로. 게임 제작부터 출시까지 더 강력하게.</strong></p>
 
 <p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
@@ -18,6 +18,18 @@
 
 ## Why Godot Enhanced?
 
+**Start with what makes Godot great.** Compose a game from reusable scenes and nodes. Write gameplay in GDScript or C#. Open the [engine source](BUILDING.md) and change how it works.
+
+**Godot Enhanced extends Godot 4.8 with built-in tools for game development, playtesting and publishing.** The editor ships with GDX, and the improvements reach into the runtime and export templates.
+
+- **Give your AI agent a playable build.** Codex and Claude Code can turn a design into native Godot controls, play the scene and check game data after each action.
+- **Spend less time restarting.** Reuse compiled GDScript between runs. Give players an animated loading scene while the engine prepares the game.
+- **Bring more games to the browser.** Ship a GDScript game with SQLite built in, or try experimental C# web export with .NET 11. [Play a C# game now](https://yangvil-godot-csharp.deuklab.workers.dev).
+
+[Build and test gameplay](#gdx-cli-for-gameplay-testing) · [Ship on the web](#c-games-in-the-browser) · [Improve startup](#engine-features) · [Make native UI](#gdx-ui) · [Polish platform builds](#graphics-and-platforms)
+
+### GDX CLI for gameplay testing
+
 **You and the boss both fall on the same frame. Who wins?**
 
 You decide. Then give your coding agent a rule to build and a tricky case to play through.
@@ -25,18 +37,6 @@ You decide. Then give your coding agent a rule to build and a tricky case to pla
 > “Give the player the win. Drop the sword once. Reload the save and check that there’s still exactly one sword in the bag.”
 
 Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and Claude Code run your game, send player input and inspect the results. Give the game a way to set up the final exchange and report the inventory count. Your agent can now test that ending without grinding through the dungeon every time.
-
-**Now let someone else try it.** Turn the loading screen into the dungeon entrance. Give the loot panel a frame that fits a phone or a desktop. Export a web build and send a friend the link. You can [change the engine itself](BUILDING.md), from the first frame to the web exporter.
-
-| Goal | What Enhanced adds |
-| --- | --- |
-| [Build and test gameplay](#gdx-cli-for-gameplay-testing) | Native input, runtime state, events and script errors for Codex, Claude Code and terminal users |
-| [Ship on the web](#c-games-in-the-browser) | Experimental C# export, SQLite or GDExtension, precompression and four GDScript templates |
-| [Improve startup](#engine-features) | Animated loading scenes, remembered windows, GDScript caching, precompilation and parser memory improvements |
-| [Make native UI](#gdx-ui) | Artwork and HTML to Godot controls, animation tracks, adaptive frames and visual checks |
-| [Polish platform builds](#graphics-and-platforms) | Spine, Korean IME fixes, Japanese input tests and mobile C# trimming |
-
-### GDX CLI for gameplay testing
 
 **What if a second sword appears after a reload?** With [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md), the agent can run two desktop debug sessions side by side. Keep the save in one and start fresh in the other. Each session has its own user directory.
 
@@ -162,6 +162,18 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ## 왜 Godot Enhanced인가?
 
+**Godot의 매력은 작은 씬을 조립해 큰 게임을 만드는 자유에 있어요.** 노드와 씬을 재사용하고, GDScript나 C#으로 게임 규칙을 짜고, 필요하면 [엔진 소스](BUILDING.md)까지 직접 바꿀 수 있어요.
+
+**Godot Enhanced는 Godot 4.8을 기반으로 제작·테스트·배포 기능을 확장한 게임 엔진이에요.** 편집기에 GDX를 통합하고 런타임과 내보내기 템플릿도 개선했어요.
+
+- **AI 에이전트가 직접 플레이해요.** Codex와 Claude Code가 시안을 Godot 컨트롤로 만들고, 씬을 실행해 조작한 뒤 게임 데이터가 어떻게 바뀌었는지 확인해요.
+- **고친 게임을 더 빨리 다시 실행해요.** 컴파일한 GDScript를 재사용해 반복 실행 시간을 줄여요. 플레이어에게는 게임을 불러오는 동안에도 움직이는 로딩 씬을 보여줄 수 있어요.
+- **C# 게임도 브라우저에서 만나요.** GDScript 웹 빌드에는 SQLite를 내장할 수 있고, C# 프로젝트에는 실험용 .NET 11 웹 내보내기를 제공해요. [C# 게임 바로 플레이](https://yangvil-godot-csharp.deuklab.workers.dev)
+
+[게임 기능 추가와 검증](#gdx-cli로-게임-규칙-검증하기) · [웹으로 출시](#c-게임을-브라우저로) · [재실행과 첫 화면 개선](#엔진-기능) · [네이티브 UI 제작](#gdx-ui-제작) · [플랫폼별 대응](#그래픽과-플랫폼)
+
+### GDX CLI로 게임 규칙 검증하기
+
 **보스와 내가 동시에 쓰러졌다. 이 판은 누가 이긴 걸까?**
 
 승패는 만드는 사람이 정해요. 까다로운 건 그 순간을 다시 만들어서 내가 정한 규칙대로 게임이 끝나는지 확인하는 일이죠. 이럴 때 코딩 에이전트에게 이렇게 맡겨 보세요.
@@ -169,18 +181,6 @@ Release labels describe each variant. The table shows the downloaded filename su
 > “동시에 쓰러지면 플레이어가 이긴 걸로 해 줘. 보상으로 검을 한 자루 주고, 저장한 게임을 다시 불러와도 가방에 딱 한 자루만 있는지 확인해 줘.”
 
 Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GDX**를 통합했어요. 프로젝트에 마지막 공격 직전의 상황을 불러오는 기능과 가방 속 아이템 수량을 읽는 함수를 연결하면, Codex나 Claude Code가 던전 입구부터 매번 다시 돌지 않고도 마지막 한 수를 시험할 수 있어요.
-
-**이제 친구에게도 한 판 맡겨 보세요.** 로딩 화면에서는 던전 문이 서서히 열리게 하고, 전리품 창은 휴대폰 화면에 맞춰 펼쳐지도록 만들어요. 웹으로 내보내면 친구에게 건넬 건 링크 하나예요. 첫 장면부터 웹 내보내기까지 [엔진 소스도 직접 바꿀 수 있어요](BUILDING.md).
-
-| 하고 싶은 일 | Enhanced가 제공하는 기능 |
-| --- | --- |
-| [게임 기능 추가와 검증](#gdx-cli로-게임-규칙-검증하기) | Codex·Claude Code용 스킬, 실제 입력, 게임 상태 조회, 이벤트와 오류 추적 |
-| [웹으로 출시](#c-게임을-브라우저로) | 실험용 C# 웹 내보내기, SQLite 내장, GDExtension, 사전 압축, GDScript 템플릿 4종 |
-| [재실행과 첫 화면 개선](#엔진-기능) | 로딩 씬 연출, 창 위치 복원, GDScript 캐시·사전 컴파일, 파서 메모리 절감 |
-| [네이티브 UI 제작](#gdx-ui-제작) | 원화·HTML 기반 테마와 씬, 애니메이션, 비정형 프레임, 렌더링 비교 |
-| [플랫폼별 대응](#그래픽과-플랫폼) | Spine 애니메이션, 한글 입력 수정, 일본어 입력 검증, 모바일 C# 앱 용량 최적화 |
-
-### GDX CLI로 게임 규칙 검증하기
 
 **다시 불러왔더니 검이 두 자루라면?** [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md)으로 데스크톱 디버그 빌드를 두 개 띄워 보세요. 세션별로 저장 폴더가 따로 있어서 한쪽은 이어 하기로, 다른 쪽은 새 게임으로 시작해 차이가 생기는 지점을 찾을 수 있어요.
 
