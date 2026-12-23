@@ -20,7 +20,20 @@ Build native UI, playtest the running game and verify changes in game state.</p>
 
 ### Why Godot Enhanced?
 
-**The same agent that designs your interface can run the game and verify what a player actually receives.** Godot Enhanced brings UI production, native rendering and live playtesting together in GDX. A control keeps its ID from the HTML design to the running Godot scene, so the test survives a redesign or translation.
+**Design the screen once. Regenerate the native scene. Keep the playtest.** GDX UI turns your HTML design into Godot controls and animation tracks. GDX CLI drives those controls in the running game using the IDs you assigned in the design.
+
+> **No MCP server to run. No MCP client to configure.** Once GDX is installed, developers, shell scripts and agents with terminal access run the same commands. Paste a command from an agent session into your terminal to replay that step.
+
+#### Why use GDX UI and GDX CLI together?
+
+We moved the **Take all** button from right to left in the [reward screen](misc/gdx/test/project/ui/reward.html), renamed it **Collect** and regenerated the scene. We kept the HTML ID `reward.take`. At 360 × 640, the button moved from x = 185 to x = 38.
+
+| Godot scene | Input command | Result |
+| --- | --- | --- |
+| Original · Take all | `gdx tap id:reward.take` | Tap succeeded |
+| Rebuilt · Collect | `gdx tap id:reward.take` | Tap succeeded |
+
+**Two layouts, two labels, one unchanged test command.** To verify the reward itself, expose an inventory count through a [game-defined probe](#verify-game-state).
 
 - <strong><a href="#gdx-ui">GDX UI</a></strong> builds a reusable theme from artwork and turns layouts and motion into native Godot scenes.
 - <strong><a href="#gdx-cli">GDX CLI</a></strong> drives the live game, diagnoses blocked input and reads game-defined state.
@@ -232,7 +245,20 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 ### 왜 Godot Enhanced인가요?
 
-**화면을 설계한 에이전트가 게임을 실행하고, 플레이어가 실제로 받은 보상까지 검증해요.** Godot Enhanced는 UI 제작과 네이티브 렌더링, 플레이 검증을 GDX로 연결해요. HTML 시안에서 정한 ID가 Godot 씬에도 남기 때문에 배치를 바꾸거나 번역한 뒤에도 같은 테스트를 실행할 수 있어요.
+**시안은 한 곳에서 수정하고, 씬은 다시 생성하고, 플레이 테스트는 그대로 써요.** GDX UI가 HTML 시안을 Godot 컨트롤과 애니메이션으로 변환해요. GDX CLI는 시안에서 지정한 ID로 실행 중인 게임을 조작해요.
+
+> **별도 MCP 서버를 띄우거나 클라이언트를 설정할 필요가 없어요.** GDX를 설치하면 개발자와 셸 스크립트, 터미널을 사용할 수 있는 에이전트가 모두 같은 명령을 실행해요. 에이전트가 쓴 명령을 터미널에 붙여 넣으면 해당 단계를 직접 재현할 수 있어요.
+
+#### 왜 GDX UI와 GDX CLI를 함께 쓰나요?
+
+[보상 창](misc/gdx/test/project/ui/reward.html)에서 오른쪽에 있던 **Take all** 버튼을 왼쪽으로 옮기고 문구를 **Collect**로 바꾼 뒤 씬을 다시 생성했어요. HTML의 `reward.take` ID는 유지했어요. 360 × 640 화면에서 버튼의 시작 위치는 x = 185에서 x = 38로 이동했어요.
+
+| Godot 씬 | 입력 명령 | 결과 |
+| --- | --- | --- |
+| 원본 · Take all | `gdx tap id:reward.take` | 탭 성공 |
+| 재생성 · Collect | `gdx tap id:reward.take` | 탭 성공 |
+
+**버튼 위치와 문구가 모두 바뀌어도 테스트 명령은 한 글자도 고칠 필요가 없었어요.** 실제 보상 지급까지 검증하려면 [게임에 등록한 조회 함수](#게임-데이터-검증)로 인벤토리 수량을 확인해요.
 
 - <strong><a href="#gdx-ui-제작">GDX UI</a></strong>가 원화에서 공용 테마를 만들고 레이아웃과 움직임을 Godot 씬으로 옮겨요.
 - <strong><a href="#플레이-검증">GDX CLI</a></strong>로 게임을 조작하고 입력을 가로챈 노드와 게임 내부 상태를 확인해요.
