@@ -6,6 +6,19 @@ static func install(tree: SceneTree, locale: String, touch_min: float) -> void:
 		Engine.get_singleton("Gdx").register_probe("ui.layout", _snapshot.bind(tree, locale, touch_min))
 
 
+# Engine-generated names include a process-wide counter. Compare structural slots instead.
+static func _layout_path(node: Node) -> String:
+	var parts := PackedStringArray()
+	while node != null:
+		var part := str(node.name)
+		if part.begins_with("@"):
+			part = "@%s[%d]" % [node.get_class(), node.get_index()]
+		parts.append(part)
+		node = node.get_parent()
+	parts.reverse()
+	return "/" + "/".join(parts)
+
+
 static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_min: float) -> Dictionary:
 	var items := []
 	var screen := tree.root.get_visible_rect()
@@ -34,14 +47,14 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 				pad[side] = control.get_theme_constant(["margin_left", "margin_top", "margin_right", "margin_bottom"][side])
 			elif box:
 				pad[side] = box.get_margin(side)
-		var item := {"path": str(control.get_path()), "id": str(control.get_meta("gdx_id", "")),
+		var item := {"path": str(control.get_path()), "layoutPath": _layout_path(control), "id": str(control.get_meta("gdx_id", "")),
 			"role": str(control.theme_type_variation) if control.theme_type_variation else control.get_class(),
 			"kind": control.get_class(), "button": control is BaseButton,
 			"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "padding": pad}
 		if control is BaseButton:
 			item.disabled = control.disabled
 		if control is Label or control is Button:
-			var text := control.tr(control.text)
+			var text := control.atr(control.text)
 			if control is Label and control.uppercase:
 				text = text.to_upper()
 			if not text.is_empty():
@@ -50,7 +63,14 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 				var pixels := settings.font_size if settings else control.get_theme_font_size("font_size")
 				var room: float = control.size.x - pad[0] - pad[2]
 				if control is Button and control.icon and control.icon_alignment != HORIZONTAL_ALIGNMENT_CENTER:
-					room -= control.icon.get_width() + control.get_theme_constant("h_separation")
+					var icon_width := float(control.icon.get_width())
+					var cap := control.get_theme_constant("icon_max_width")
+					if control.expand_icon:
+						var height := maxf(0, control.size.y - pad[1] - pad[3])
+						icon_width = height * icon_width / maxf(1, control.icon.get_height())
+					if cap > 0:
+						icon_width = minf(icon_width, cap)
+					room -= icon_width + control.get_theme_constant("h_separation")
 				var width := 0.0
 				for line in text.split("\n"):
 					width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x)

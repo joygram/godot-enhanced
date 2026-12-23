@@ -5,7 +5,7 @@ import { GdxError } from "./session.mjs";
 
 const read = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const parent = (item) => item.path.slice(0, item.path.lastIndexOf("/"));
-const key = (item) => item.id ? "id:" + item.id : item.path;
+const key = (item) => item.id ? "id:" + item.id : item.layoutPath ?? item.path;
 const different = (a, b, tolerance) => Math.abs(a - b) > tolerance;
 const box = (item) => item.rect.slice(2);
 const style = (item) => [item.role, ...item.rect, ...item.padding, item.font, item.lines];

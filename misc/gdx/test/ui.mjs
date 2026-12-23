@@ -34,6 +34,9 @@ const tests = {
 		const result = auditLayout(en, rules, ko);
 		assert.deepEqual(result.issues.map(i => i.kind), ["text width", "touch", "width", "overlap"]);
 		assert.equal(result.changes.length, 2);
+		const slot = { ...a, layoutPath: "/Bar/@Button[0]" };
+		assert.deepEqual(auditLayout({ ...en, items: [{ ...slot, path: "/Bar/@Button@42" }] },
+			{}, { ...ko, items: [slot] }).unmatched, []);
 		assert.equal(result.variations.length, 1);
 		assert.deepEqual(auditLayout({ ...ko, items: [{ ...a, wrap: true, width: 90 }] }).issues, []);
 		assert.deepEqual(auditLayout({ ...ko, items: [a, a] }, {}, ko).unmatched, [a.path, b.path]);
