@@ -71,8 +71,8 @@ jobs:
         run: |
           tag="${{ steps.ref.outputs.tag }}"
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --target "${{ steps.ref.outputs.sha }}" \
-            --title "Godot ${{ steps.ref.outputs.version }} (godot-enhanced)" \
-            --notes "Patched Godot editor and export templates: Windows / Linux (x86_64, arm64), macOS (universal)."
+            --title "$(node misc/scripts/release_name.mjs editor title)" \
+            --notes "$(node misc/scripts/release_name.mjs editor notes)"
 
   build:
     needs: prepare

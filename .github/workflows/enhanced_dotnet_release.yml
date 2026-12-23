@@ -216,6 +216,9 @@ jobs:
           cp art/web-template_debug.nothreads/godot.web.template_debug.wasm32.nothreads.mono.zip "$common/web_nothreads_debug.zip"
           cp art/csharp-assemblies/nuget/* "$common/nuget/"
           cp "$kit"/Program.cs "$kit"/global.json "$kit"/README.txt "$kit"/install.sh "$kit"/install.bat "$common/"
+          # Template folder the C# editor looks for = its version without the commit hash (read by the install scripts)
+          chmod +x art/editor-linux/godot.linuxbsd.editor.x86_64.mono
+          printf '%s' "$(art/editor-linux/godot.linuxbsd.editor.x86_64.mono --headless --version | tail -1 | sed -E 's/\.[0-9a-f]{7,40}$//')" > "$common/version.txt"
 
           name="godot-${GODOT_VERSION}-enhanced.dotnet-web"
           # Windows
@@ -238,8 +241,8 @@ jobs:
           tag="${{ needs.prepare.outputs.tag }}"
           # The release may already exist (web templates uploaded by a build agent).
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "${{ needs.prepare.outputs.sha }}" \
-            --title "C# web export kit ${GODOT_VERSION} (godot-enhanced)" \
-            --notes "C# (.NET 11) web export for Godot ${GODOT_VERSION}. One zip per platform: C# editor + GodotSharp + NuGet packages + web templates (threads and nothreads) + install script. Extract, run the install script, set TargetFramework net11.0, copy Program.cs, export for the web. GDExtension: static link only (static_gdextensions). Based on work by Raul Santos, ComplexRobot and Dom Finn."
+            --title "$(node misc/scripts/release_name.mjs dotnet-web title)" \
+            --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)"
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" godot-*.zip --clobber
       - uses: actions/upload-artifact@v4
         with:

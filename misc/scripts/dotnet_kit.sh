@@ -38,6 +38,9 @@ name="godot-$version-enhanced.dotnet-web.$os-$arch"
 d="$work/$name"; mkdir -p "$d/nuget"
 cp bin/nuget/*.nupkg "$d/nuget/"
 cp patches/dotnet-web-kit/{Program.cs,global.json,README.txt,install.sh,install.bat} "$d/"
+# 편집기가 템플릿을 찾는 폴더 이름 = 버전에서 커밋 해시를 뺀 것. 설치 스크립트가 읽는다.
+printf '%s' "$("$exe" --headless --version | tail -1 | tr -d '\r' | sed -E 's/\.[0-9a-f]{7,40}$//')" > "$d/version.txt"
+echo "── 템플릿 폴더 이름: $(cat "$d/version.txt")"
 echo "── 웹 템플릿 ($tag)"
 for pair in "godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_nothreads_release.zip" \
 	"godot.web.template_debug.wasm32.mono.zip:web_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_nothreads_debug.zip"; do
@@ -70,7 +73,7 @@ ls -la "$work/$name.zip"
 
 if [ -z "${NO_UPLOAD:-}" ]; then
 	gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" -R "$repo" --target "$(git rev-parse HEAD)" \
-		--title "C# web export kit $version (godot-enhanced)" --notes "C# (.NET 11) editor + GodotSharp + NuGet + web templates, per platform." || true
+		--title "$(node misc/scripts/release_name.mjs dotnet-web title)" --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)" || true
 	# GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
 	upload_retry() { local i; for i in 1 2 3 4 5 6; do gh release upload "$@" --clobber && return 0; echo "[release] 업로드 실패 ($i/6)" >&2; sleep 5; done; return 1; }
 upload_retry "$tag" -R "$repo" "$work/$name.zip"

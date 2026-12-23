@@ -4,9 +4,8 @@
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-version=${GODOT_VERSION:-4.7.2.stable}
 
-for file in web_release.zip web_debug.zip nuget; do
+for file in version.txt web_release.zip web_debug.zip nuget; do
   [[ -e "$here/$file" ]] || { echo "Error: '$here/$file' not found." >&2; exit 1; }
 done
 command -v dotnet >/dev/null || { echo "Error: 'dotnet' not found. Install the .NET 11 SDK first." >&2; exit 1; }
@@ -15,7 +14,7 @@ case "$(uname -s)" in
   Darwin) data_dir="$HOME/Library/Application Support/Godot" ;;
   *) data_dir="${XDG_DATA_HOME:-$HOME/.local/share}/godot" ;;
 esac
-template_dir="$data_dir/export_templates/$version.mono"
+template_dir="$data_dir/export_templates/$(cat "$here/version.txt")"
 nuget_dir="$HOME/.nuget/NuGet/nuget"
 
 echo "Copying export templates to '$template_dir'..."

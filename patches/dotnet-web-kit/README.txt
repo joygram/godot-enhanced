@@ -1,12 +1,12 @@
-Godot 4.7.2-enhanced — C# (.NET) web export kit
-==========================================
+Godot Enhanced — C# (.NET) web export kit (version: see version.txt)
+===================================================================
 
-Experimental. See https://github.com/joygram/godot-enhanced/blob/4.7.2-enhanced/patches/dotnet-web-export.md
+Experimental. See https://github.com/joygram/godot-enhanced/blob/main/patches/dotnet-web-export.md
 
 1. Extract this zip.
 2. Run install.bat (Windows) or `bash install.sh` (macOS / Linux).
    It copies web_release.zip / web_debug.zip to the export templates folder
-   (<version>.stable.mono), registers ./nuget as a local NuGet source and
+   named in version.txt, registers ./nuget as a local NuGet source and
    installs the .NET workload wasm-tools (.NET 11 SDK required).
 3. In your project's .csproj set <TargetFramework>net11.0</TargetFramework>.
    It must match the framework the web templates were built for (net11.0).

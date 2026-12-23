@@ -1,7 +1,8 @@
 @echo off
 rem Installs the C# web export files on Windows. Run from the extracted folder.
-set "VERSION=4.7.2.stable"
-set "TEMPLATE_FOLDER=%AppData%\Godot\export_templates\%VERSION%.mono"
+set /p VERSION=<"%~dp0version.txt"
+if not defined VERSION echo Error: version.txt not found next to install.bat. & exit /b 1
+set "TEMPLATE_FOLDER=%AppData%\Godot\export_templates\%VERSION%"
 set "NUGET_FOLDER=%AppData%\NuGet\nuget"
 
 echo Copying export templates to "%TEMPLATE_FOLDER%"...
@@ -24,4 +25,4 @@ dotnet workload install wasm-tools
 popd
 
 echo Done. Projects must target net11.0. With an SDK newer than 11 run: dotnet workload install wasm-tools-net11
-pause
+if not defined GODOT_ENHANCED_SETUP pause
