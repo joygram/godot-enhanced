@@ -1,7 +1,8 @@
 {
   "name": "godot-enhanced",
   "private": true,
-  "description": "Build godot-enhanced from source: npm run setup && npm run build (see BUILDING.md)",
+  "description": "Godot Enhanced 1.0.0 • Godot 4.8 with GDX for AI-assisted game testing and UI authoring. Play from the CLI, convert HTML to Godot scenes, and export to WebAssembly with SQLite.",
+  "keywords": ["godot", "godot-engine", "godot-enhanced", "game-engine", "gamedev", "gdscript", "gdx-cli", "ai-agents", "codex", "claude-code", "game-testing", "test-automation", "ui-design", "html-to-godot", "godot-ui", "webassembly", "gdextension", "sqlite", "dotnet", "spine"],
   "scripts": {
     "doctor": "node misc/scripts/dev.mjs doctor editor",
     "doctor:web": "node misc/scripts/dev.mjs doctor web",
