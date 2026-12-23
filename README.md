@@ -6,6 +6,13 @@
 
 <h1 align="center">Godot Enhanced</h1>
 
+<p align="center"><b>Godot with GDX built into the engine</b><br>
+Design native UI, play the game and verify game state from the same CLI.<br>
+GDX를 엔진에 내장한 Godot 배포판<br>
+UI 제작부터 실제 플레이와 게임 내부 상태 검증까지 하나의 CLI로 연결해요.</p>
+
+<h1 align="center">Godot Enhanced</h1>
+
 <p align="center"><b>Build native Godot UI from HTML. Playtest the running game from your terminal.</b><br>
 HTML 시안을 Godot 씬으로 만들고, 터미널에서 실제 게임을 조작해 보세요.</p>
 
@@ -13,28 +20,36 @@ HTML 시안을 Godot 씬으로 만들고, 터미널에서 실제 게임을 조�
 
 ## Why Godot Enhanced?
 
-A quest button looks right in the mockup, but tapping it in the game does nothing. With **GDX**, you can inspect the live Godot controls, replay the tap and capture what changed. Developers, Claude Code and Codex can all repeat the same steps.
+**Godot Enhanced ships the engine, the GDX CLI and two agent skills together.** The [native GDX module](enhanced/modules/gdx/register_types.cpp) starts on request when Godot initializes the scene system. In a desktop debug session, the [CLI](misc/gdx/gdx.mjs) can read live nodes, send player input and call checks that your game exposes.
 
-| Start with | What Enhanced adds |
+Imagine testing a quest reward. A screenshot shows the reward panel. A game-defined probe can also tell you whether the inventory received the item. Developers, Claude Code and Codex can repeat both checks in the same session.
+
+| GDX integration | What you can do |
 | --- | --- |
-| [A screen design](#from-a-screen-design-to-a-playable-test) | Compare layouts at phone sizes and import editable Godot controls. |
-| [A playable game](#first-session) | Inspect the scene tree, send input and save screenshots from one CLI session. |
-| [A web release](#export-a-web-game) | Choose from four WebAssembly templates, including static builds with SQLite. |
-| [A slow startup](#performance-on-one-rpg2d-project) | Precompile eligible GDScript at export and keep the loading window responsive. |
+| [Native UI authoring](GDX.md#design) | Compare HTML and Godot at multiple sizes, import an editable `.tscn` and try its interactions. |
+| [Live scene inspection](GDX.md#play) | Find controls with `tree`, read properties with `inspect` and capture the viewport with `shot`. |
+| [Gameplay automation](GDX.md#play) | Tap, drag or press a key, wait for a control and collect events. Use named sessions for parallel runs. |
+| [Game-defined checks](misc/gdx/test/project/main.gd) | Discover registered states, probes, commands and events with `offers`. Set up a scenario with `state` and read the result with `probe`. |
+| [Agent skills](#gdx-skills-for-claude-code-and-codex) | Use `make-godot-ui` for design and import, then `play-godot-game` for runtime checks. |
+
+Beyond GDX, Enhanced adds [four web export options](#export-a-web-game), built-in SQLite in static web builds, [GDScript precompilation and input fixes](#engine-features).
 
 **RPG2D median startup time** fell **11.8% on Windows** and **4.7% in Chrome** from Enhanced 0.3.10 to 1.0.0. The [benchmark](PERFORMANCE-1.0.0.md) also spans a Godot upgrade from 4.7.2 to 4.8.
 
 > **Enhanced 1.0.0 · Godot 4.8 stable**
 > [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0)
 
-## What can you build with GDX?
+## Check a game value from the terminal
 
-| Goal | Workflow | Result |
-| --- | --- | --- |
-| Reproduce a missing button | [Inspect a running game](GDX.md#play) with `tree`, `shot` and `events` | A screenshot, the visible controls and game errors from one session |
-| Test a player action | Send a tap, drag or key, then wait for a specific control | A repeatable check with a timeout and exit code |
-| Bring a design into Godot | [Check, import and play](GDX.md#design) an HTML screen at several sizes | A native `.tscn` with controls, layered surfaces and motion |
-| Give an agent the same controls | [Use the bundled skills](GDX.md#agents) in Claude Code or Codex | Shared commands for developers and agents |
+The [sample project](misc/gdx/test/project/main.gd) registers a counter setter and a probe in GDScript. With [GDX installed](#install), run this from `misc/gdx/test/project`. The probe should return `7`.
+
+```sh
+gdx run --visible
+gdx offers
+gdx state count.set value=7
+gdx probe count
+gdx stop
+```
 
 ## From a screen design to a playable test
 
@@ -116,7 +131,19 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 ## 한국어 안내
 
-**왜 Godot Enhanced를 쓰나요?** 퀘스트 수락 버튼이 시안대로 보이는데 눌러도 반응이 없다면, GDX로 실행 중인 게임의 버튼 위치를 찾고 탭 전후의 화면과 오류를 비교할 수 있어요. 개발자와 에이전트가 같은 명령으로 문제를 재현할 수 있어요.
+**Godot Enhanced는 GDX를 엔진에 내장하고 CLI와 에이전트 스킬 두 개를 함께 제공하는 Godot 배포판이에요.** Godot이 씬 시스템을 초기화할 때 요청에 따라 [GDX 모듈](enhanced/modules/gdx/register_types.cpp)을 시작해요. 데스크톱 디버그 세션에서 개발자와 에이전트가 같은 명령으로 게임을 조작하고 결과를 확인할 수 있어요.
+
+퀘스트 보상을 예로 들면, 화면 캡처로 보상 창이 떴는지 확인하고 게임에 등록한 조회 함수로 인벤토리에 아이템이 실제로 들어왔는지까지 검사할 수 있어요.
+
+| GDX 지원 범위 | 사용 방법 |
+| --- | --- |
+| [UI 제작](GDX.md#ui-제작-과정) | HTML 시안을 여러 해상도에서 비교하고 편집 가능한 Godot 씬으로 변환해요. |
+| [실행 중인 씬 검사](GDX.md#플레이-검사) | `tree`로 버튼을 찾고 `inspect`로 속성을 읽은 뒤 `shot`으로 화면을 저장해요. |
+| 플레이 자동화 | 탭·드래그·키 입력을 보내고 `wait`로 다음 화면을 기다려요. 세션에 이름을 붙여 여러 실행을 병렬로 검사할 수 있어요. |
+| [게임 내부 상태 검증](misc/gdx/test/project/main.gd) | `offers`로 게임이 등록한 상태·조회 함수·명령·이벤트를 확인하고 `state`로 상황을 설정한 뒤 `probe`로 결과를 읽어요. |
+| [Claude Code·Codex 연동](#설치되는-에이전트-스킬) | `make-godot-ui`로 화면을 만들고 `play-godot-game`으로 플레이를 검증해요. |
+
+[카운터 예제](#check-a-game-value-from-the-terminal)에서는 게임이 등록한 `count.set`으로 값을 7로 설정한 뒤 `gdx probe count`로 같은 값이 나오는지 확인해요.
 
 ### RPG2D에서 측정한 시작 시간
 
@@ -133,12 +160,7 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 [한글 실습 매뉴얼](GDX.md#한국어-실습) · [플랫폼별 성능 비교](PERFORMANCE-1.0.0.md) · [소스 빌드](BUILDING.md) · [기존 설치법과 변경 이력](ENHANCED_HISTORY.md#한국어-안내)
 
-| 하고 싶은 작업 | 시작 방법 |
-| --- | --- |
-| 퀘스트 버튼이 눌리지 않는 원인 찾기 | `gdx tree --controls --visible`로 대상을 찾고, 입력 전후의 화면과 이벤트를 비교하세요. |
-| 휴대폰 너비마다 UI 확인하기 | `gdx ui check`로 배치를 검사하고, `gdx ui import`로 씬을 만든 뒤 `gdx ui play`에서 눌러 보세요. |
-| Claude Code와 Codex에서 게임 검사하기 | `gdx skill list`로 플레이와 화면 제작에 쓰는 스킬을 확인하세요. |
-| 웹으로 내보내기 | SQLite가 내장된 정적 템플릿이나 외부 확장을 로드하는 dlink 템플릿을 선택하세요. |
+웹 배포에는 SQLite를 내장한 정적 빌드와 GDExtension을 지원하는 dlink 빌드가 있어요. 각각 스레드 사용 여부에 따라 [네 가지 템플릿](#export-a-web-game) 중 하나를 선택하세요.
 
 ### 설치되는 에이전트 스킬
 
