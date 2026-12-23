@@ -138,11 +138,11 @@ jobs:
       matrix:
         include:
           - target: template_release
-            flags: optimize=speed lto=full
+            flags: optimize=speed lto=thin
           - target: template_debug
             flags: optimize=speed lto=thin
           - target: template_release
-            flags: optimize=speed lto=full threads=no
+            flags: optimize=speed lto=thin threads=no
             suffix: .nothreads
           - target: template_debug
             flags: optimize=speed lto=thin threads=no

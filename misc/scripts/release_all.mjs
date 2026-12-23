@@ -66,7 +66,7 @@ const steps = {
 			if (!linux) return false;
 			if (!remote(linux, "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
 			for (const [t, s] of tpls) results.push(remote(linux, "platform=web", `target=${t}`, "module_mono_enabled=yes", "optimize=speed",
-				t === "template_release" ? "lto=full" : "lto=thin", ...(s ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc",
+				"lto=thin", ...(s ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc",
 				"--release", "dotnet-web"));
 			if (results.includes(false)) return false;
 			if (lin) results.push(remoteKit(linux, "linux-x86_64", "--test", "dotnet-kit"));
