@@ -76,6 +76,8 @@ if (via === "local") {
 }
 if (!files.length) { console.error("[release] ✘ 올릴 산출물 없음"); process.exit(1); }
 
+// Windows = 시스템 bsdtar. PATH 의 Git Bash tar 는 D: 를 원격 주소로 읽고 zip 도 못 만듦
+const TAR = process.platform === "win32" ? join(process.env.SystemRoot ?? "C:\\Windows", "System32", "tar.exe") : "tar";
 // 편집기 = 설치기(install_godot.mjs·godot.mjs)가 찾는 이름 godot-<버전>-enhanced.<platform>.editor.<arch>.zip 로 묶음
 if (kind === "editor") {
 	files = files.map((f) => {
@@ -84,7 +86,7 @@ if (kind === "editor") {
 		const zip = join(dirname(f), `godot-${version}-enhanced.${m[1]}.editor.${m[2]}.zip`);
 		const parts = readdirSync(dirname(f)).filter((n) => n.startsWith(`godot.${m[1]}.editor.${m[2]}`) && !/\.(lib|exp|pdb|zip)$/.test(n)
 			&& /\.mono/.test(n) === /\.mono/.test(f)); // C# 편집기(.mono)가 같은 폴더에 있어도 일반 편집기 zip 에 섞지 않음
-		if (!existsSync(zip) || statSync(zip).mtimeMs < statSync(f).mtimeMs) run("tar", ["-a", "-c", "-f", zip, "-C", dirname(f), ...parts,
+		if (!existsSync(zip) || statSync(zip).mtimeMs < statSync(f).mtimeMs) run(TAR, ["-a", "-c", "-f", zip, "-C", dirname(f), ...parts,
 			"-C", join(root, "misc"), ...BUNDLE.map((part) => `gdx/${part}`)]);
 		return zip;
 	}).filter((z, i, a) => z && a.indexOf(z) === i);
