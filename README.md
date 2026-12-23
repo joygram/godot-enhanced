@@ -8,24 +8,25 @@
 
 <h1 align="center">Godot Enhanced</h1>
 
-<p align="center"><strong>Keep your C#. Make the engine yours.</strong><br>
-<strong>C#은 그대로, 엔진은 내 게임에 맞게.</strong></p>
+<p align="center"><strong>Build the game you imagine. Shape the engine around it.</strong><br>
+<strong>게임은 상상대로. 엔진은 게임에 맞게.</strong></p>
 
-<p align="center"><a href="#c-games-in-the-browser"><b>YangVil · Unity WebGL 21.8 MB → Godot Enhanced 12.2 MB</b></a><br>
-44% less data transferred for the same game · <a href="#c-게임을-브라우저로">같은 게임의 웹 전송량 44% 감소</a></p>
-
-<p align="center"><a href="https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1">Editor + GDX</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1">Web templates</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1">C# Web (experimental)</a></p>
-<p align="center"><a href="ENHANCED_HISTORY.md#installers">Install</a> · <a href="GDX.md">GDX manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Release history</a> · <a href="#왜-godot-enhanced인가">한국어</a></p>
+<p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
+<p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
 
 <a id="english"></a>
 
 ## Why Godot Enhanced?
 
-**How much of a Unity game can you keep when you change engines?** When we ported [YangVil](https://github.com/joygram/yangvil-godot-csharp), we kept **693 of 702 lines of C# game rules**, every image and every data table. We rebuilt the interface with Godot nodes. The browser build transferred 44% less data, though Unity reached the first screen sooner. [Compare the builds](#c-games-in-the-browser)
+**You and the boss both fall on the same frame. Who wins?**
 
-**The engine is part of your project.** Godot Enhanced gives you the [Godot 4.8 source](BUILDING.md) to change and rebuild, from the loading screen to the WebAssembly exporter. We used that freedom to add GDScript caching, precompressed web builds and experimental C# web export.
+You decide. Then give your coding agent a rule to build and a tricky case to play through.
 
-**Your AI agent can test the game it changes.** GDX lets Codex and Claude Code play a desktop build, inspect values the game exposes and trace failures to a script line. You can repeat the same steps in a terminal.
+> “Give the player the win. Drop the sword once. Reload the save and check that there’s still exactly one sword in the bag.”
+
+Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and Claude Code run your game, send player input and inspect the results. Give the game a way to set up the final exchange and report the inventory count. Your agent can now test that ending without grinding through the dungeon every time.
+
+**Now let someone else try it.** Turn the loading screen into the dungeon entrance. Give the loot panel a frame that fits a phone or a desktop. Export a web build and send a friend the link. You can [change the engine itself](BUILDING.md), from the first frame to the web exporter.
 
 | Goal | What Enhanced adds |
 | --- | --- |
@@ -37,11 +38,9 @@
 
 ### GDX CLI for gameplay testing
 
-> “Fix the quest that pays twice after a reload. Start just before the hand-in, collect the reward, reload and try again. Show me the inventory count and events for both attempts.”
+**What if a second sword appears after a reload?** With [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md), the agent can run two desktop debug sessions side by side. Keep the save in one and start fresh in the other. Each session has its own user directory.
 
-A coding agent can edit the quest logic and use [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md) to test the change in a running desktop debug build. Each session has its own save directory. Keep it across restarts to reproduce a save bug or start clean to compare a new game.
-
-1. **Set up** · Discover the states, probes, commands and events registered by the game. The project supplies the quest and inventory hooks.
+1. **Set up** · Discover the states, probes, commands and events registered by the game. The project supplies the combat and inventory hooks.
 2. **Play** · Send actions, keys, drags or taps. Wait for a result and capture the scene tree or a screenshot.
 3. **Diagnose and retry** · Compare inventory values and events, trace failures to a source line or blocking node, edit the project and repeat the same inputs.
 
@@ -61,7 +60,7 @@ For GDScript, choose [built-in SQLite](patches/sqlite-module.md) or dynamic link
 
 ## Engine features
 
-### A loading screen you can direct
+### Open the dungeon doors as the game loads
 
 Show progress while Godot loads autoloads and the main scene. Turn on `application/boot_splash/show_progress` for the built-in display, or set [your own boot scene](patches/boot-startup-guide.md) in `project.godot`.
 
@@ -99,6 +98,8 @@ One [0.1.6 test](ENHANCED_HISTORY.md) reduced the engine’s `.side.wasm` transf
 
 ## GDX UI
 
+**Design one loot panel and try it in portrait and landscape.**
+
 [make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md) builds a theme from artwork, imports supported HTML and CSS as native Godot controls and animation tracks, and compares browser and engine renders. The design ID becomes the playtest target.
 
 <p align="center">
@@ -120,6 +121,8 @@ We moved **Take all** from right to left and renamed it **Collect**. Both versio
 Four bands repeat independently around a fixed crest. The agent can show you both Godot renders before rolling the theme out to other screens. [See how the frame works](GDX.md#how-an-irregular-frame-adapts-to-its-content)
 
 ## Install
+
+[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1)
 
 This guide follows `main`. [Build from source](BUILDING.md) for the latest UI tools. Release packages vary by version.
 
@@ -159,11 +162,15 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ## 왜 Godot Enhanced인가?
 
-**Unity에서 만든 게임을 옮길 때, 얼마나 다시 짜야 할까요?** [YangVil](https://github.com/joygram/yangvil-godot-csharp)은 C# 게임 규칙 702줄 중 **693줄**과 이미지·데이터 테이블 전부를 그대로 가져왔어요. UI는 Godot 노드로 다시 만들었어요. 웹 전송량은 44% 줄었고, 첫 화면은 Unity가 더 빨랐어요. [두 빌드의 측정 결과 보기](#c-게임을-브라우저로)
+**보스와 내가 동시에 쓰러졌다. 이 판은 누가 이긴 걸까?**
 
-**게임에 맞춰 엔진까지 바꿀 수 있어요.** 로딩 화면부터 WebAssembly 내보내기까지 [Godot 4.8 기반 엔진 소스](BUILDING.md)를 직접 수정하고 빌드할 수 있어요. Enhanced도 이 자유를 활용해 GDScript 캐시와 웹 사전 압축, 실험용 C# 웹 내보내기를 추가했어요.
+승패는 만드는 사람이 정해요. 까다로운 건 그 순간을 다시 만들어서 내가 정한 규칙대로 게임이 끝나는지 확인하는 일이죠. 이럴 때 코딩 에이전트에게 이렇게 맡겨 보세요.
 
-**기능을 만든 AI 에이전트가 게임 안에서 결과를 확인해요.** Codex와 Claude Code는 GDX로 데스크톱 빌드를 플레이하고, 게임이 공개한 값을 읽고, 오류가 발생한 코드까지 추적해요. 개발자도 같은 명령을 터미널에서 실행해 재현할 수 있어요.
+> “동시에 쓰러지면 플레이어가 이긴 걸로 해 줘. 보상으로 검을 한 자루 주고, 저장한 게임을 다시 불러와도 가방에 딱 한 자루만 있는지 확인해 줘.”
+
+Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GDX**를 통합했어요. 프로젝트에 마지막 공격 직전의 상황을 불러오는 기능과 가방 속 아이템 수량을 읽는 함수를 연결하면, Codex나 Claude Code가 던전 입구부터 매번 다시 돌지 않고도 마지막 한 수를 시험할 수 있어요.
+
+**이제 친구에게도 한 판 맡겨 보세요.** 로딩 화면에서는 던전 문이 서서히 열리게 하고, 전리품 창은 휴대폰 화면에 맞춰 펼쳐지도록 만들어요. 웹으로 내보내면 친구에게 건넬 건 링크 하나예요. 첫 장면부터 웹 내보내기까지 [엔진 소스도 직접 바꿀 수 있어요](BUILDING.md).
 
 | 하고 싶은 일 | Enhanced가 제공하는 기능 |
 | --- | --- |
@@ -175,11 +182,9 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ### GDX CLI로 게임 규칙 검증하기
 
-> “저장한 게임을 불러오면 퀘스트 보상을 또 받을 수 있어. 완료 직전부터 재현해서 고쳐 줘. 처음 받을 때와 다시 시도할 때의 아이템 수량과 이벤트를 보여 줘.”
+**다시 불러왔더니 검이 두 자루라면?** [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md)으로 데스크톱 디버그 빌드를 두 개 띄워 보세요. 세션별로 저장 폴더가 따로 있어서 한쪽은 이어 하기로, 다른 쪽은 새 게임으로 시작해 차이가 생기는 지점을 찾을 수 있어요.
 
-에이전트는 퀘스트 코드를 수정하고 [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md)으로 데스크톱 디버그 빌드를 직접 플레이할 수 있어요. 세션마다 저장 폴더가 분리돼요. 재실행할 때 저장 데이터를 유지해 이어 하기를 검사하거나, 빈 폴더에서 새 게임과 비교할 수 있어요.
-
-1. **상황 준비** · 게임이 공개한 상태 설정·명령·조회 함수와 이벤트를 찾아요. 퀘스트 단계와 인벤토리 수량은 프로젝트 코드에서 등록해요.
+1. **상황 준비** · 게임이 공개한 상태 설정·명령·조회 함수와 이벤트를 찾아요. 전투 상황을 설정하고 인벤토리 수량을 읽는 함수는 프로젝트 코드에 등록해요.
 2. **플레이** · 액션·키·드래그·탭을 보내고 원하는 화면이 나타나면 씬 트리와 화면을 캡처해요.
 3. **원인 추적과 재검사** · 보상 전후의 수량과 이벤트를 대조해요. 오류가 난 코드나 입력을 가로챈 노드를 찾아 수정하고 같은 절차를 반복해요.
 
@@ -197,7 +202,7 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ## 엔진 기능
 
-### 메인 씬이 뜨기 전부터 연출하는 로딩 화면
+### 게임을 불러오는 동안 던전 문이 열린다면
 
 프로젝트 설정에서 `application/boot_splash/show_progress`를 켜면 오토로드와 메인 씬을 읽는 동안 진행률과 현재 항목을 표시해요. `application/boot_splash/scene`에 가벼운 씬을 지정하면 게임의 미술과 애니메이션으로 첫 화면을 꾸밀 수 있어요.
 
@@ -238,6 +243,8 @@ boot_splash/scene="res://boot/boot_scene.tscn"
 
 ## GDX UI 제작
 
+**전리품 창 하나를 그려서 세로와 가로 화면에 모두 띄워 보세요.**
+
 [make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md)가 원화에서 테마를 만들고 지원하는 HTML·CSS를 Godot 컨트롤과 애니메이션으로 변환해요. 브라우저와 엔진의 렌더링을 비교한 뒤 시안의 ID로 게임을 조작해요.
 
 <p align="center">
@@ -261,6 +268,8 @@ Left · HTML design　/　Right · Godot scene<br>
 두 화면 모두 Godot에서 렌더링했어요. 중앙 장식은 고정하고 석재 무늬 네 구간을 따로 늘려요. 에이전트가 다른 창에도 테마를 적용하기 전에 모서리와 장식이 잘리는지 직접 볼 수 있어요. [프레임 구조 보기](GDX.md#비정형-프레임이-화면-크기에-맞춰지는-원리)
 
 ## 설치와 배포
+
+[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1)
 
 [편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
 
