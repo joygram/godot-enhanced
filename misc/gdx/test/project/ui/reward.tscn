@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="1_ol12t"]
+[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="1"]
 
 [sub_resource type="Gradient" id="gradient_2"]
 offsets = PackedFloat32Array(0, 0.55, 1)
@@ -198,32 +198,7 @@ corner_radius_top_right = 10.0
 corner_radius_bottom_right = 10.0
 corner_radius_bottom_left = 10.0
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tunbp"]
-
-[sub_resource type="Animation" id="motion_52"]
-length = 0.001
-tracks/0/type = "bezier"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:offset_transform_scale:x")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
-"times": PackedFloat32Array(0, 0.001)
-}
-tracks/1/type = "bezier"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath(".:offset_transform_scale:y")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
-"times": PackedFloat32Array(0, 0.001)
-}
+[sub_resource type="StyleBoxEmpty" id="empty_32"]
 
 [sub_resource type="Animation" id="motion_53"]
 length = 0.001
@@ -235,6 +210,31 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_54"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
 "points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
@@ -250,100 +250,98 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_51"]
+[sub_resource type="AnimationLibrary" id="motions_52"]
 _data = {
-&"down": SubResource("motion_52"),
-&"up": SubResource("motion_53")
+&"down": SubResource("motion_53"),
+&"up": SubResource("motion_54")
 }
 
-[sub_resource type="Gradient" id="gradient_33"]
+[sub_resource type="Gradient" id="gradient_34"]
 offsets = PackedFloat32Array(0, 0.55, 1)
 colors = PackedColorArray(1, 0.8784, 0.6039, 1, 0.8627, 0.6353, 0.2902, 1, 0.6588, 0.4196, 0.149, 1)
 
-[sub_resource type="SurfaceFill" id="fill_32"]
+[sub_resource type="SurfaceFill" id="fill_33"]
 type = 1
-gradient = SubResource("gradient_33")
-
-[sub_resource type="SurfaceShadow" id="shadow_34"]
-offset = Vector2(0, 5)
-blur = 12.0
+gradient = SubResource("gradient_34")
 
 [sub_resource type="SurfaceShadow" id="shadow_35"]
-color = Color(0.3529, 0.1961, 0.0392, 0.45)
-offset = Vector2(0, -3)
-blur = 0.0
-inset = true
-
-[sub_resource type="SurfaceShadow" id="shadow_36"]
-color = Color(1, 1, 1, 0.65)
-offset = Vector2(0, 1)
-blur = 0.0
-inset = true
-
-[sub_resource type="StyleBoxLayered" id="surface_37"]
-content_margin_left = 6.0
-content_margin_top = 1.0
-content_margin_right = 6.0
-content_margin_bottom = 1.0
-fills = Array[SurfaceFill]([SubResource("fill_32")])
-shadows = Array[SurfaceShadow]([SubResource("shadow_34"), SubResource("shadow_35"), SubResource("shadow_36")])
-corner_radius_top_left = 10.0
-corner_radius_top_right = 10.0
-corner_radius_bottom_right = 10.0
-corner_radius_bottom_left = 10.0
-
-[sub_resource type="Gradient" id="gradient_39"]
-colors = PackedColorArray(0.851, 0.6039, 0.2667, 1, 0.6588, 0.4196, 0.149, 1)
-
-[sub_resource type="SurfaceFill" id="fill_38"]
-type = 1
-gradient = SubResource("gradient_39")
-
-[sub_resource type="SurfaceShadow" id="shadow_40"]
 offset = Vector2(0, 5)
 blur = 12.0
 
-[sub_resource type="SurfaceShadow" id="shadow_41"]
+[sub_resource type="SurfaceShadow" id="shadow_36"]
 color = Color(0.3529, 0.1961, 0.0392, 0.45)
 offset = Vector2(0, -3)
 blur = 0.0
 inset = true
 
-[sub_resource type="SurfaceShadow" id="shadow_42"]
+[sub_resource type="SurfaceShadow" id="shadow_37"]
 color = Color(1, 1, 1, 0.65)
 offset = Vector2(0, 1)
 blur = 0.0
 inset = true
 
-[sub_resource type="StyleBoxLayered" id="surface_43"]
+[sub_resource type="StyleBoxLayered" id="surface_38"]
 content_margin_left = 6.0
 content_margin_top = 1.0
 content_margin_right = 6.0
 content_margin_bottom = 1.0
-fills = Array[SurfaceFill]([SubResource("fill_38")])
-shadows = Array[SurfaceShadow]([SubResource("shadow_40"), SubResource("shadow_41"), SubResource("shadow_42")])
+fills = Array[SurfaceFill]([SubResource("fill_33")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_35"), SubResource("shadow_36"), SubResource("shadow_37")])
 corner_radius_top_left = 10.0
 corner_radius_top_right = 10.0
 corner_radius_bottom_right = 10.0
 corner_radius_bottom_left = 10.0
 
-[sub_resource type="SurfaceFill" id="fill_44"]
+[sub_resource type="Gradient" id="gradient_40"]
+colors = PackedColorArray(0.851, 0.6039, 0.2667, 1, 0.6588, 0.4196, 0.149, 1)
+
+[sub_resource type="SurfaceFill" id="fill_39"]
+type = 1
+gradient = SubResource("gradient_40")
+
+[sub_resource type="SurfaceShadow" id="shadow_41"]
+offset = Vector2(0, 5)
+blur = 12.0
+
+[sub_resource type="SurfaceShadow" id="shadow_42"]
+color = Color(0.3529, 0.1961, 0.0392, 0.45)
+offset = Vector2(0, -3)
+blur = 0.0
+inset = true
+
+[sub_resource type="SurfaceShadow" id="shadow_43"]
+color = Color(1, 1, 1, 0.65)
+offset = Vector2(0, 1)
+blur = 0.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_44"]
+content_margin_left = 6.0
+content_margin_top = 1.0
+content_margin_right = 6.0
+content_margin_bottom = 1.0
+fills = Array[SurfaceFill]([SubResource("fill_39")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_41"), SubResource("shadow_42"), SubResource("shadow_43")])
+corner_radius_top_left = 10.0
+corner_radius_top_right = 10.0
+corner_radius_bottom_right = 10.0
+corner_radius_bottom_left = 10.0
+
+[sub_resource type="SurfaceFill" id="fill_45"]
 color = Color(0.2, 0.2275, 0.2824, 1)
 
-[sub_resource type="StyleBoxLayered" id="surface_45"]
+[sub_resource type="StyleBoxLayered" id="surface_46"]
 content_margin_left = 6.0
 content_margin_top = 1.0
 content_margin_right = 6.0
 content_margin_bottom = 1.0
-fills = Array[SurfaceFill]([SubResource("fill_44")])
+fills = Array[SurfaceFill]([SubResource("fill_45")])
 corner_radius_top_left = 10.0
 corner_radius_top_right = 10.0
 corner_radius_bottom_right = 10.0
 corner_radius_bottom_left = 10.0
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_re3cr"]
-
-[sub_resource type="Animation" id="motion_55"]
+[sub_resource type="Animation" id="motion_56"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -379,7 +377,7 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="Animation" id="motion_56"]
+[sub_resource type="Animation" id="motion_57"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -415,43 +413,43 @@ tracks/2/keys = {
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_54"]
+[sub_resource type="AnimationLibrary" id="motions_55"]
 _data = {
-&"down": SubResource("motion_55"),
-&"up": SubResource("motion_56")
+&"down": SubResource("motion_56"),
+&"up": SubResource("motion_57")
 }
 
-[sub_resource type="Gradient" id="gradient_47"]
+[sub_resource type="Gradient" id="gradient_48"]
 offsets = PackedFloat32Array(0, 0.6, 1)
 colors = PackedColorArray(1, 0.902, 0.6588, 1, 0.851, 0.6275, 0.2784, 1, 0.7255, 0.4784, 0.1725, 1)
 
-[sub_resource type="SurfaceFill" id="fill_46"]
+[sub_resource type="SurfaceFill" id="fill_47"]
 type = 1
-gradient = SubResource("gradient_47")
+gradient = SubResource("gradient_48")
 
-[sub_resource type="SurfaceShadow" id="shadow_48"]
+[sub_resource type="SurfaceShadow" id="shadow_49"]
 offset = Vector2(0, 4)
 blur = 10.0
 
-[sub_resource type="SurfaceShadow" id="shadow_49"]
+[sub_resource type="SurfaceShadow" id="shadow_50"]
 color = Color(1, 1, 1, 0.6)
 offset = Vector2(0, 1)
 blur = 0.0
 inset = true
 
-[sub_resource type="StyleBoxLayered" id="surface_50"]
+[sub_resource type="StyleBoxLayered" id="surface_51"]
 content_margin_left = 18.0
 content_margin_top = 6.0
 content_margin_right = 18.0
 content_margin_bottom = 7.0
-fills = Array[SurfaceFill]([SubResource("fill_46")])
-shadows = Array[SurfaceShadow]([SubResource("shadow_48"), SubResource("shadow_49")])
+fills = Array[SurfaceFill]([SubResource("fill_47")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_49"), SubResource("shadow_50")])
 corner_radius_top_left = 17.0
 corner_radius_top_right = 17.0
 corner_radius_bottom_right = 17.0
 corner_radius_bottom_left = 17.0
 
-[sub_resource type="Animation" id="motion_58"]
+[sub_resource type="Animation" id="motion_59"]
 length = 0.54
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -630,9 +628,9 @@ tracks/15/keys = {
 "times": PackedFloat32Array(0, 0.18, 0.22320001, 0.2808, 0.3312, 0.38160002, 0.4392, 0.54)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_57"]
+[sub_resource type="AnimationLibrary" id="motions_58"]
 _data = {
-&"enter": SubResource("motion_58")
+&"enter": SubResource("motion_59")
 }
 
 [node name="Reward" type="PanelContainer" unique_id=1]
@@ -644,7 +642,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("surface_3")
 metadata/gdx_id = "reward"
 metadata/gdx_ui = {
-"hash": "03394ca0929247a294969d03192c072d9f8d3dcf6e999ae84df57b782360b55d",
+"hash": "3a1cfa2d7a3ccb0cd8b89f0af35ab7324605bc441bf1b9468a04267087035503",
 "source": "res://ui/reward.html"
 }
 
@@ -678,7 +676,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_constants/line_spacing = -1
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 20
 theme_override_styles/normal = SubResource("surface_13")
 text = "Old mine cleared"
@@ -688,7 +686,7 @@ autowrap_mode = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.8863, 0.7216, 0.4, 1)
 theme_override_constants/line_spacing = -1
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 13
 theme_override_styles/normal = SubResource("surface_16")
 text = "Rank A"
@@ -698,7 +696,7 @@ layout_mode = 2
 size_flags_vertical = 1
 theme_override_colors/font_color = Color(0.6549, 0.6235, 0.5529, 1)
 theme_override_constants/line_spacing = 3
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 13
 theme_override_styles/normal = SubResource("surface_17")
 text = "The lamps are lit again and the miners can go back down. Take what you found on the way."
@@ -732,7 +730,7 @@ layout_mode = 2
 size_flags_vertical = 1
 theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_constants/line_spacing = 0
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = SubResource("surface_13")
 text = "12"
@@ -759,7 +757,7 @@ layout_mode = 2
 size_flags_vertical = 1
 theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_constants/line_spacing = 0
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = SubResource("surface_13")
 text = "1"
@@ -786,7 +784,7 @@ layout_mode = 2
 size_flags_vertical = 1
 theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_constants/line_spacing = 0
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = SubResource("surface_13")
 text = "3"
@@ -813,7 +811,7 @@ layout_mode = 2
 size_flags_vertical = 1
 theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_constants/line_spacing = 0
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 12
 theme_override_styles/normal = SubResource("surface_13")
 text = "250"
@@ -837,19 +835,19 @@ theme_override_colors/font_pressed_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_colors/font_hover_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9529, 0.9176, 0.8392, 1)
 theme_override_colors/font_disabled_color = Color(0.9529, 0.9176, 0.8392, 1)
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 16
 theme_override_styles/normal = SubResource("surface_31")
 theme_override_styles/pressed = SubResource("surface_31")
 theme_override_styles/hover = SubResource("surface_31")
 theme_override_styles/hover_pressed = SubResource("surface_31")
 theme_override_styles/disabled = SubResource("surface_31")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_tunbp")
+theme_override_styles/focus = SubResource("empty_32")
 text = "Next floor"
 metadata/gdx_id = "reward.next"
 
 [node name="Press" type="AnimationPlayer" parent="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext" unique_id=24]
-libraries/ = SubResource("motions_51")
+libraries/ = SubResource("motions_52")
 
 [node name="RewardTake" type="Button" parent="Reward2/RewardWindow/RewardWindow2/Actions" unique_id=25]
 custom_minimum_size = Vector2(0, 48)
@@ -863,19 +861,19 @@ theme_override_colors/font_pressed_color = Color(0.1647, 0.102, 0.0235, 1)
 theme_override_colors/font_hover_color = Color(0.1647, 0.102, 0.0235, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.1647, 0.102, 0.0235, 1)
 theme_override_colors/font_disabled_color = Color(0.4667, 0.4667, 0.4667, 1)
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 16
-theme_override_styles/normal = SubResource("surface_37")
-theme_override_styles/pressed = SubResource("surface_43")
-theme_override_styles/hover = SubResource("surface_37")
-theme_override_styles/hover_pressed = SubResource("surface_43")
-theme_override_styles/disabled = SubResource("surface_45")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_re3cr")
+theme_override_styles/normal = SubResource("surface_38")
+theme_override_styles/pressed = SubResource("surface_44")
+theme_override_styles/hover = SubResource("surface_38")
+theme_override_styles/hover_pressed = SubResource("surface_44")
+theme_override_styles/disabled = SubResource("surface_46")
+theme_override_styles/focus = SubResource("empty_32")
 text = "Take all"
 metadata/gdx_id = "reward.take"
 
 [node name="Press" type="AnimationPlayer" parent="Reward2/RewardWindow/RewardWindow2/Actions/RewardTake" unique_id=26]
-libraries/ = SubResource("motions_54")
+libraries/ = SubResource("motions_55")
 
 [node name="RewardWindowOver" type="Control" parent="Reward2/RewardWindow" unique_id=27]
 layout_mode = 2
@@ -890,13 +888,13 @@ offset_bottom = -40.0
 grow_horizontal = 2
 theme_override_colors/font_color = Color(0.1647, 0.102, 0.0235, 1)
 theme_override_constants/line_spacing = -1
-theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
-theme_override_styles/normal = SubResource("surface_50")
+theme_override_styles/normal = SubResource("surface_51")
 text = "First clear"
 
 [node name="Enter" type="AnimationPlayer" parent="." unique_id=29]
-libraries/ = SubResource("motions_57")
+libraries/ = SubResource("motions_58")
 autoplay = &"enter"
 
 [connection signal="button_down" from="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext" to="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext/Press" method="play" binds= [&"down"]]

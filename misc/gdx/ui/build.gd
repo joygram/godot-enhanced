@@ -114,7 +114,7 @@ func _build(spec: Dictionary, parent: Node) -> Control:
 	for style: String in spec.get("styles", {}):
 		node.add_theme_stylebox_override(style, _surface(spec.styles[style]))
 	if spec.get("emptyFocus"):
-		node.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+		node.add_theme_stylebox_override("focus", _surface(null))
 	if spec.has("pivot"):
 		_pivots[node] = spec.pivot
 	if spec.has("transform"):
@@ -173,6 +173,7 @@ func _apply_font(node: Control, spec: Dictionary) -> void:
 			var variation := FontVariation.new()
 			variation.base_font = font
 			variation.spacing_glyph = spacing
+			variation.resource_scene_unique_id = _next_id("font")
 			_fonts[id] = variation
 		font = _fonts[id]
 	node.add_theme_font_override("font", font)
@@ -189,12 +190,15 @@ func _apply_font(node: Control, spec: Dictionary) -> void:
 
 
 func _surface(spec: Variant) -> StyleBox:
-	if spec == null:
-		return StyleBoxEmpty.new()
 	var id := JSON.stringify(spec)
 	if _surfaces.has(id):
 		return _surfaces[id]
 	var box: StyleBox
+	if spec == null:
+		box = StyleBoxEmpty.new()
+		box.resource_scene_unique_id = _next_id("empty")
+		_surfaces[id] = box
+		return box
 	if spec.fills.is_empty() and spec.shadows.is_empty() and not spec.border:
 		box = StyleBoxEmpty.new()
 	else:

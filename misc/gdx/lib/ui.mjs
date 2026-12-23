@@ -217,9 +217,10 @@ export async function importUi(project, design, options = {}) {
 	if (defects.length) throw new GdxError("failed", `${defects.length} defects, nothing saved. Pictures: ${work}`, defects);
 	if (options.check) return result;
 
-	// 엔진은 노드 번호를 매번 새로 뽑는다. 순서로 고정해 다시 만들어도 바뀐 줄만 차이로 남긴다.
+	// 엔진은 노드와 외부 자원의 번호를 매번 새로 뽑는다. 순서로 고정해 다시 만들어도 바뀐 줄만 차이로 남긴다.
 	let id = 0;
-	let text = readFileSync(join(work, "scene.tscn"), "utf8").replace(/^(\[node .*unique_id=)\d+/gm, (_, head) => `${head}${++id}`);
+	let text = readFileSync(join(work, "scene.tscn"), "utf8").replace(/^(\[node .*unique_id=)\d+/gm, (_, head) => `${head}${++id}`)
+		.replace(/^(\[ext_resource .* id="\d+)_\w+"/gm, '$1"').replace(/ExtResource\("(\d+)_\w+"\)/g, 'ExtResource("$1")');
 	if (uid) text = text.replace(/^(\[gd_scene.*uid=")[^"]+"/m, `$1${uid}"`);
 	mkdirSync(dirname(target), { recursive: true });
 	writeFileSync(target, text.replace(`"hash": "${BLANK}"`, `"hash": "${digest(text)}"`));
