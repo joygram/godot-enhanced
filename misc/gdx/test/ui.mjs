@@ -1,11 +1,14 @@
 // gdx ui 검사: 수입, 덮어쓰기 방지, 견본 창에서 누르고 밀기. 사용 = node misc/gdx/test/ui.mjs
 // 배치 규칙 전수 대조는 ui_rules.mjs.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { makePart, makeParts } from "../lib/art.mjs";
 import { BUNDLE, GDX, sessionsDir, UI } from "../lib/paths.mjs";
 import { request, start, stop } from "../lib/session.mjs";
+import { conceptPrompt, KIT } from "../lib/prompt.mjs";
+import { makeTheme } from "../lib/theme.mjs";
 import { importUi } from "../lib/ui.mjs";
 
 const project = fileURLToPath(new URL("project", import.meta.url));
@@ -37,6 +40,92 @@ const tests = {
 		const before = readFileSync(file, "utf8");
 		await importUi(project, design("list.html"), { check: true });
 		assert.equal(readFileSync(file, "utf8"), before);
+	},
+	async "parts of any shape stretch only where they repeat"() {
+		const folder = join(sessionsDir(project), "sheet-test");
+		const { parts } = await makeParts(project, design("sheet.svg"), { out: folder, names: ["plate", "step", "ring", "window"] });
+		const { plate, step, ring, window } = parts;
+		// 가운데 장식의 양옆이 같은 길이로 늘어나야 장식이 가운데에 남는다.
+		assert.equal(plate.columns.length, 4);
+		assert.equal(plate.columns[1] - plate.columns[0], plate.columns[3] - plate.columns[2]);
+		assert.deepEqual(plate.rows, [], "slanted ends cannot stretch downwards");
+		assert.equal(step.columns.length, 4);
+		assert.ok(step.padding[0] > step.padding[2] + 10, "text would lie on the step");
+		assert.ok(ring.whole);
+		assert.deepEqual([window.columns.length, window.rows.length], [2, 2]);
+		// 시안에 적힌 띠가 지금 만들어지는 부품과 같은지.
+		for (const name of ["plate", "step"]) {
+			const rule = readFileSync(design("patch.html"), "utf8").split("\n").find((line) => line.startsWith(`.${name} {`));
+			assert.ok(rule.includes(parts[name].look.slice(parts[name].look.indexOf("--"))), `${name}: ${parts[name].look}`);
+			copyFileSync(parts[name].picture, design(`patch-${name}.png`));
+		}
+		await assert.rejects(makeParts(project, design("sheet.svg"), { out: folder, names: ["one"] }), /4 parts found, 1 names/);
+	},
+	async "a traced outline leaves the background and the content out"() {
+		const part = await makePart(project, design("concept.svg"), { at: [40, 40, 300, 200], out: join(sessionsDir(project), "sheet-test", "traced"),
+			cut: [[40, 40], [340, 40], [340, 240], [40, 240]], holes: [[[52, 60], [328, 60], [328, 228], [52, 228]]], fill: "#201810" });
+		assert.ok(part.columns.length && part.rows.length, JSON.stringify(part));
+	},
+	async "parts of any shape come into the scene"() {
+		assert.deepEqual((await importUi(project, design("patch.html"))).defects, []);
+		const scene = readFileSync(design("patch.tscn"), "utf8");
+		assert.match(scene, /columns = PackedFloat32Array\(\d+, \d+, \d+, \d+\)/);
+		const file = design("patch-bent.html");
+		writeFileSync(file, readFileSync(design("patch.html"), "utf8").replace("height: 57px;", "height: 90px;"));
+		try {
+			await assert.rejects(importUi(project, file, { check: true }), (error) => error.detail.some((defect) => /does not stretch/.test(defect.detail)));
+		} finally {
+			rmSync(file);
+		}
+	},
+	async "a sentence becomes a theme"() {
+		// 그림을 그리는 도구 대신 준비된 부품판. 도구를 부르는 일은 gdx ui concept 가 맡는다.
+		const { prompt } = conceptPrompt("parts", "", { style: "old stone" });
+		assert.ok(prompt.includes("old stone") && KIT.every(({ text }) => prompt.includes(text)));
+		assert.throws(() => conceptPrompt("screen", ""), /needs a text/);
+		const out = design("kit-test");
+		try {
+			const made = await makeTheme(project, "", { out, from: design("kit.svg"), font: design("Inter_Bold.woff2") });
+			const theme = readFileSync(join(out, "kit-test.theme.tres"), "utf8");
+			assert.equal(made.scene, "res://ui/kit-test/kit-test.tscn");
+			for (const style of ["Button/styles/pressed", "WindowPanel/styles/panel", "TabButtonActive/styles/normal"]) assert.ok(theme.includes(`${style} = `), style);
+		} finally {
+			rmSync(out, { recursive: true, force: true });
+		}
+	},
+	async "borders made from pictures are imported once and stay the same"() {
+		const result = await importUi(project, design("ornate.html"));
+		assert.ok(existsSync(result.parts));
+		const art = () => readdirSync(join(project, "ui")).filter((file) => /^ornate.*\.res$/.test(file)).map((file) => [file, readFileSync(design(file)).toString("base64")]);
+		const before = art();
+		assert.equal(before.length, 2);
+		const scene = readFileSync(design("ornate.tscn"), "utf8");
+		assert.match(scene, /type="SurfaceFrame"/);
+		assert.match(scene, /type="SurfacePicture"/);
+		await importUi(project, design("ornate.html"));
+		assert.deepEqual(art(), before);
+		assert.equal(readFileSync(design("ornate.tscn"), "utf8"), scene);
+	},
+	async "a box too small for its corners is a defect"() {
+		const file = design("crowded.html");
+		writeFileSync(file, readFileSync(design("ornate.html"), "utf8").replace("height: 56px;", "height: 56px; width: 50px;"));
+		try {
+			await assert.rejects(importUi(project, file, { check: true }), (error) => error.detail.some((defect) => defect.kind === "crowded border"));
+		} finally {
+			rmSync(file);
+		}
+	},
+	async "named parts are saved as a theme"() {
+		const file = design("themed.html");
+		writeFileSync(file, readFileSync(design("ornate.html"), "utf8").replace('id="ornate.button"', 'data-theme="Button" id="ornate.button"'));
+		try {
+			const result = await importUi(project, file);
+			const theme = readFileSync(design("themed.theme.tres"), "utf8");
+			assert.equal(result.theme, "res://ui/themed.theme.tres");
+			for (const state of ["normal", "hover", "pressed", "disabled"]) assert.match(theme, new RegExp(`^Button/styles/${state} = `, "m"));
+		} finally {
+			for (const made of ["themed.html", "themed.tscn", "themed.theme.tres"]) rmSync(design(made), { force: true });
+		}
 	},
 	async "a scene changed by hand is left as it is"() {
 		const before = readFileSync(design("list.tscn"), "utf8");

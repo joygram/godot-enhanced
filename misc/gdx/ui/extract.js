@@ -7,7 +7,8 @@
 		"textShadow", "webkitTextStrokeWidth", "webkitTextStrokeColor", "textTransform", "textDecorationLine", "writingMode",
 		"objectFit", "imageRendering", "transform", "transformOrigin", "translate", "rotate", "scale",
 		"filter", "backdropFilter", "clipPath", "maskImage", "mixBlendMode", "cssFloat", "aspectRatio", "gridColumnEnd", "gridRowEnd"];
-	const SURFACE = ["backgroundColor", "backgroundImage", "backgroundClip", "backgroundOrigin", "backgroundSize", "borderImageSource", "boxShadow",
+	const SURFACE = ["backgroundColor", "backgroundImage", "backgroundClip", "backgroundOrigin", "backgroundSize", "boxShadow",
+		"borderImageSource", "borderImageSlice", "borderImageWidth", "borderImageOutset", "borderImageRepeat",
 		...["Left", "Top", "Right", "Bottom"].flatMap((side) => [`border${side}Width`, `border${side}Style`, `border${side}Color`]),
 		"borderTopLeftRadius", "borderTopRightRadius", "borderBottomRightRadius", "borderBottomLeftRadius"];
 	// 화면에 놓이지 않은 상태에서 읽으면 "auto", "50%" 처럼 배치 전의 값이 나온다.
@@ -15,8 +16,22 @@
 		"marginLeft", "marginTop", "marginRight", "marginBottom", "gridTemplateColumns", "gridTemplateRows"];
 	const MOTION = ["transform", "opacity", "transitionProperty", "transitionDuration", "transitionDelay", "transitionTimingFunction"];
 	const pick = (style, names) => Object.fromEntries(names.map((name) => [name, style[name]]));
+	// ::before 와 ::after 는 상자에 얹는 장식 그림으로만 받는다. 번역 = translate.mjs 의 parsePictures.
+	const PICTURE = ["content", "display", "position", "left", "top", "right", "bottom", "backgroundColor", "backgroundImage", "backgroundPosition", "backgroundSize", "backgroundRepeat",
+		"borderImageSource", "boxShadow", "opacity", "transform", "filter", "zIndex", "borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"];
+	const surfaceOf = (element) => {
+		const live = getComputedStyle(element);
+		const out = pick(live, SURFACE);
+		const patch = Object.fromEntries(["columns", "rows", "density"].map((name) => [name, live.getPropertyValue(`--patch-${name}`).trim()]));
+		out.patch = patch.density ? JSON.stringify(patch) : "";
+		for (const name of ["::before", "::after"]) {
+			const style = getComputedStyle(element, name);
+			out[name] = ["none", "normal"].includes(style.content) ? "" : JSON.stringify(pick(style, PICTURE));
+		}
+		return out;
+	};
 
-	const inert = (element) => ["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META"].includes(element.tagName);
+	const inert = (element) => ["SCRIPT", "STYLE", "TEMPLATE", "LINK", "META"].includes(element.tagName) || element.classList.contains("gdx-patch");
 	const elements = [];
 
 	function mark() {
@@ -54,7 +69,8 @@
 
 	window.gdxRead = () => {
 		mark();
-		const nodes = elements.map((element) => {
+		window.gdxPatch?.draw();
+		const nodes =elements.map((element) => {
 			const style = getComputedStyle(element);
 			const flow = [...element.childNodes].filter((child) => child.nodeType === Node.TEXT_NODE && child.textContent.trim());
 			const children = [...element.children].filter((child) => !inert(child));
@@ -63,8 +79,7 @@
 				data: { ...element.dataset }, children: children.map((child) => Number(child.dataset.gdxKey)),
 				text: flow.length ? element.innerText.trim() : "", mixed: flow.length > 0 && children.length > 0,
 				src: element.tagName === "IMG" ? element.src : "", disabled: !!element.disabled,
-				pseudo: ["::before", "::after"].filter((name) => !["none", "normal"].includes(getComputedStyle(element, name).content)),
-				live: pick(style, LIVE), surface: pick(style, SURFACE), motion: pick(style, MOTION),
+				live: pick(style, LIVE), surface: surfaceOf(element), motion: pick(style, MOTION),
 			};
 		});
 		document.head.append(flat);
@@ -99,12 +114,12 @@
 
 	window.gdxState = (key) => {
 		const style = getComputedStyle(elements[key]);
-		return { surface: pick(style, SURFACE), color: style.color, motion: pick(style, MOTION) };
+		return { surface: surfaceOf(elements[key]), color: style.color, motion: pick(style, MOTION) };
 	};
 	window.gdxDisable = (key, on) => { elements[key].disabled = on; };
 	window.gdxFonts = () => Object.fromEntries([...document.querySelectorAll('meta[name="gdx-font"]')].map((meta) => {
 		const [family, path] = meta.content.split("=");
 		return [family.trim(), path?.trim()];
 	}));
-	return document.fonts.ready.then(() => [...document.fonts].filter((font) => font.status === "error").map((font) => font.family));
+	return Promise.all([document.fonts.ready, window.gdxPatch?.ready]).then(() =>[...document.fonts].filter((font) => font.status === "error").map((font) => font.family));
 })();

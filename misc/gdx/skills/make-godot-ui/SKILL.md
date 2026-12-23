@@ -1,6 +1,6 @@
 ---
 name: make-godot-ui
-description: Make or change a Godot game screen from an HTML design and check it at several sizes
+description: Make a Godot UI theme or game screen from a sentence, a picture or an HTML design
 ---
 
 # gdx ui
@@ -9,7 +9,27 @@ description: Make or change a Godot game screen from an HTML design and check it
 - One HTML file per screen = the only source. The scene is made from it, never edited by hand
 - The design file must be inside the Godot project
 
-## Work order
+## Which way
+
+- "Make a stone RPG UI theme" = Theme
+- A theme like this picture = Theme with `--ref PICTURE`
+- A screen in a look that exists = Screen, reuse its `kit.css`
+- A screen like this picture = Theme with `--ref`, then Screen
+
+## Theme
+
+- You have an image tool: `gdx ui prompt parts --style "..."` prints the text for it
+  - Draw with exactly that text, save the sheet into the project
+  - `gdx ui theme --from SHEET.png --out FOLDER --font FONT.ttf`
+- You have none: `gdx ui theme "STYLE" --out FOLDER --font FONT.ttf`, Codex draws the sheet
+- A generator without transparent background: add `--back "#00b140"` to `ui prompt`
+- Result = `parts/`, `kit.css`, `patch.js`, a sample screen, its scene and a Godot theme
+- Look at the `parts` picture of the result: each part at its size, narrow, wide and tall
+- Ornament cut, doubled or smeared = draw the sheet again, do not retouch the parts
+- Wrong order of parts = `--names` in reading order
+- Show the user the sheet and the sample before you go on
+
+## Screen
 
 1. Read the art guide and theme of the game, take colors, fonts and icons from there
 2. Look at an existing design in the project and reuse its shared stylesheet
@@ -21,11 +41,21 @@ description: Make or change a Godot game screen from an HTML design and check it
 
 ## Reference pictures
 
-- Take only mood, order of information and proportions from a reference picture
-- Never cut pieces out of it, never use it as a background
-- Text is always text, a panel is always CSS
-- Allowed pictures = game assets that stand alone (icon, portrait, illustration)
+- Take mood, material, order of information and proportions from a reference picture
+- Never use it as a background, never put a screen together from its pieces
+- Attach it with `--ref` and have clean, empty parts drawn. Nothing has to be repaired
+- New concept = `gdx ui concept screen "WHAT IT SHOWS" --out FILE.png`, or `ui prompt screen`
+- Last resort = one part from the concept: `ui zoom` to read places, `ui part` with `--cut` and `--hole`
+- Text is always text. Icons, portraits and illustrations = assets of the game
 - Missing asset = leave its place empty and tell the user what has to be made
+
+## Parts in a design
+
+- Link `kit.css`, load `<script src="patch.js"></script>`, then use the classes of the kit
+- A part has any shape. Only its repeating bands stretch, slanted ends and ornaments keep their size
+- The element box = the whole picture with its ornaments. `padding` of the part = where text fits
+- No `border` on a part, the part is the border
+- A part without bands in one direction keeps that size. The notes of `ui theme` name them
 
 ## Layout
 
@@ -42,7 +72,8 @@ description: Make or change a Godot game screen from an HTML design and check it
 - Depth = several gradients and several `box-shadow`, also `inset`
 - Gradient border = transparent border with `padding-box` and `border-box` backgrounds
 - Font = `<meta name="gdx-font" content="Family=res://font.ttf">` and a matching `@font-face`
-- No pseudo elements, filters or background pictures
+- `::before`, `::after` = only pictures of fixed size on top of a box. No filters
+- Shared look = `data-theme="TypeName"`, becomes a style of the Godot theme
 
 ## Motion
 
@@ -57,6 +88,7 @@ description: Make or change a Godot game screen from an HTML design and check it
 - Every line names the element and the rule. Fix the design, do not work around the rule
 - `place` = position differs between design and engine
 - `off screen`, `small button`, `covered` = the design does not fit that size
+- `crowded border` = the box is too small for its part, or stretched where the part cannot
 - `changed by hand` = move the change of the scene into the design first
 
 ## Afterwards

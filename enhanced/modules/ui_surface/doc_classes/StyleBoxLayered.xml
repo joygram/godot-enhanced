@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <class name="StyleBoxLayered" inherits="StyleBox" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../doc/class.xsd">
 	<brief_description>
-		A [StyleBox] with several gradients, several shadows and a gradient border.
+		A [StyleBox] with several gradients, several shadows, a gradient border and an ornate frame.
 	</brief_description>
 	<description>
-		Draws, from back to front: outer shadows, fills, inset shadows, border. Everything is drawn as shapes with vertex colors, without textures or shaders, so it looks the same in every renderer and stays sharp at any scale.
+		Draws, from back to front: outer shadows, fills, inset shadows, border, frame, pictures. All but the frame and the pictures is drawn as shapes with vertex colors, without textures or shaders, so it looks the same in every renderer and stays sharp at any scale.
 	</description>
 	<tutorials>
 	</tutorials>
@@ -70,6 +70,12 @@
 		</member>
 		<member name="fills" type="SurfaceFill[]" setter="set_fills" getter="get_fills" default="[]">
 			The paints of the box. The last one is on top.
+		</member>
+		<member name="frame" type="SurfaceFrame" setter="set_frame" getter="get_frame">
+			An ornate border made from a texture. It covers the fills and the border.
+		</member>
+		<member name="pictures" type="SurfacePicture[]" setter="set_pictures" getter="get_pictures" default="[]">
+			Decorations of fixed size over the frame. The last one is on top.
 		</member>
 		<member name="shadows" type="SurfaceShadow[]" setter="set_shadows" getter="get_shadows" default="[]">
 			The shadows of the box. The last one is on top.

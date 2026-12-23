@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900">
+	<!-- gdx ui theme 검사용 부품판. 부품의 수와 순서 = lib/prompt.mjs 의 KIT -->
+	<g stroke="#b8a070" stroke-width="8" fill="#282420">
+		<rect x="40" y="40" width="560" height="320"/>
+		<rect x="660" y="40" width="460" height="320"/>
+		<path d="M64 400 L276 400 L304 440 L276 480 L64 480 L36 440 Z"/>
+		<rect x="360" y="400" width="220" height="80"/>
+		<rect x="630" y="400" width="220" height="80" fill="#181410"/>
+		<rect x="900" y="400" width="220" height="80" fill="#606060"/>
+		<rect x="40" y="540" width="120" height="120"/>
+		<rect x="220" y="540" width="120" height="120" stroke="#ffe080"/>
+		<path d="M400 660 L400 580 L430 540 L640 540 L670 580 L670 660 Z" fill="#584830"/>
+		<path d="M730 660 L730 580 L760 540 L970 540 L1000 580 L1000 660 Z"/>
+		<rect x="40" y="720" width="400" height="48"/>
+		<path d="M500 744 L860 744"/>
+		<circle cx="1000" cy="780" r="60" fill="none"/>
+	</g>
+</svg>

@@ -1,7 +1,7 @@
 // 브라우저가 계산한 시안 → 고도 노드 설명. 규칙 = patches/gdx-ui.md. 못 옮기는 것은 problems 에 전부 모은다.
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { resPath } from "./paths.mjs";
+import { isIgnored, resPath } from "./paths.mjs";
 
 const FILL = 1, EXPAND = 2, CENTER = 4, END = 8, BEGIN = 0;
 const IGNORE = 2, PASS = 1, STOP = 0;
@@ -149,8 +149,62 @@ function parseGradient(text, fail) {
 	return stops && { type: "radial", center: center.map(round), radius: radius.map(round), stops };
 }
 
+const urlOf = (text) => /^url\("?(file:.+?)"?\)$/.exec(text)?.[1] ?? null;
+// CSS 의 위, 오른쪽, 아래, 왼쪽 → 고도의 왼쪽, 위, 오른쪽, 아래.
+const sides = (text) => {
+	const [top, right = top, bottom = top, left = right] = text.split(" ");
+	return [left, top, right, bottom];
+};
+
+// 늘어나는 테두리 그림. 두께와 튀어나온 길이는 화면의 px 로 바꿔 둔다.
+function parseFrame(css, widths, fail) {
+	const url = urlOf(css.borderImageSource);
+	if (!url) return fail("border-image needs a picture file");
+	const sizes = (text) => sides(text).map((word, i) => (word.endsWith("px") ? px(word) : Number(word) * widths[i]));
+	const width = sizes(css.borderImageWidth), outset = sizes(css.borderImageOutset);
+	if (width.some((value) => !Number.isFinite(value) || Math.abs(value * 2 - Math.round(value * 2)) > 0.01)) return fail(`border-image-width ${css.borderImageWidth}. Use px, whole or half`);
+	if (!width.some(Boolean)) return fail("border-image-width is 0");
+	const repeat = new Set(css.borderImageRepeat.split(" "));
+	if (repeat.size > 1 || !["stretch", "round"].includes([...repeat][0])) return fail(`border-image-repeat ${css.borderImageRepeat}. Use stretch or round`);
+	return { art: { kind: "frame", url, slice: css.borderImageSlice, width }, width, outset, center: css.borderImageSlice.includes("fill"), tiled: repeat.has("round") };
+}
+
+// 띠가 여러 개인 부품. 모양과 상관없이 되풀이되는 구간만 늘어난다. 만드는 쪽 = gdx ui parts, 그리는 쪽 = ui/patch.js 와 엔진.
+function parsePatch(source, { columns, rows, density }, fail) {
+	const url = urlOf(source);
+	if (!url) return fail("--patch-density needs border-image-source with a picture file");
+	const bands = (text) => (text === "none" ? "" : text).split(/\s+/).filter(Boolean).map(Number);
+	const [across, down] = [bands(columns), bands(rows)];
+	for (const list of [across, down]) if (list.length % 2 || list.some((value, i) => !Number.isFinite(value) || value < 0 || i && value < list[i - 1])) return fail("--patch-columns and --patch-rows need pairs of numbers in rising order");
+	if (!(Number(density) > 0)) return fail("--patch-density needs a number");
+	return { art: { kind: "patch", url }, columns: across, rows: down, density: Number(density), outset: [0, 0, 0, 0], center: true, tiled: true };
+}
+
+// ::before, ::after = 상자에 얹는 장식 그림. 크기는 고정이고 자리만 상자를 따라간다.
+function parsePictures(css, widths, fail) {
+	if (css.display === "none" || css.backgroundImage === "none" && css.content === '""' && parseColor(css.backgroundColor)?.[3] === 0) return [];
+	const plain = css.content === '""' && css.position === "absolute" && parseColor(css.backgroundColor)?.[3] === 0 && css.borderImageSource === "none" && css.boxShadow === "none"
+		&& css.opacity === "1" && css.transform === "none" && css.filter === "none" && SIDES.every((side) => css[`border${side}Width`] === "0px" || !css[`border${side}Width`]);
+	if (!plain) return fail("is only for pictures: content: \"\", position: absolute, inset in px, background pictures. Use an element for the rest") ?? [];
+	const outset = SIDES.map((side, i) => -(px(css[side.toLowerCase()]) + widths[i]));
+	const at = (name, i) => splitTop(css[name])[i % splitTop(css[name]).length];
+	return splitTop(css.backgroundImage).map((text, i) => {
+		const url = urlOf(text), size = at("backgroundSize", i).split(" ").map(px), spot = splitTop(at("backgroundPosition", i), " ").map((word) => {
+			const [, part = 0, sign = "+", add = 0] = /^(?:calc\()?(?:(-?[\d.]+)%)?(?: ([+-]) )?(?:(-?[\d.]+)px)?\)?$/.exec(word) ?? [null, NaN];
+			return [round(Number(part) / 100), Number(add) * (sign === "-" ? -1 : 1)];
+		});
+		if (!url) return fail(`${text.slice(0, 40)}. Only picture files`);
+		if (at("backgroundRepeat", i) !== "no-repeat") return fail("background-repeat. Use no-repeat");
+		if (size.length !== 2 || !size.every((value) => value > 0)) return fail("background-size. Give width and height in px");
+		if (spot.length !== 2 || spot.flat().some(Number.isNaN)) return fail(`background-position ${at("backgroundPosition", i)}. Use percent, px or calc(percent + px)`);
+		return { art: { kind: "picture", url, size }, size, outset, anchor: spot.map(([part]) => part), offset: spot.map(([, add]) => add) };
+	}).filter(Boolean).reverse();
+}
+
+const noSurface = () => ({ fills: [], shadows: [], width: [0, 0, 0, 0], radius: [0, 0, 0, 0], border: null, frame: null, pictures: [] });
+
 export function parseSurface(css, rect, fail) {
-	const out = { fills: [], shadows: [], width: [0, 0, 0, 0], radius: [0, 0, 0, 0], border: null };
+	const out = noSurface();
 	const background = parseColor(css.backgroundColor);
 	if (!background) return fail(`color ${css.backgroundColor}`);
 	if (background[3] > 0) out.fills.push({ type: "color", color: background });
@@ -170,7 +224,8 @@ export function parseSurface(css, rect, fail) {
 	if (css.backgroundImage !== "none") {
 		if (splitTop(css.backgroundSize).some((size) => size !== "auto")) fail("background-size");
 		const clips = splitTop(css.backgroundClip), origins = splitTop(css.backgroundOrigin);
-		splitTop(css.backgroundImage).map((text, i) => [text, clips[i % clips.length], origins[i % origins.length]]).reverse().forEach(([text, clip, origin]) => {
+		const layers = splitTop(css.backgroundImage).map((text, i) => [text, clips[i % clips.length], origins[i % origins.length]]);
+		layers.reverse().forEach(([text, clip, origin]) => {
 			const fill = parseGradient(text, fail);
 			if (!fill) return;
 			// 투명한 테두리 뒤에 border-box 로 깐 그라데이션 = 그라데이션 테두리.
@@ -178,7 +233,14 @@ export function parseSurface(css, rect, fail) {
 			else out.fills.push(fill);
 		});
 	}
-	if (css.borderImageSource !== "none") fail("border-image");
+	if (css.patch) {
+		if (drawn.length) fail("a border next to --patch-density. The part is the border, use padding");
+		out.frame = parsePatch(css.borderImageSource, JSON.parse(css.patch), fail);
+	} else if (css.borderImageSource !== "none") {
+		out.frame = parseFrame(css, widths, fail);
+		out.border = null;
+	}
+	out.pictures = ["::before", "::after"].flatMap((name) => (css[name] ? parsePictures(JSON.parse(css[name]), widths, (message) => fail(`${name} ${message}`)) : []));
 
 	out.radius = ["TopLeft", "TopRight", "BottomRight", "BottomLeft"].map((corner) => {
 		const text = css[`border${corner}Radius`];
@@ -199,7 +261,7 @@ export function parseSurface(css, rect, fail) {
 	return out;
 }
 
-const isBare = (surface) => !surface.fills.length && !surface.shadows.length && !surface.border && surface.width.every((width) => !width);
+const isBare = (surface) => !surface.fills.length && !surface.shadows.length && !surface.border && !surface.frame && !surface.pictures.length && surface.width.every((width) => !width);
 
 // options: project, fonts = {글꼴 이름: res 경로}. 돌려주는 것 = {root, motions, problems, keys}
 export function translate(nodes, motions, states, { project, fonts }) {
@@ -221,7 +283,6 @@ export function translate(nodes, motions, states, { project, fonts }) {
 		const fail = failer(node);
 		const { live, plain } = node;
 		if (node.mixed) fail("text next to elements. Put the text in its own <span>");
-		if (node.pseudo.length) fail(`${node.pseudo.join(", ")}. Use an element`);
 		if (["svg", "canvas", "video", "iframe", "input", "select", "textarea", "table"].includes(node.tag)) fail("this element cannot be imported yet");
 		for (const [name, normal] of Object.entries({ filter: "none", backdropFilter: "none", clipPath: "none", maskImage: "none", mixBlendMode: "normal",
 			cssFloat: "none", textTransform: "none", textDecorationLine: "none", writingMode: "horizontal-tb", translate: "none", rotate: "none", scale: "none",
@@ -274,7 +335,7 @@ export function translate(nodes, motions, states, { project, fonts }) {
 			const cross = grid ? 1 : 1 - at;
 			const align = live.alignSelf === "auto" ? parent.live.alignItems : live.alignSelf;
 			const own = Number.isFinite(px(plain[cross ? "height" : "width"]));
-			const wanted = { normal: own ? BEGIN : FILL, stretch: own ? BEGIN : FILL, start: BEGIN, center: CENTER, end: END }[sideOf(align)];
+			const wanted = plain[cross ? "height" : "width"] === "100%" ? FILL : { normal: own ? BEGIN : FILL, stretch: own ? BEGIN : FILL, start: BEGIN, center: CENTER, end: END }[sideOf(align)];
 			if (wanted === undefined) fail(`align ${align}`);
 			else if (grid) flags[1] = wanted;
 			else flags[cross] = display.includes("flex") ? wanted : own ? BEGIN : FILL;
@@ -468,7 +529,7 @@ export function translate(nodes, motions, states, { project, fonts }) {
 			return box;
 		}
 		const out = { type: "PanelContainer", name, key: node.key, props, colors: {}, constants: {}, children: [],
-			styles: { panel: { ...(bare ? { fills: [], shadows: [], border: null, width: [0, 0, 0, 0], radius: [0, 0, 0, 0] } : surface), margin } } };
+			styles: { panel: { ...(bare ? noSurface() : surface), margin } } };
 		const over = floating.filter((child) => Number(child.live.zIndex) >= 0 || child.live.zIndex === "auto");
 		const under = floating.filter((child) => !over.includes(child));
 		const layer = (list, suffix) => list.length && out.children.push({ type: "Control", name: `${name}${suffix}`, colors: {}, constants: {},
@@ -480,7 +541,7 @@ export function translate(nodes, motions, states, { project, fonts }) {
 			if (floating.length) fail("floating element directly inside a scrolling one. Put it in the content");
 			out.styles.panel.margin = bare ? [0, 0, 0, 0] : surface.width;
 			box = { type: "PanelContainer", name: `${name}Pad`, colors: {}, constants: {}, children: [box],
-				styles: { panel: { fills: [], shadows: [], border: null, margin: margins(node, { width: [0, 0, 0, 0] }) } },
+				styles: { panel: { ...noSurface(), margin: margins(node, { width: [0, 0, 0, 0] }) } },
 				props: { mouse_filter: IGNORE, size_flags_horizontal: FILL | EXPAND, size_flags_vertical: FILL | EXPAND } };
 			box = { type: "ScrollContainer", name: `${name}Scroll`, colors: {}, constants: {}, children: [box],
 				props: { horizontal_scroll_mode: scroll[0] ? 3 : 0, vertical_scroll_mode: scroll[1] ? 3 : 0, scroll_deadzone: DEADZONE } };
@@ -495,6 +556,8 @@ export function translate(nodes, motions, states, { project, fonts }) {
 		const file = node.src.startsWith("file:") ? fileURLToPath(node.src) : "";
 		props.texture = file && existsSync(file) ? resPath(project, file) : null;
 		if (!props.texture) fail(`picture ${node.src.slice(0, 80)} is not a file of the project`);
+		// 엔진이 가져오지 않는 폴더의 그림은 부품. 테두리처럼 화면 크기로 구워 시안 옆에 둔다.
+		const art = props.texture && isIgnored(project, file) ? { kind: "picture", url: node.src, size: node.rect.slice(2), fit: node.live.objectFit } : undefined;
 		props.expand_mode = 1;
 		props.stretch_mode = { fill: 0, contain: 5, cover: 6 }[node.live.objectFit] ?? fail(`object-fit: ${node.live.objectFit}`);
 		props.texture_filter = node.live.imageRendering === "pixelated" ? 1 : 2;
@@ -502,7 +565,7 @@ export function translate(nodes, motions, states, { project, fonts }) {
 		if (!Number.isFinite(fixed(node, "x")) && !Number.isFinite(fixed(node, "y")) && node.live.position !== "absolute" && !(Number(node.live.flexGrow) > 0)) {
 			fail("picture needs a width and a height");
 		}
-		return { type: "TextureRect", name: nameOf(node, "Picture"), key: node.key, props, colors: {}, constants: {} };
+		return { type: "TextureRect", name: nameOf(node, "Picture"), key: node.key, props, art, colors: {}, constants: {} };
 	}
 
 	function buttonNode(node, parent, props, surface) {
@@ -556,7 +619,7 @@ export function translate(nodes, motions, states, { project, fonts }) {
 	function build(node, parent) {
 		check(node);
 		const props = {};
-		const surface = parseSurface(node.surface, node.rect, failer(node)) ?? { fills: [], shadows: [], border: null, width: [0, 0, 0, 0], radius: [0, 0, 0, 0] };
+		const surface = parseSurface(node.surface, node.rect, failer(node)) ?? noSurface();
 		if (!parent) Object.assign(props, { anchor_right: 1, anchor_bottom: 1, grow_horizontal: 2, grow_vertical: 2 });
 		else if (node.live.position === "absolute") float(node, parent, props);
 		else place(node, parent, props);
@@ -566,6 +629,7 @@ export function translate(nodes, motions, states, { project, fonts }) {
 					: boxNode(node, parent, props, surface);
 		if (!out) return { type: "Control", name: "Failed", props, colors: {}, constants: {} };
 		if (node.id) out.id ??= node.id;
+		if (node.data.theme) (node.tag === "button" && out.type !== "Button" ? out.children[0] : out).themeTypes = node.data.theme.split(/\s+/);
 		if (Number(node.live.opacity) !== 1) out.props.modulate = [1, 1, 1, Number(node.live.opacity)];
 		if (node.live.transform !== "none" && !node.shift) {
 			const move = parseTransform(node.live.transform);

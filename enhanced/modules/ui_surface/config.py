@@ -7,7 +7,7 @@ def configure(env):
 
 
 def get_doc_classes():
-    return ["StyleBoxLayered", "SurfaceFill", "SurfaceShadow"]
+    return ["StyleBoxLayered", "SurfaceFill", "SurfaceFrame", "SurfacePicture", "SurfaceShadow"]
 
 
 def get_doc_path():

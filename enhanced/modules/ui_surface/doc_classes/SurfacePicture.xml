@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SurfacePicture" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../doc/class.xsd">
+	<brief_description>
+		A decoration of a [StyleBoxLayered] that keeps its size.
+	</brief_description>
+	<description>
+		Holds a picture at a place of the box, such as a gem in the middle of the top edge. It never stretches with the box.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="anchor" type="Vector2" setter="set_anchor" getter="get_anchor" default="Vector2(0.5, 0)">
+			Place in the box. [code]Vector2(0, 0)[/code] is the top left, [code]Vector2(0.5, 0)[/code] the middle of the top edge, [code]Vector2(1, 1)[/code] the bottom right. The picture stays inside of the box at every value from 0 to 1.
+		</member>
+		<member name="offset" type="Vector2" setter="set_offset" getter="get_offset" default="Vector2(0, 0)">
+			Moves the picture, in pixels.
+		</member>
+		<member name="outset" type="Vector4" setter="set_outset" getter="get_outset" default="Vector4(0, 0, 0, 0)">
+			Grows the box used by [member anchor], in pixels: left, top, right, bottom. Lets the picture stand out of the box.
+		</member>
+		<member name="size" type="Vector2" setter="set_size" getter="get_size" default="Vector2(0, 0)">
+			Size on screen in pixels.
+		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			The picture.
+		</member>
+	</members>
+</class>

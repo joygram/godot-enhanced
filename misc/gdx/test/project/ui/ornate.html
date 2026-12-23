@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ornate</title>
+<meta name="gdx-font" content="Inter=res://ui/Inter_Bold.woff2">
+<!-- CSS 의 border-image 와 장식 그림을 쓴 시안. 띠가 여러 개인 부품 = patch.html -->
+<style>
+@font-face { font-family: Inter; src: url(Inter_Bold.woff2); }
+* { box-sizing: border-box; margin: 0; flex-shrink: 0; }
+.screen { width: 100vw; height: 100vh; display: flex; flex-direction: column; gap: 24px; padding: 24px; background: #405060; font-family: Inter; font-size: 14px; color: #fff; }
+.ornate { position: relative; border: solid transparent; border-width: 4px; border-image: url("ornate-part.png") 42 / 21px / 6px stretch; background: #201810; }
+.ornate::after { content: ""; position: absolute; inset: -10px; background: url("ornate-part-top.png") 50% 0% / 21px 16.5px no-repeat; pointer-events: none; }
+.wide { flex: 1; min-height: 0; padding: 24px; }
+.button { height: 56px; font: inherit; color: inherit; text-align: center; }
+.button:active { background: #403020; }
+</style>
+</head>
+<body>
+<main class="screen">
+	<section class="ornate wide" id="ornate.panel" data-ref="concept.svg 40 40 300 200"><p>Panel</p></section>
+	<button class="ornate button" id="ornate.button">Button</button>
+</main>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SurfaceFrame" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../doc/class.xsd">
+	<brief_description>
+		A picture of a [StyleBoxLayered] that grows with the box without losing its shape.
+	</brief_description>
+	<description>
+		Only the bands named in [member columns] and [member rows] grow, everything else keeps its size. The shape is free: slanted corners, steps, and an ornament in the middle of an edge simply lie outside of the bands. Two bands around an ornament keep it in the middle.
+		All bands of an axis share the free length by their size in the texture. An axis without a band is scaled as a whole. A box smaller than the parts of fixed size shrinks all of them alike.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="columns" type="PackedFloat32Array" setter="set_columns" getter="get_columns" default="PackedFloat32Array()">
+			Bands that grow sideways, as pairs of start and end in pixels of the texture, in rising order.
+		</member>
+		<member name="density" type="float" setter="set_density" getter="get_density" default="1.0">
+			Pixels of the texture for one pixel of the box. With [code]2.0[/code], a texture of twice the size stays sharp on screens of high resolution.
+		</member>
+		<member name="draw_center" type="bool" setter="set_draw_center" getter="is_draw_center_enabled" default="false">
+			If [code]true[/code], the places where two bands cross are drawn too.
+		</member>
+		<member name="outset" type="Vector4" setter="set_outset" getter="get_outset" default="Vector4(0, 0, 0, 0)">
+			How far the picture reaches out of the box in pixels: left, top, right, bottom.
+		</member>
+		<member name="rows" type="PackedFloat32Array" setter="set_rows" getter="get_rows" default="PackedFloat32Array()">
+			Bands that grow downwards, as pairs of start and end in pixels of the texture, in rising order.
+		</member>
+		<member name="texture" type="Texture2D" setter="set_texture" getter="get_texture">
+			The picture.
+		</member>
+		<member name="tiled" type="bool" setter="set_tiled" getter="is_tiled" default="false">
+			If [code]true[/code], the bands repeat as whole copies instead of stretching.
+		</member>
+	</members>
+</class>

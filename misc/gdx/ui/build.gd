@@ -17,8 +17,12 @@ var _pivots := {}
 var _missing: Array[String] = []
 var _fonts := {}
 var _surfaces := {}
+var _art := {}
+var _art_scale := 1.0
 var _presses: Array[Dictionary] = []
 var _count := 0
+var _theme := Theme.new()
+var _problems: Array[String] = []
 
 
 func _initialize() -> void:
@@ -28,6 +32,9 @@ func _initialize() -> void:
 func _run() -> void:
 	var folder := OS.get_cmdline_user_args()[0]
 	var spec: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("spec.json")))
+	_art_scale = spec.art_scale
+	for item: Dictionary in spec.art:
+		_load_art(folder, item)
 	_root = _build(spec.root, null)
 	if not _missing.is_empty():
 		return _finish(folder, {"error": "not loaded: %s" % ", ".join(_missing)})
@@ -48,6 +55,11 @@ func _run() -> void:
 	if problem == OK:
 		problem = ResourceSaver.save(scene, folder.path_join("scene.tscn"))
 	_root.free()
+	if not _problems.is_empty():
+		return _finish(folder, {"error": ", ".join(_problems)})
+	if problem == OK and not _theme.get_type_list().is_empty():
+		_theme.set_meta("gdx_ui", {"source": spec.source, "hash": spec.blank_hash})
+		problem = ResourceSaver.save(_theme, folder.path_join("theme.tres"))
 	if problem != OK:
 		return _finish(folder, {"error": "scene not saved: %s" % error_string(problem)})
 
@@ -115,6 +127,8 @@ func _build(spec: Dictionary, parent: Node) -> Control:
 		node.add_theme_stylebox_override(style, _surface(spec.styles[style]))
 	if spec.get("emptyFocus"):
 		node.add_theme_stylebox_override("focus", _surface(null))
+	for type: String in spec.get("themeTypes", []):
+		_add_theme_type(node, type)
 	if spec.has("pivot"):
 		_pivots[node] = spec.pivot
 	if spec.has("transform"):
@@ -129,6 +143,22 @@ func _build(spec: Dictionary, parent: Node) -> Control:
 	if spec.has("press"):
 		_presses.append({"node": node, "press": spec.press})
 	return node
+
+
+# data-theme 요소의 모양 → 테마 항목. 기존 화면은 씬을 고치지 않고 이 이름으로 새 모양을 받는다.
+func _add_theme_type(node: Control, type: String) -> void:
+	if type in _theme.get_type_list():
+		_problems.append("theme type %s is on two elements" % type)
+		return
+	_theme.add_type(type)
+	if type != node.get_class():
+		_theme.set_type_variation(type, node.get_class())
+	var kinds := {"theme_override_styles/": Theme.DATA_TYPE_STYLEBOX, "theme_override_colors/": Theme.DATA_TYPE_COLOR,
+		"theme_override_fonts/": Theme.DATA_TYPE_FONT, "theme_override_font_sizes/": Theme.DATA_TYPE_FONT_SIZE}
+	for property in node.get_property_list():
+		for prefix: String in kinds:
+			if property.name.begins_with(prefix) and property.usage & PROPERTY_USAGE_CHECKED:
+				_theme.set_theme_item(kinds[prefix], property.name.trim_prefix(prefix), type, node.get(property.name))
 
 
 func _enable_transform(node: Control) -> void:
@@ -199,7 +229,7 @@ func _surface(spec: Variant) -> StyleBox:
 		box.resource_scene_unique_id = _next_id("empty")
 		_surfaces[id] = box
 		return box
-	if spec.fills.is_empty() and spec.shadows.is_empty() and not spec.border:
+	if spec.fills.is_empty() and spec.shadows.is_empty() and not spec.border and not spec.frame and spec.pictures.is_empty():
 		box = StyleBoxEmpty.new()
 	else:
 		var layered := StyleBoxLayered.new()
@@ -220,6 +250,19 @@ func _surface(spec: Variant) -> StyleBox:
 		layered.shadows = shadows
 		if spec.border:
 			layered.border = _fill(spec.border)
+		if spec.frame:
+			layered.frame = _frame(spec.frame)
+		var pictures: Array[SurfacePicture] = []
+		for from: Dictionary in spec.pictures:
+			var picture := SurfacePicture.new()
+			picture.texture = _art[from.art]
+			picture.size = Vector2(from.size[0], from.size[1])
+			picture.anchor = Vector2(from.anchor[0], from.anchor[1])
+			picture.offset = Vector2(from.offset[0], from.offset[1])
+			picture.outset = _sides(from.outset)
+			picture.resource_scene_unique_id = _next_id("picture")
+			pictures.append(picture)
+		layered.pictures = pictures
 		for side in 4:
 			layered.set_border_width(side, spec.width[side])
 			layered.set_corner_radius(side, spec.radius[side])
@@ -229,6 +272,50 @@ func _surface(spec: Variant) -> StyleBox:
 	box.resource_scene_unique_id = _next_id("surface")
 	_surfaces[id] = box
 	return box
+
+
+func _sides(values: Array) -> Vector4:
+	return Vector4(values[0], values[1], values[2], values[3])
+
+
+func _frame(spec: Dictionary) -> SurfaceFrame:
+	var frame := SurfaceFrame.new()
+	frame.texture = _art[spec.art]
+	if spec.has("columns"):
+		frame.columns = PackedFloat32Array(spec.columns)
+		frame.rows = PackedFloat32Array(spec.rows)
+		frame.density = spec.density
+	else:
+		# 화면 크기로 구운 그림. 네 모서리 사이가 띠 하나씩이다.
+		var size := frame.texture.get_size()
+		var corners := _sides(spec.width) * _art_scale
+		frame.columns = PackedFloat32Array([corners.x, size.x - corners.z])
+		frame.rows = PackedFloat32Array([corners.y, size.y - corners.w])
+		frame.density = _art_scale
+	frame.outset = _sides(spec.outset)
+	frame.draw_center = spec.center
+	frame.tiled = spec.tiled
+	frame.resource_scene_unique_id = _next_id("frame")
+	return frame
+
+
+# 구운 그림을 자원으로 바꾼다. 씬에는 저장될 자리를 적어 두고, 옮기는 일은 ui.mjs 가 검사 뒤에 한다.
+func _load_art(folder: String, item: Dictionary) -> void:
+	var image := Image.load_from_file(item.png)
+	image.fix_alpha_edges()
+	var texture := PortableCompressedTexture2D.new()
+	texture.keep_compressed_buffer = true # 없으면 저장된 파일에 그림이 들어가지 않는다.
+	texture.create_from_image(image, PortableCompressedTexture2D.COMPRESSION_MODE_LOSSLESS)
+	texture.set_meta("gdx_ui_art", item.digest)
+	var file := folder.path_join("art/%s.res" % item.id)
+	ResourceSaver.save(texture, file)
+	# 저장된 파일로 화면을 그려야, 파일이 잘못됐을 때 비교에서 드러난다.
+	var saved := ResourceLoader.load(file, "", ResourceLoader.CACHE_MODE_IGNORE) as Texture2D
+	if not saved or not saved.get_image() or Vector2i(saved.get_size()) != image.get_size():
+		_problems.append("picture not saved: %s" % item.path)
+		saved = texture
+	saved.take_over_path(item.path)
+	_art[item.id] = saved
 
 
 func _fill(spec: Dictionary) -> SurfaceFill:

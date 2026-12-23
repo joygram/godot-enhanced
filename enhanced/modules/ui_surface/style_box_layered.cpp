@@ -473,6 +473,22 @@ void StyleBoxLayered::set_border(const Ref<SurfaceFill> &p_border) {
 	emit_changed();
 }
 
+void StyleBoxLayered::set_frame(const Ref<SurfaceFrame> &p_frame) {
+	const Callable changed = callable_mp((Resource *)this, &Resource::emit_changed);
+	if (frame.is_valid()) {
+		frame->disconnect_changed(changed);
+	}
+	frame = p_frame;
+	if (frame.is_valid()) {
+		frame->connect_changed(changed, Object::CONNECT_REFERENCE_COUNTED);
+	}
+	emit_changed();
+}
+
+void StyleBoxLayered::set_pictures(const TypedArray<SurfacePicture> &p_pictures) {
+	_set_items(pictures, p_pictures);
+}
+
 void StyleBoxLayered::set_border_width(Side p_side, real_t p_width) {
 	ERR_FAIL_INDEX((int)p_side, 4);
 	border_width[p_side] = MAX(p_width, 0);
@@ -502,6 +518,15 @@ Rect2 StyleBoxLayered::get_draw_rect(const Rect2 &p_rect) const {
 		if (shadow.is_valid() && !shadow->is_inset()) {
 			const Rect2 area = p_rect.grow(shadow->get_spread() + shadow->get_blur());
 			out = out.merge(Rect2(area.position + shadow->get_offset(), area.size));
+		}
+	}
+	if (frame.is_valid()) {
+		out = out.merge(frame->get_frame_rect(p_rect));
+	}
+	for (int i = 0; i < pictures.size(); i++) {
+		const Ref<SurfacePicture> picture = pictures[i];
+		if (picture.is_valid()) {
+			out = out.merge(picture->get_picture_rect(p_rect));
 		}
 	}
 	return out;
@@ -644,6 +669,16 @@ void StyleBoxLayered::draw(RID p_canvas_item, const Rect2 &p_rect) const {
 	if (!mesh.indices.is_empty()) {
 		RenderingServer::get_singleton()->canvas_item_add_triangle_array(p_canvas_item, mesh.indices, mesh.points, mesh.colors);
 	}
+
+	if (frame.is_valid()) {
+		frame->draw(p_canvas_item, p_rect);
+	}
+	for (int i = 0; i < pictures.size(); i++) {
+		const Ref<SurfacePicture> picture = pictures[i];
+		if (picture.is_valid()) {
+			picture->draw(p_canvas_item, p_rect);
+		}
+	}
 }
 
 void StyleBoxLayered::_bind_methods() {
@@ -653,6 +688,10 @@ void StyleBoxLayered::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("get_shadows"), &StyleBoxLayered::get_shadows);
 	ClassDB::bind_method(D_METHOD("set_border", "border"), &StyleBoxLayered::set_border);
 	ClassDB::bind_method(D_METHOD("get_border"), &StyleBoxLayered::get_border);
+	ClassDB::bind_method(D_METHOD("set_frame", "frame"), &StyleBoxLayered::set_frame);
+	ClassDB::bind_method(D_METHOD("get_frame"), &StyleBoxLayered::get_frame);
+	ClassDB::bind_method(D_METHOD("set_pictures", "pictures"), &StyleBoxLayered::set_pictures);
+	ClassDB::bind_method(D_METHOD("get_pictures"), &StyleBoxLayered::get_pictures);
 	ClassDB::bind_method(D_METHOD("set_border_width", "margin", "width"), &StyleBoxLayered::set_border_width);
 	ClassDB::bind_method(D_METHOD("get_border_width", "margin"), &StyleBoxLayered::get_border_width);
 	ClassDB::bind_method(D_METHOD("set_corner_radius", "corner", "radius"), &StyleBoxLayered::set_corner_radius);
@@ -661,6 +700,8 @@ void StyleBoxLayered::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "fills", PROPERTY_HINT_ARRAY_TYPE, MAKE_RESOURCE_TYPE_HINT("SurfaceFill")), "set_fills", "get_fills");
 	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "shadows", PROPERTY_HINT_ARRAY_TYPE, MAKE_RESOURCE_TYPE_HINT("SurfaceShadow")), "set_shadows", "get_shadows");
 	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "border", PROPERTY_HINT_RESOURCE_TYPE, "SurfaceFill"), "set_border", "get_border");
+	ADD_PROPERTY(PropertyInfo(Variant::OBJECT, "frame", PROPERTY_HINT_RESOURCE_TYPE, "SurfaceFrame"), "set_frame", "get_frame");
+	ADD_PROPERTY(PropertyInfo(Variant::ARRAY, "pictures", PROPERTY_HINT_ARRAY_TYPE, MAKE_RESOURCE_TYPE_HINT("SurfacePicture")), "set_pictures", "get_pictures");
 
 	ADD_GROUP("Border Width", "border_width_");
 	ADD_PROPERTYI(PropertyInfo(Variant::FLOAT, "border_width_left", PROPERTY_HINT_RANGE, "0,64,0.1,or_greater,suffix:px"), "set_border_width", "get_border_width", SIDE_LEFT);

@@ -3,9 +3,13 @@
 import { copyFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { makePart, makeParts, zoomPicture } from "./lib/art.mjs";
+import { makeConcept } from "./lib/concept.mjs";
+import { conceptPrompt } from "./lib/prompt.mjs";
 import { findProject, GdxError, list, request, start, stop } from "./lib/session.mjs";
 import { setup } from "./lib/setup.mjs";
 import { installSkills, listSkills, readSkill } from "./lib/skills.mjs";
+import { makeTheme } from "./lib/theme.mjs";
 import { importUi, playUi } from "./lib/ui.mjs";
 
 const HELP = `gdx <command> [options]
@@ -34,10 +38,37 @@ Act
   command NAME [ARG=VALUE...]
 
 Make UI
+  ui prompt screen "WHAT IT SHOWS"
+                            text for an image generator: concept picture whose borders can become parts
+  ui prompt parts ["PART; PART"]
+                            the same for a sheet of empty parts on a plain background, easiest to take apart
+      --style TEXT          material, mood, colors   --size 360x640   shape of the screen
+      --ref PICTURE         picture to attach, any number of times
+      --back "#00b140"      for generators that cannot draw a transparent background
   ui import DESIGN.html     design to Godot scene: layout, surfaces, text, motion. Saves only without defects
       --out res://x.tscn  --size 360x640,412x915
   ui check DESIGN.html      the same without saving
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
+  ui theme "STYLE" --out FOLDER --font FONT.ttf
+                            the whole way in one step: sheet of parts, parts, styles, sample screen, Godot theme.
+                            Codex draws the sheet with the account signed in on this computer
+      --from SHEET.png      use this sheet instead, drawn by you or by the user
+      --names A,B,...       names of its parts in reading order   --ref PICTURE   look to follow
+      --font-res res://F    font resource of the game, when it is not the file itself
+  ui concept screen|parts ["TEXT"] --out FILE.png
+                            the picture for a prompt, drawn by Codex. Options as for ui prompt
+  ui parts SHEET.png --out FOLDER
+                            every part of a sheet, with the CSS to use it. --names A,B,...  --scale 0.5
+  ui part PICTURE X Y WIDTH HEIGHT --out FOLDER/NAME
+                            one part. Any shape: only the pieces that repeat stretch, slanted ends, steps and
+                            decorations keep their size. Best from a sheet, there nothing lies over the part
+      --scale 0.5           screen px per picture px
+      --cut "X,Y X,Y ..."   outline of the part in picture px, for a part on a busy background
+      --hole "X,Y X,Y ..."  opening inside of the part, any number of times
+      --fill "#201d1b"      paint the openings in this color, which removes the icons and text in them
+      --whole               one picture that never stretches, such as a medal or an ornate ring
+  ui zoom PICTURE X Y WIDTH HEIGHT
+                            enlarged piece with rulers in picture px, to read places from. --out FILE
 
 AI agents: start with "gdx skill show play-godot-game", for screens "gdx skill show make-godot-ui"
   skill list | skill show NAME
@@ -67,6 +98,12 @@ function target(text, options) {
 	const out = { [kind]: kind === "path" && /^root(\/|$)/.test(value) ? `/${value}` : value };
 	if (options.class) out.class = options.class;
 	return out;
+}
+
+function outline(text, name) {
+	const points = text.trim().split(/\s+/).map((point) => point.split(",").map((item) => number(item, name)));
+	if (points.length < 3 || points.some((point) => point.length !== 2))usage(`${name} needs 3 or more points "X,Y X,Y X,Y"`);
+	return points;
 }
 
 function pairs(items) {
@@ -100,6 +137,8 @@ async function main() {
 			env: { type: "string", multiple: true, default: [] }, timeout: { type: "string" }, class: { type: "string" },
 			controls: { type: "boolean" }, match: { type: "string" }, depth: { type: "string" }, limit: { type: "string" },
 			json: { type: "boolean" }, out: { type: "string" }, since: { type: "string" }, gone: { type: "boolean" }, frames: { type: "string" },
+			scale: { type: "string" }, cut: { type: "string" }, hole: { type: "string", multiple: true, default: [] }, whole: { type: "boolean" }, fill: { type: "string" },
+			names: { type: "string" }, from: { type: "string" }, font: { type: "string" }, "font-res": { type: "string" }, style: { type: "string" }, back: { type: "string" }, ref: { type: "string", multiple: true, default: [] },
 			bin: { type: "string" }, user: { type: "boolean" }, agent: { type: "string", multiple: true },
 		},
 	});
@@ -128,7 +167,27 @@ async function main() {
 
 	switch (cmd) {
 		case "ui":
-			if (!["import", "check", "play"].includes(rest[0]) || !rest[1]) usage("ui needs import, check or play, and a design file");
+			if (!["import", "check", "play", "part", "parts", "zoom", "prompt", "concept", "theme"].includes(rest[0]) || !rest[1] && rest[0] !== "theme") usage("ui needs theme and a text; prompt or concept and screen or parts; or parts, part, zoom, import, check or play and a file");
+			if (rest[0] === "prompt" || rest[0] === "concept") {
+				const wish = { style: options.style, size: options.size, back: options.back, refs: options.ref, out: options.out };
+				return show(rest[0] === "prompt" ? conceptPrompt(rest[1], rest[2], wish) : await makeConcept(project, rest[1], rest[2], wish));
+			}
+			const names = options.names?.split(",").map((item) => item.trim());
+			if (rest[0] === "theme") {
+				return show(await makeTheme(project, rest[1], { out: options.out, from: options.from, names, refs: options.ref, font: options.font, fontRes: options["font-res"], engine: options.engine }));
+			}
+			const scale = options.scale === undefined ? {} : { scale: number(options.scale, "--scale") };
+			if (rest[0] === "parts") return show(await makeParts(project, rest[1], { out: options.out, names, ...scale }));
+			if (rest[0] === "part" || rest[0] === "zoom") {
+				const at = ["X", "Y", "WIDTH", "HEIGHT"].map((label, i) => Math.round(number(rest[2 + i], label)));
+				if (at[2] < 1 || at[3] < 1) usage("WIDTH and HEIGHT must be 1 or more");
+				if (rest[0] === "zoom") return show(await zoomPicture(project, rest[1], at, options.out));
+				return show(await makePart(project, rest[1], {
+					at, out: options.out, whole: options.whole, fill: options.fill, ...scale,
+					cut: options.cut === undefined ? undefined : outline(options.cut, "--cut"),
+					holes: options.hole.map((text) => outline(text, "--hole")),
+				}));
+			}
 			if (rest[0] === "play") return show(playUi(project, rest.slice(1), { engine: options.engine, size: options.size }));
 			return show(await importUi(project, rest[1], {
 				check: rest[0] === "check", out: options.out, engine: options.engine, sizes: options.size?.split(","),

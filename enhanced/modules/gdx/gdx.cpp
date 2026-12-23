@@ -18,7 +18,10 @@
 #include "scene/main/scene_tree.h"
 #include "scene/main/viewport.h"
 #include "scene/main/window.h"
+#include "scene/resources/font.h"
 #include "scene/resources/packed_scene.h"
+#include "scene/resources/style_box.h"
+#include "scene/theme/theme_db.h"
 
 static GdxRecord record;
 
@@ -397,6 +400,71 @@ Dictionary Gdx::_describe(Node *p_node, int p_depth) {
 	return row;
 }
 
+Dictionary Gdx::_changed_properties(const Object *p_object) {
+	Dictionary out;
+	List<PropertyInfo> list;
+	p_object->get_property_list(&list);
+	for (const PropertyInfo &info : list) {
+		if (!(info.usage & PROPERTY_USAGE_STORAGE) || info.name == "script" || info.name.begins_with("theme_override_")) {
+			continue;
+		}
+		const Variant value = p_object->get(info.name);
+		bool known = false;
+		const Variant original = ClassDB::class_get_default_property_value(p_object->get_class_name(), info.name, &known);
+		if (!known || value != original) {
+			out[info.name] = _plain(value);
+		}
+	}
+	return out;
+}
+
+Dictionary Gdx::_look(Control *p_control) {
+	Dictionary theme;
+	List<ThemeDB::ThemeItemBind> items;
+	ThemeDB::get_singleton()->get_class_items(p_control->get_class_name(), &items, true);
+	for (const ThemeDB::ThemeItemBind &item : items) {
+		if (item.external) {
+			continue; // Belongs to another type.
+		}
+		const StringName &name = item.item_name;
+		switch (item.data_type) {
+			case Theme::DATA_TYPE_STYLEBOX: {
+				const Ref<StyleBox> box = p_control->get_theme_stylebox(name);
+				if (box.is_valid()) {
+					Dictionary value;
+					value["class"] = box->get_class();
+					value["margin"] = Array({ box->get_margin(SIDE_LEFT), box->get_margin(SIDE_TOP), box->get_margin(SIDE_RIGHT), box->get_margin(SIDE_BOTTOM) });
+					value["props"] = _changed_properties(box.ptr());
+					theme[name] = value;
+				}
+			} break;
+			case Theme::DATA_TYPE_FONT: {
+				Ref<Font> font = p_control->get_theme_font(name);
+				for (Ref<FontVariation> variation = font; variation.is_valid() && variation->get_base_font().is_valid(); variation = font) {
+					font = variation->get_base_font();
+				}
+				theme[name] = font.is_valid() ? font->get_path() : String();
+			} break;
+			case Theme::DATA_TYPE_FONT_SIZE:
+				theme[name] = p_control->get_theme_font_size(name);
+				break;
+			case Theme::DATA_TYPE_COLOR:
+				theme[name] = _plain(p_control->get_theme_color(name));
+				break;
+			case Theme::DATA_TYPE_CONSTANT:
+				theme[name] = p_control->get_theme_constant(name);
+				break;
+			default:
+				break;
+		}
+	}
+	Dictionary look;
+	look["props"] = _changed_properties(p_control);
+	look["theme"] = theme;
+	look["rect"] = _to_array(p_control->get_global_rect());
+	return look;
+}
+
 void Gdx::_cmd_tree(uint64_t p_client, const Dictionary &p_args) {
 	Node *root = SceneTree::get_singleton()->get_root();
 	if (p_args.has("target")) {
@@ -437,7 +505,11 @@ void Gdx::_cmd_tree(uint64_t p_client, const Dictionary &p_args) {
 		}
 		total++;
 		if (rows.size() < limit) {
-			rows.push_back(_describe(node, current.second));
+			Dictionary row = _describe(node, current.second);
+			if (Control *control = p_args.get("look", false) ? Object::cast_to<Control>(node) : nullptr) {
+				row["look"] = _look(control);
+			}
+			rows.push_back(row);
 		}
 	}
 	Dictionary result;

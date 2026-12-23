@@ -1,0 +1,167 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://ui/ornate-part.png.83f470cb.res" id="1"]
+[ext_resource type="Texture2D" path="res://ui/ornate-part-top.png.cd0a4de3.res" id="2"]
+[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="3"]
+
+[sub_resource type="SurfaceFill" id="fill_1"]
+color = Color(0.251, 0.3137, 0.3765, 1)
+
+[sub_resource type="StyleBoxLayered" id="surface_2"]
+content_margin_left = 24.0
+content_margin_top = 24.0
+content_margin_right = 24.0
+content_margin_bottom = 24.0
+fills = Array[SurfaceFill]([SubResource("fill_1")])
+
+[sub_resource type="SurfaceFill" id="fill_3"]
+color = Color(0.1255, 0.0941, 0.0627, 1)
+
+[sub_resource type="SurfaceFrame" id="frame_4"]
+texture = ExtResource("1")
+columns = PackedFloat32Array(42, 58)
+rows = PackedFloat32Array(42, 58)
+density = 2.0
+outset = Vector4(6, 6, 6, 6)
+
+[sub_resource type="SurfacePicture" id="picture_5"]
+texture = ExtResource("2")
+size = Vector2(21, 16.5)
+outset = Vector4(6, 6, 6, 6)
+
+[sub_resource type="StyleBoxLayered" id="surface_6"]
+content_margin_left = 28.0
+content_margin_top = 28.0
+content_margin_right = 28.0
+content_margin_bottom = 28.0
+fills = Array[SurfaceFill]([SubResource("fill_3")])
+frame = SubResource("frame_4")
+pictures = Array[SurfacePicture]([SubResource("picture_5")])
+border_width_left = 4.0
+border_width_top = 4.0
+border_width_right = 4.0
+border_width_bottom = 4.0
+
+[sub_resource type="StyleBoxEmpty" id="surface_7"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="SurfaceFill" id="fill_8"]
+color = Color(0.1255, 0.0941, 0.0627, 1)
+
+[sub_resource type="SurfaceFrame" id="frame_9"]
+texture = ExtResource("1")
+columns = PackedFloat32Array(42, 58)
+rows = PackedFloat32Array(42, 58)
+density = 2.0
+outset = Vector4(6, 6, 6, 6)
+
+[sub_resource type="SurfacePicture" id="picture_10"]
+texture = ExtResource("2")
+size = Vector2(21, 16.5)
+outset = Vector4(6, 6, 6, 6)
+
+[sub_resource type="StyleBoxLayered" id="surface_11"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+fills = Array[SurfaceFill]([SubResource("fill_8")])
+frame = SubResource("frame_9")
+pictures = Array[SurfacePicture]([SubResource("picture_10")])
+border_width_left = 4.0
+border_width_top = 4.0
+border_width_right = 4.0
+border_width_bottom = 4.0
+
+[sub_resource type="SurfaceFill" id="fill_12"]
+color = Color(0.251, 0.1882, 0.1255, 1)
+
+[sub_resource type="SurfaceFrame" id="frame_13"]
+texture = ExtResource("1")
+columns = PackedFloat32Array(42, 58)
+rows = PackedFloat32Array(42, 58)
+density = 2.0
+outset = Vector4(6, 6, 6, 6)
+
+[sub_resource type="SurfacePicture" id="picture_14"]
+texture = ExtResource("2")
+size = Vector2(21, 16.5)
+outset = Vector4(6, 6, 6, 6)
+
+[sub_resource type="StyleBoxLayered" id="surface_15"]
+content_margin_left = 10.0
+content_margin_top = 4.0
+content_margin_right = 10.0
+content_margin_bottom = 5.0
+fills = Array[SurfaceFill]([SubResource("fill_12")])
+frame = SubResource("frame_13")
+pictures = Array[SurfacePicture]([SubResource("picture_14")])
+border_width_left = 4.0
+border_width_top = 4.0
+border_width_right = 4.0
+border_width_bottom = 4.0
+
+[sub_resource type="StyleBoxEmpty" id="empty_16"]
+
+[node name="Screen" type="PanelContainer" unique_id=1]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_2")
+metadata/gdx_ui = {
+"hash": "091a692c3b98fb20affddf1f99874c7fd21007a685d4005ee27d593adfdd14df",
+"source": "res://ui/ornate.html"
+}
+
+[node name="Screen2" type="VBoxContainer" parent="." unique_id=2]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 24
+
+[node name="OrnatePanel" type="PanelContainer" parent="Screen2" unique_id=3]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_6")
+metadata/gdx_id = "ornate.panel"
+
+[node name="OrnatePanel2" type="VBoxContainer" parent="Screen2/OrnatePanel" unique_id=4]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Text" type="Label" parent="Screen2/OrnatePanel/OrnatePanel2" unique_id=5]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_constants/line_spacing = -1
+theme_override_fonts/font = ExtResource("3")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+text = "Panel"
+autowrap_mode = 3
+
+[node name="OrnateButton" type="Button" parent="Screen2" unique_id=6]
+custom_minimum_size = Vector2(0, 56)
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_colors/font_focus_color = Color(1, 1, 1, 1)
+theme_override_colors/font_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_color = Color(1, 1, 1, 1)
+theme_override_colors/font_hover_pressed_color = Color(1, 1, 1, 1)
+theme_override_colors/font_disabled_color = Color(1, 1, 1, 1)
+theme_override_fonts/font = ExtResource("3")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_11")
+theme_override_styles/pressed = SubResource("surface_15")
+theme_override_styles/hover = SubResource("surface_11")
+theme_override_styles/hover_pressed = SubResource("surface_15")
+theme_override_styles/disabled = SubResource("surface_11")
+theme_override_styles/focus = SubResource("empty_16")
+text = "Button"
+metadata/gdx_id = "ornate.button"

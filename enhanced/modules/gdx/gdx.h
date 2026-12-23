@@ -122,6 +122,9 @@ class Gdx : public Object {
 	static bool _is_shown(const Node *p_node);
 	static String _text_of(const Node *p_node);
 	static Dictionary _describe(Node *p_node, int p_depth);
+	// Changed properties and the theme values in effect, wherever they come from: theme, override or script.
+	static Dictionary _look(Control *p_control);
+	static Dictionary _changed_properties(const Object *p_object);
 
 	static Size2 _shot_size();
 	static Vector2 _window_to_shot(const Vector2 &p_point);

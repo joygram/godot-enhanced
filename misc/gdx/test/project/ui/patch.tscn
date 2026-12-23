@@ -1,0 +1,83 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://ui/patch-plate.png.681f4d09.res" id="1"]
+[ext_resource type="Texture2D" path="res://ui/patch-step.png.aa8e592c.res" id="2"]
+
+[sub_resource type="SurfaceFill" id="fill_1"]
+color = Color(0.251, 0.3137, 0.3765, 1)
+
+[sub_resource type="StyleBoxLayered" id="surface_2"]
+content_margin_left = 12.0
+content_margin_top = 12.0
+content_margin_right = 12.0
+content_margin_bottom = 12.0
+fills = Array[SurfaceFill]([SubResource("fill_1")])
+
+[sub_resource type="SurfaceFrame" id="frame_3"]
+texture = ExtResource("1")
+columns = PackedFloat32Array(52, 110, 190, 248)
+density = 2.0
+draw_center = true
+tiled = true
+
+[sub_resource type="StyleBoxLayered" id="surface_4"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+frame = SubResource("frame_3")
+
+[sub_resource type="SurfaceFrame" id="frame_5"]
+texture = ExtResource("2")
+columns = PackedFloat32Array(26, 124, 189, 284)
+rows = PackedFloat32Array(54, 66)
+density = 2.0
+draw_center = true
+tiled = true
+
+[sub_resource type="StyleBoxLayered" id="surface_6"]
+content_margin_left = 5.0
+content_margin_top = 20.0
+content_margin_right = 5.0
+content_margin_bottom = 5.0
+frame = SubResource("frame_5")
+
+[node name="Patch" type="PanelContainer" unique_id=1]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_2")
+metadata/gdx_id = "patch"
+metadata/gdx_ui = {
+"hash": "3f5edb7aa5c8d0c17b6aae39c9ed5667931f8f9b04497f9ccd9d1cf6587b3972",
+"source": "res://ui/patch.html"
+}
+
+[node name="Patch2" type="VBoxContainer" parent="." unique_id=2]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="PatchWide" type="PanelContainer" parent="Patch2" unique_id=3]
+custom_minimum_size = Vector2(0, 57)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_4")
+metadata/gdx_id = "patch.wide"
+
+[node name="PatchSmall" type="PanelContainer" parent="Patch2" unique_id=4]
+custom_minimum_size = Vector2(100, 57)
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_4")
+metadata/gdx_id = "patch.small"
+
+[node name="PatchTall" type="PanelContainer" parent="Patch2" unique_id=5]
+custom_minimum_size = Vector2(0, 150)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_6")
+metadata/gdx_id = "patch.tall"
