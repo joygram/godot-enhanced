@@ -8,50 +8,49 @@
 
 <h1 align="center">Godot Enhanced</h1>
 
-<p align="center"><b>Give your AI agent a feature to build and a game it can play.</b><br>
-<b>AI 에이전트가 시안을 만들고, 기능을 붙이고, 직접 플레이하며 고치는 Godot 4.8</b></p>
+<p align="center"><b>Build, playtest and ship games with AI agents on Godot 4.8</b><br>
+<b>AI 에이전트와 함께 기능을 만들고, 직접 플레이해 검증하고, 웹까지 배포하는 Godot 4.8</b></p>
 
-<p align="center"><a href="https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1">Download</a> · <a href="#한국어-안내">한국어 소개</a> · <a href="GDX.md">GDX Manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Releases</a></p>
+<p align="center"><a href="https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1">Editor + GDX</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1">Web templates</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1">C# Web (experimental)</a></p>
+<p align="center"><a href="ENHANCED_HISTORY.md#installers">Install</a> · <a href="GDX.md">GDX manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Release history</a> · <a href="#한국어-안내">한국어</a></p>
 
 ## English
 
-**The button your agent draws is the button it can test.** Godot Enhanced ships two skills for Codex and Claude Code. With GDX, an agent can turn a reference into native UI, wire up game logic in your project, then play the scene and inspect what changed.
+**Godot Enhanced is a Godot 4.8 engine fork for building, testing and shipping games with AI agents.** Developers and agents share a way to play a build and inspect its rules. Engine changes also reach players, from the first loading frame to the size of a web download.
 
-> “Add a Collect All button. Match the existing inventory. Show me the phone layout, then check that a second tap doesn't grant the loot twice.”
-
-### What does Enhanced add to Godot and Unity CLI workflows?
-
-[Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) launches scenes and runs scripts. [Unity CLI with Pipeline](https://unity.com/blog/meet-the-unity-cli) drives a live Editor or development Player and evaluates C#. **Neither CLI documents a built-in path from an HTML design to native controls that remain addressable by their design IDs during play.** GDX ships that path, including browser-to-engine render checks, without an MCP server.
-
-<p align="center">
-  <img src="enhanced/reward-design.png" width="31%" alt="HTML design · HTML 시안">
-  <img src="enhanced/reward-godot.png" width="31%" alt="Native Godot controls · Godot 컨트롤">
-</p>
-<p align="center"><b>HTML → Godot → <code>gdx tap id:reward.take</code></b><br>
-Left · HTML design　/　Right · Godot scene<br>
-왼쪽은 HTML 시안, 오른쪽은 Godot에서 실행한 씬이에요.</p>
-
-| What you delegate | What the agent can show you |
+| Goal | What Enhanced adds |
 | --- | --- |
-| Design the panel | [make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md) reuses the project theme or builds one from a reference. Review the parts and sample before applying them. |
-| Implement collection | The coding agent connects the native button to your inventory logic and exposes a count through a game-defined probe. |
-| Test the change | [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md) can tap twice, read the count after each tap and capture events. |
-| Fix a failure | If an overlay intercepts input, GDX names the blocking node. The agent can edit the source and replay the same input. |
+| [Build and test gameplay](#gdx-cli-for-gameplay-testing) | Native input, runtime state, events and script errors for Codex, Claude Code and terminal users |
+| [Ship on the web](#c-games-in-the-browser) | Experimental C# export, SQLite or GDExtension, precompression and four GDScript templates |
+| [Improve startup](#engine-features) | Animated loading scenes, remembered windows, GDScript caching, precompilation and parser memory improvements |
+| [Make native UI](#gdx-ui) | Artwork and HTML to Godot controls, animation tracks, adaptive frames and visual checks |
+| [Polish platform builds](#graphics-and-platforms) | Spine, Korean IME fixes, Japanese input tests and mobile C# trimming |
 
-### What survived a redesign?
+### GDX CLI for gameplay testing
 
-We moved **Take all** from right to left and renamed it **Collect**. Both versions accepted `gdx tap id:reward.take`. The HTML ID survived the rebuild. [Try the reward panel](GDX.md#try-the-reward-screen) · [Verify a state change in the separate counter sample](GDX.md#verify-game-state)
+> “Fix the quest that pays twice after a reload. Start just before the hand-in, collect the reward, reload and try again. Show me the inventory count and events for both attempts.”
 
-### One theme across screen sizes
+A coding agent can edit the quest logic and use [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md) to test the change in a running desktop debug build. Each session has its own save directory. Keep it across restarts to reproduce a save bug or start clean to compare a new game.
 
-<p align="center"><img src="enhanced/stone-portrait.png" width="23%" alt="360 × 640"> <img src="enhanced/stone-landscape.png" width="73%" alt="640 × 360"></p>
+1. **Set up** · Discover the states, probes, commands and events registered by the game. The project supplies the quest and inventory hooks.
+2. **Play** · Send actions, keys, drags or taps. Wait for a result and capture the scene tree or a screenshot.
+3. **Diagnose and retry** · Compare inventory values and events, trace failures to a source line or blocking node, edit the project and repeat the same inputs.
 
-Four bands repeat independently around a fixed crest. The agent can show you both Godot renders before rolling the theme out to other screens. [See how the frame works](GDX.md#how-an-irregular-frame-adapts-to-its-content)
+**In the [bundled sample](misc/gdx/test/project/main.gd)** a press changes the counter from **7 to 8**. A save probe writes a file. A deliberate null access returns a stack trace pointing to **`_broken (res://main.gd:46)`**. [Try GDX](GDX.md#play)
+
+[Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) launches scenes and scripts. [Unity CLI with Pipeline](https://unity.com/blog/meet-the-unity-cli) drives a live Editor or development Player and evaluates C#. Enhanced bundles game-defined checks, native UI production and two agent skills in the editor distribution. The same commands run in a shell without an MCP server.
+
+### C# games in the browser
+
+[Standard Godot 4 web export](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html) excludes C# projects. Enhanced offers an [experimental .NET 11 WebAssembly path](patches/dotnet-web-export.md).
+
+**[YangVil](https://github.com/joygram/yangvil-godot-csharp)** moved from Unity to Enhanced with changes to **9 of 702 lines** of C# game rules for save serialization. All 28 images and 26 data tables carried over. [Play the port](https://yangvil-godot-csharp.deuklab.workers.dev)
+
+In the [0.3.0 comparison](ENHANCED_HISTORY.md), Enhanced C# transferred **12.2 MB** versus **21.8 MB** for Unity WebGL. Unity reached the first screen sooner, **3.10 s** versus **4.44 s**. These are medians of three uncached runs of this game.
+
+For GDScript, choose [built-in SQLite](patches/sqlite-module.md) or dynamic linking for GDExtension. Both offer single-threaded and multi-threaded builds. [Choose a template](#export-a-web-game)
 
 ## Engine features
-
-<details>
-<summary>Engine details, installation and web export</summary>
 
 ### A loading screen you can direct
 
@@ -86,6 +85,30 @@ One [0.1.6 test](ENHANCED_HISTORY.md) reduced the engine’s `.side.wasm` transf
 
 - **2D rendering** · Layer fills and shadows with [StyleBoxLayered](enhanced/modules/ui_surface). Use [Spine](enhanced/modules/spine_godot) for skeletal animation.
 - **C#** · Separate [experimental .NET web kits](ENHANCED_HISTORY.md#c-net-web-export) support Mono on WebAssembly. The [release archive](ENHANCED_HISTORY.md) also covers Android and iOS trimming and its platform requirements.
+
+[GDScript to C++ AOT](patches/gdscript-aot.md) is an experiment excluded from release builds.
+
+## GDX UI
+
+[make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md) builds a theme from artwork, imports supported HTML and CSS as native Godot controls and animation tracks, and compares browser and engine renders. The design ID becomes the playtest target.
+
+<p align="center">
+  <img src="enhanced/reward-design.png" width="31%" alt="HTML design · HTML 시안">
+  <img src="enhanced/reward-godot.png" width="31%" alt="Native Godot controls · Godot 컨트롤">
+</p>
+<p align="center"><b>HTML → Godot → <code>gdx tap id:reward.take</code></b><br>
+Left · HTML design　/　Right · Godot scene<br>
+왼쪽은 HTML 시안, 오른쪽은 Godot에서 실행한 씬이에요.</p>
+
+### What survived a redesign?
+
+We moved **Take all** from right to left and renamed it **Collect**. Both versions accepted `gdx tap id:reward.take`. The HTML ID survived the rebuild. [Try the reward panel](GDX.md#try-the-reward-screen) · [Verify a state change in the separate counter sample](GDX.md#verify-game-state)
+
+### One theme across screen sizes
+
+<p align="center"><img src="enhanced/stone-portrait.png" width="23%" alt="360 × 640"> <img src="enhanced/stone-landscape.png" width="73%" alt="640 × 360"></p>
+
+Four bands repeat independently around a fixed crest. The agent can show you both Godot renders before rolling the theme out to other screens. [See how the frame works](GDX.md#how-an-irregular-frame-adapts-to-its-content)
 
 ## Install
 
@@ -123,53 +146,41 @@ Install the matching editor and web templates, add a Web preset, then choose the
 
 Release labels describe each variant. The table shows the downloaded filename suffixes. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
-</details>
-
 ## 한국어 안내
 
-**에이전트가 시안에 그린 버튼을 게임 안에서 찾아 직접 누를 수 있어요.** Godot Enhanced는 Godot 4.8에 GDX와 Codex·Claude Code용 스킬 두 개를 담았어요. 기능을 맡기면 에이전트가 프로젝트 코드를 수정하고, 실행 화면과 게임 데이터로 결과를 확인할 수 있어요.
+**Godot Enhanced는 게임 기능을 만드는 과정부터 플레이어가 첫 화면을 보기까지를 개선하는 Godot 4.8 기반 엔진이에요.** 개발자와 AI 에이전트가 같은 게임을 실행하고, 같은 입력으로 버그를 재현하고, 게임 데이터로 수정 결과를 확인해요. 엔진 자체도 손봐서 반복 실행과 로딩, 웹 배포에 드는 비용을 줄여요.
 
-> “인벤토리랑 같은 디자인으로 ‘모두 받기’를 추가해 줘. 휴대폰 시안부터 보여 주고, 두 번 눌러도 아이템이 한 번만 들어오는지 확인해 줘.”
-
-### 기본 Godot과 Unity CLI에서 한 걸음 더
-
-[Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)는 씬과 스크립트를 실행해요. [Unity CLI와 Pipeline](https://unity.com/blog/meet-the-unity-cli)은 실행 중인 에디터와 개발용 플레이어를 조작하고 C# 코드도 실행해요.
-
-**HTML 시안을 네이티브 컨트롤로 변환하고, 브라우저와 엔진의 렌더링을 대조하고, 시안의 ID로 플레이 테스트까지 이어 가는 과정**은 두 CLI의 공식 문서에 기본 기능으로 제시돼 있지 않아요. Enhanced는 이 과정을 GDX에 담았어요. 별도 MCP 서버 없이 에이전트가 쓴 명령을 개발자도 그대로 실행할 수 있어요.
-
-<p align="center">
-  <img src="enhanced/reward-design.png" width="31%" alt="HTML design · HTML 시안">
-  <img src="enhanced/reward-godot.png" width="31%" alt="Native Godot controls · Godot 컨트롤">
-</p>
-<p align="center"><b>HTML → Godot → <code>gdx tap id:reward.take</code></b><br>
-Left · HTML design　/　Right · Godot scene<br>
-왼쪽은 HTML 시안, 오른쪽은 Godot에서 실행한 씬이에요.</p>
-
-### ‘모두 받기’를 맡기면 에이전트가 하는 일
-
-| 단계 | 에이전트가 만드는 결과 |
+| 하고 싶은 일 | Enhanced가 제공하는 기능 |
 | --- | --- |
-| 시안 제작 | [make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md)가 기존 테마를 재사용하거나 참고 그림에서 테마를 만들어요. 적용 전에 부품과 샘플 화면을 보여 줘요. |
-| 기능 추가 | 코딩 에이전트가 Godot 버튼에 프로젝트의 보상 지급 코드를 연결하고 인벤토리 수량을 읽는 함수를 등록해요. |
-| 플레이 테스트 | [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md)으로 두 번 누르고 각 입력 직후의 수량과 이벤트를 대조해요. |
-| 오류 수정 | 버튼을 가린 노드가 있으면 GDX가 경로를 알려 줘요. 에이전트는 해당 노드를 고친 뒤 같은 입력으로 재검사할 수 있어요. |
+| [게임 기능 추가와 검증](#gdx-cli로-게임-규칙-검증하기) | Codex·Claude Code용 스킬, 실제 입력, 게임 상태 조회, 이벤트와 오류 추적 |
+| [웹으로 출시](#c-게임을-브라우저로) | 실험용 C# 웹 내보내기, SQLite 내장, GDExtension, 사전 압축, GDScript 템플릿 4종 |
+| [재실행과 첫 화면 개선](#엔진-기능) | 로딩 씬 연출, 창 위치 복원, GDScript 캐시·사전 컴파일, 파서 메모리 절감 |
+| [네이티브 UI 제작](#gdx-ui-제작) | 원화·HTML 기반 테마와 씬, 애니메이션, 비정형 프레임, 렌더링 비교 |
+| [플랫폼별 대응](#그래픽과-플랫폼) | Spine 애니메이션, 한글 입력 수정, 일본어 입력 검증, 모바일 C# 앱 용량 최적화 |
 
-### 화면을 다시 만들면 테스트도 다시 짜야 할까요?
+### GDX CLI로 게임 규칙 검증하기
 
-보상 창의 **Take all**을 오른쪽에서 왼쪽으로 옮기고 **Collect**로 바꿨어요. 시안의 ID를 유지하자 두 씬 모두 `gdx tap id:reward.take` 한 줄로 눌렸어요.
+> “저장한 게임을 불러오면 퀘스트 보상을 또 받을 수 있어. 완료 직전부터 재현해서 고쳐 줘. 처음 받을 때와 다시 시도할 때의 아이템 수량과 이벤트를 보여 줘.”
 
-[보상 창 실습](GDX.md#보상-창-직접-실행하기)에서는 두 해상도에서 요소 19개를 검사했어요. [별도 카운터 예제](GDX.md#게임-데이터-검증)에서는 버튼을 누른 뒤 실제 값이 **7에서 8로** 바뀌었고, 가려진 버튼을 누르자 **`/root/Main/Cover`**가 입력을 막았다고 나왔어요.
+에이전트는 퀘스트 코드를 수정하고 [play-godot-game](misc/gdx/skills/play-godot-game/SKILL.md)으로 데스크톱 디버그 빌드를 직접 플레이할 수 있어요. 세션마다 저장 폴더가 분리돼요. 재실행할 때 저장 데이터를 유지해 이어 하기를 검사하거나, 빈 폴더에서 새 게임과 비교할 수 있어요.
 
-### 같은 테마를 세로와 가로 화면에 적용하면
+1. **상황 준비** · 게임이 공개한 상태 설정·명령·조회 함수와 이벤트를 찾아요. 퀘스트 단계와 인벤토리 수량은 프로젝트 코드에서 등록해요.
+2. **플레이** · 액션·키·드래그·탭을 보내고 원하는 화면이 나타나면 씬 트리와 화면을 캡처해요.
+3. **원인 추적과 재검사** · 보상 전후의 수량과 이벤트를 대조해요. 오류가 난 코드나 입력을 가로챈 노드를 찾아 수정하고 같은 절차를 반복해요.
 
-<p align="center"><img src="enhanced/stone-portrait.png" width="23%" alt="360 × 640"> <img src="enhanced/stone-landscape.png" width="73%" alt="640 × 360"></p>
+**[동봉한 예제 게임](misc/gdx/test/project/main.gd)에서 확인한 결과** · 버튼을 누르자 카운터가 **7에서 8로** 바뀌었어요. 저장 검사로 세션 폴더에 파일을 썼고, 의도적으로 일으킨 오류는 **`_broken (res://main.gd:46)`**까지 추적했어요. [직접 실행하기](GDX.md#한국어-실습)
 
-두 화면 모두 Godot에서 렌더링했어요. 중앙 장식은 고정하고 석재 무늬 네 구간을 따로 늘려요. 에이전트가 다른 창에도 테마를 적용하기 전에 모서리와 장식이 잘리는지 직접 볼 수 있어요. [프레임 구조 보기](GDX.md#비정형-프레임이-화면-크기에-맞춰지는-원리)
+[Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)는 씬과 스크립트를 실행해요. [Unity CLI와 Pipeline](https://unity.com/blog/meet-the-unity-cli)은 실행 중인 에디터와 개발용 플레이어를 조작하고 C# 코드를 실행해요. Enhanced는 게임이 직접 정의하는 검증 기능과 네이티브 UI 제작 도구, 에이전트 스킬 두 개를 편집기에 함께 담았어요. 별도 MCP 서버 없이 개발자도 같은 명령을 실행할 수 있어요.
+
+### C# 게임을 브라우저로
+
+[기본 Godot 4의 웹 내보내기](https://docs.godotengine.org/en/stable/tutorials/export/exporting_for_web.html)는 C# 프로젝트를 지원하지 않아요. Enhanced는 [.NET 11 기반 WebAssembly 내보내기](patches/dotnet-web-export.md)를 실험 기능으로 제공해요.
+
+**[YangVil](https://github.com/joygram/yangvil-godot-csharp)**을 Unity에서 Enhanced로 옮길 때 C# 게임 규칙 702줄 중 저장 직렬화 관련 **9줄**을 수정했어요. 이미지 28개와 데이터 테이블 26개는 그대로 썼어요. [브라우저에서 플레이](https://yangvil-godot-csharp.deuklab.workers.dev)
+
+[0.3.0 당시 측정](ENHANCED_HISTORY.md)에서 전송량은 Enhanced C# **12.2 MB**, Unity WebGL **21.8 MB**였어요. 첫 화면까지는 각각 **4.44초**, **3.10초**로 Unity가 빨랐어요. 같은 게임을 캐시 없이 세 번 실행한 중앙값이에요.
 
 ## 엔진 기능
-
-<details>
-<summary>엔진 개선 사항과 설치·웹 배포 안내</summary>
 
 ### 메인 씬이 뜨기 전부터 연출하는 로딩 화면
 
@@ -197,7 +208,7 @@ boot_splash/scene="res://boot/boot_scene.tscn"
 
 [0.1.6 측정 기록](ENHANCED_HISTORY.md)에서 웹 엔진의 `.side.wasm` 파일 전송량은 **42.8 MB에서 10.1 MB로** 줄었어요. 동적 링크 빌드의 해당 파일만 측정한 수치예요.
 
-### 한글 입력 패치
+### Windows 한글과 Linux 일본어 입력
 
 - **Windows 한글** · 편집기와 게임의 `LineEdit`, `TextEdit`에서 한 음절을 확정한 뒤 다음 글자를 입력할 때 커서가 멈추던 [IME 문제를 수정](patches/windows-ime-queued-key.md)했어요.
 - **Linux 일본어** · X11과 Wayland에서 fcitx5와 Mozc로 [일본어 입력을 자동 검증](patches/linux-ime-japanese.md)해요.
@@ -207,6 +218,32 @@ boot_splash/scene="res://boot/boot_scene.tscn"
 - **2D** · [Spine 모듈](enhanced/modules/spine_godot)로 뼈대 애니메이션을 재생하고 [UI 모듈](enhanced/modules/ui_surface)로 여러 겹의 표면과 비정형 프레임을 그려요.
 - **웹** · 정적 빌드에는 [SQLite](patches/sqlite-module.md)가 내장돼요. 외부 GDExtension이 필요하면 동적 링크 빌드를 선택하세요. 두 방식 모두 스레드 사용 여부를 선택할 수 있어요.
 - **C#** · [실험용 .NET 웹 키트](ENHANCED_HISTORY.md#c-net-web-export)는 별도로 배포해요. Android와 iOS의 코드 트리밍 적용 조건은 [버전별 기록](ENHANCED_HISTORY.md#한국어-안내)에서 확인하세요.
+
+[GDScript를 C++로 변환하는 AOT](patches/gdscript-aot.md)는 별도 실험이에요. 기본 설정에서 꺼져 있고 배포판에는 포함되지 않아요.
+
+## GDX UI 제작
+
+[make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md)가 원화에서 테마를 만들고 지원하는 HTML·CSS를 Godot 컨트롤과 애니메이션으로 변환해요. 브라우저와 엔진의 렌더링을 비교한 뒤 시안의 ID로 게임을 조작해요.
+
+<p align="center">
+  <img src="enhanced/reward-design.png" width="31%" alt="HTML design · HTML 시안">
+  <img src="enhanced/reward-godot.png" width="31%" alt="Native Godot controls · Godot 컨트롤">
+</p>
+<p align="center"><b>HTML → Godot → <code>gdx tap id:reward.take</code></b><br>
+Left · HTML design　/　Right · Godot scene<br>
+왼쪽은 HTML 시안, 오른쪽은 Godot에서 실행한 씬이에요.</p>
+
+### 화면을 다시 만들면 테스트도 다시 짜야 할까요?
+
+보상 창의 **Take all**을 오른쪽에서 왼쪽으로 옮기고 **Collect**로 바꿨어요. 시안의 ID를 유지하자 두 씬 모두 `gdx tap id:reward.take` 한 줄로 눌렸어요.
+
+[보상 창 실습](GDX.md#보상-창-직접-실행하기)에서는 두 해상도에서 요소 19개를 검사했어요. [별도 카운터 예제](GDX.md#게임-데이터-검증)에서는 버튼을 누른 뒤 실제 값이 **7에서 8로** 바뀌었고, 가려진 버튼을 누르자 **`/root/Main/Cover`**가 입력을 막았다고 나왔어요.
+
+### 같은 테마를 세로와 가로 화면에 적용하면
+
+<p align="center"><img src="enhanced/stone-portrait.png" width="23%" alt="360 × 640"> <img src="enhanced/stone-landscape.png" width="73%" alt="640 × 360"></p>
+
+두 화면 모두 Godot에서 렌더링했어요. 중앙 장식은 고정하고 석재 무늬 네 구간을 따로 늘려요. 에이전트가 다른 창에도 테마를 적용하기 전에 모서리와 장식이 잘리는지 직접 볼 수 있어요. [프레임 구조 보기](GDX.md#비정형-프레임이-화면-크기에-맞춰지는-원리)
 
 ## 설치와 배포
 
@@ -237,8 +274,6 @@ gdx --help
 | GDExtension 지원 | `wasm32.dlink.zip` | `wasm32.nothreads.dlink.zip` |
 
 호스팅 환경이 교차 출처 격리를 지원하지 않으면 단일 스레드 템플릿을 선택하세요. 버전을 바꿀 때는 같은 버전의 편집기로 게임 팩을 다시 내보내세요.
-
-</details>
 
 ---
 
