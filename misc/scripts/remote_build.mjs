@@ -32,9 +32,34 @@ if (!host || rest.length === 0 || !token) {
 	console.error("사용: BUILD_AGENT_TOKEN=<토큰> node misc/scripts/remote_build.mjs <host> <scons 인자...> | --resume <job>");
 	process.exit(2);
 }
-const base = `http://${address}:${process.env.BUILD_AGENT_PORT || 8790}`;
-const auth = { Authorization: `Bearer ${token}` };
-const git = (...args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
+const port = process.env.BUILD_AGENT_PORT || 8790;
+// 머신 순서 = 별칭 본체 → 예비 BUILD_AGENT_<별칭>_<이름>_HOST, _TOKEN (이름순). 앞 머신이 바쁘거나 꺼져 있으면 다음 머신
+const machines = [{ alias: host, address, token }];
+for (const k of Object.keys(process.env).sort()) {
+	const spare = k.match(new RegExp(`^BUILD_AGENT_(${key}_\\w+)_HOST$`))?.[1];
+	if (spare) machines.push({ alias: spare.toLowerCase(), address: process.env[k], token: process.env[`BUILD_AGENT_${spare}_TOKEN`] || token });
+}
+for (const m of machines) { m.base = `http://${m.address}:${port}`; m.auth = { Authorization: `Bearer ${m.token}` }; }
+const ask = async (m, path) => {
+	try { const r = await fetch(`${m.base}${path}`, { headers: m.auth, signal: AbortSignal.timeout(8000) }); return { code: r.status, text: await r.text() }; }
+	catch { return { code: 0, text: "응답 없음" }; }
+};
+let { base, auth } = machines[0];
+const use = (m) => ({ base, auth } = m);
+// 작업 번호가 있는 머신으로 (머신이 여럿일 때 --follow, --resume)
+async function useJob(job) {
+	if (machines.length < 2) return;
+	for (const m of machines) if ([200, 202].includes((await ask(m, `/result/${job}`)).code)) return use(m);
+}
+async function pickIdle() {
+	for (const m of machines) {
+		const s = await ask(m, "/status");
+		if (s.code === 200 && s.text.startsWith("idle")) return m;
+		console.error(`[remote-build] ${m.alias}: ${s.code === 200 || !s.code ? s.text : `거부 (${s.code})`} → 건너뜀`);
+	}
+	return null;
+}
+const git =(...args) => spawnSync("git", args, { cwd: root, encoding: "utf8" });
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // 이 PC 로그 파일 경로
@@ -63,15 +88,32 @@ async function download(result) {
 }
 
 // 상태·취소
-if (rest[0] === "--status" || rest[0] === "--cancel") {
-	const r = await fetch(`${base}/${rest[0].slice(2)}`, { method: rest[0] === "--cancel" ? "POST" : "GET", headers: auth });
-	console.log(`[remote-build] ${host}: ${await r.text()}`);
+if (rest[0] === "--status") {
+	for (const m of machines) { const s = await ask(m, "/status"); console.log(`[remote-build] ${m.alias}: ${s.code === 200 || !s.code ? s.text : `거부 (${s.code})`}`); }
+	process.exit(0);
+}
+if (rest[0] === "--cancel") {
+	const busy = [];
+	for (const m of machines) if ((await ask(m, "/status")).text.startsWith("busy")) busy.push(m);
+	if (busy.length > 1) { console.error(`[remote-build] 둘 이상 작업 중 → 별칭으로 지정: ${busy.map((m) => m.alias).join(", ")}`); process.exit(1); }
+	const m = busy[0] ?? machines[0];
+	const r = await fetch(`${m.base}/cancel`, { method: "POST", headers: m.auth });
+	console.log(`[remote-build] ${m.alias}: ${await r.text()}`);
+	process.exit(0);
+}
+// 쓸 머신의 별칭만 출력: 여러 작업을 같은 머신에 보내야 할 때 (release_all.mjs)
+if (rest[0] === "--pick") {
+	const m = await pickIdle();
+	if (!m) { console.error(`[remote-build] ✘ ${host}: 쓸 수 있는 머신 없음`); process.exit(1); }
+	console.log(m.alias);
 	process.exit(0);
 }
 
 // 진행 로그 따라 보기: 원격 로그를 bin/remote/<host>/job-<번호>.log 로 받으며 화면에도 출력, 끝나면 결과 수신
 if (rest[0] === "--follow") {
-	const job = rest[1] || (await (await fetch(`${base}/status`, { headers: auth })).text()).split(" ")[1];
+	let job = rest[1];
+	if (!job) for (const m of machines) { job = (await ask(m, "/status")).text.match(/^busy (\d+)/)?.[1]; if (job) { use(m); break; } }
+	else await useJob(job);
 	if (!job) { console.error(`[remote-build] ${host}: 진행 중 작업 없음`); process.exit(1); }
 	const file = localLog(job);
 	console.log(`[remote-build] ${host} job ${job} → ${file}`);
@@ -89,6 +131,7 @@ if (rest[0] === "--follow") {
 // 끊긴 빌드 이어 받기
 if (rest[0] === "--resume") {
 	const job = rest[1];
+	await useJob(job);
 	for (;;) {
 		const r = await fetch(`${base}/result/${job}`, { headers: auth });
 		if (r.status === 200) { await download(await r.json()); process.exit(0); }
@@ -96,6 +139,11 @@ if (rest[0] === "--resume") {
 		await sleep(15000);
 	}
 }
+
+const machine = await pickIdle();
+if (!machine) { console.error(`[remote-build] ✘ ${host}: 쓸 수 있는 머신 없음`); process.exit(1); }
+use(machine);
+if (machines.length > 1) console.log(`[remote-build] 머신: ${machine.alias}`);
 
 // 푸시 전 커밋만 묶음
 const sha = git("rev-parse", "HEAD").stdout.trim();

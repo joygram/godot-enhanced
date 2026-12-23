@@ -19,6 +19,11 @@ const ver = readFileSync(join(root, "version.py"), "utf8");
 const pick = (k) => ver.match(new RegExp(`^${k}\\s*=\\s*(\\d+)`, "m"))[1];
 const version = `${pick("major")}.${pick("minor")}.${pick("patch")}-${readFileSync(join(root, "ENHANCED_VERSION"), "utf8").trim()}`;
 const node = (...args) => spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" }).status === 0;
+// C# 은 편집기 → 템플릿 → 키트가 같은 머신에 있어야 함 → 처음에 한 대를 골라 끝까지 씀 (순서 = remote_build.mjs)
+const pickMachine = (host) => {
+	const r = spawnSync(process.execPath, [join("misc", "scripts", "remote_build.mjs"), host, "--pick"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+	return r.status === 0 ? r.stdout.trim() : null;
+};
 const remote = (host, ...args) => node(join("misc", "scripts", "remote_build.mjs"), host, ...args, "--wait");
 const flags = ["accesskit=no", "debug_symbols=no"];
 
@@ -56,12 +61,14 @@ const steps = {
 			.filter(([t, s]) => missing.includes(`godot.web.${t}.wasm32${s}.mono.zip`));
 		const lin = missing.some(has(".dotnet-web.linux-x86_64.zip"));
 		if (tpls.length || lin) {
-			if (!remote("linux", "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
-			for (const [t, s] of tpls) results.push(remote("linux", "platform=web", `target=${t}`, "module_mono_enabled=yes", "optimize=speed",
+			const linux = pickMachine("linux");
+			if (!linux) return false;
+			if (!remote(linux, "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
+			for (const [t, s] of tpls) results.push(remote(linux, "platform=web", `target=${t}`, "module_mono_enabled=yes", "optimize=speed",
 				t === "template_release" ? "lto=full" : "lto=thin", ...(s ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc",
 				"--release", "dotnet-web"));
 			if (results.includes(false)) return false;
-			if (lin) results.push(remoteKit("linux", "linux-x86_64", "--test", "dotnet-kit"));
+			if (lin) results.push(remoteKit(linux, "linux-x86_64", "--test", "dotnet-kit"));
 		}
 		if (results.includes(false)) return false;
 		// mac: C# 편집기 arm64 → 키트

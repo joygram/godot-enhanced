@@ -144,6 +144,8 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 ```
 
 - 키 = `BUILD_AGENT_<별칭>_HOST`·`_TOKEN`. 별칭 `linux`·`mac` = 릴리스 스크립트가 씀
+- 예비 머신: `BUILD_AGENT_<별칭>_<이름>_HOST`, `_TOKEN` (예: `BUILD_AGENT_LINUX_W01_HOST`). 본체가 바쁘거나 꺼져 있으면 예비를 이름순으로 씀. 직접 지정 = `remote_build.mjs linux_w01 …`
+- C# 릴리스 = 시작할 때 고른 한 대로 끝까지 (편집기, 템플릿, 키트가 같은 머신에 있어야 함)
 - 우선순위: 환경 변수 → `.env` → `~/.config/godot-enhanced/agents.json`
 - 토큰 = 에이전트 쪽 `~/.config/godot-enhanced/agent.env` 의 `BUILD_AGENT_TOKEN`
 - 에이전트 설치: `curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/misc/scripts/setup_build_agent.sh | bash`
