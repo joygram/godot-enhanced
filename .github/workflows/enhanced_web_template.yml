@@ -56,8 +56,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${{ steps.tag.outputs.tag }}" \
-            bin/godot.web.template_release.wasm32.nothreads.dlink.zip \
-            bin/godot.web.template_release.wasm32.nothreads.zip \
+            "$(node misc/scripts/release_name.mjs web-template asset bin/godot.web.template_release.wasm32.nothreads.dlink.zip)" \
+            "$(node misc/scripts/release_name.mjs web-template asset bin/godot.web.template_release.wasm32.nothreads.zip)" \
             --target "$GITHUB_SHA" \
             --title "$(node misc/scripts/release_name.mjs web-template title)" \
             --notes "$(node misc/scripts/release_name.mjs web-template notes)"

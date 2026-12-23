@@ -112,16 +112,16 @@ For web exports, use `npm run local` to build and install the editor with all fo
 
 ## Export a web game
 
-The 1.0.1 release currently lists only the threaded, built-in module template. [Build all four variants locally](BUILDING.md) with `npm run local`.
+All four variants are available in [Web templates 1.0.1](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1).
 
 Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes [SQLite](patches/sqlite-module.md).
 
 | Web preset | Threads on | Threads off |
 | --- | --- | --- |
-| Built-in modules | `wasm32.zip` | `wasm32.nothreads.zip` |
+| SQLite (built-in) | `wasm32.zip` | `wasm32.nothreads.zip` |
 | GDExtension support | `wasm32.dlink.zip` | `wasm32.nothreads.dlink.zip` |
 
-The table shows the end of each filename. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
+Release labels describe each variant. The table shows the downloaded filename suffixes. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
 </details>
 
@@ -227,13 +227,13 @@ gdx --help
 
 ## 웹 내보내기
 
-현재 1.0.1 배포 페이지에는 스레드를 사용하는 내장 모듈 템플릿만 있어요. [빌드 환경 설정](BUILDING.md) 후 `npm run local`로 네 종류를 모두 만들 수 있어요.
+[웹 템플릿 1.0.1](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1)에서 네 종류 모두 받을 수 있어요.
 
-Web 프리셋에서 다음 파일명으로 끝나는 템플릿을 선택하세요.
+배포 페이지에서 기능과 스레드 방식을 고른 뒤, 아래 표의 파일명 끝부분으로 다운로드한 ZIP을 확인하세요.
 
-| 웹 프리셋 | 스레드 사용 | 단일 스레드 |
+| 웹 프리셋 | 멀티 스레드 (multi-threaded) | 단일 스레드 (single-threaded) |
 | --- | --- | --- |
-| 내장 모듈 | `wasm32.zip` | `wasm32.nothreads.zip` |
+| SQLite 내장 | `wasm32.zip` | `wasm32.nothreads.zip` |
 | GDExtension 지원 | `wasm32.dlink.zip` | `wasm32.nothreads.dlink.zip` |
 
 호스팅 환경이 교차 출처 격리를 지원하지 않으면 단일 스레드 템플릿을 선택하세요. 버전을 바꿀 때는 같은 버전의 편집기로 게임 팩을 다시 내보내세요.

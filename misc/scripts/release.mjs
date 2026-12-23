@@ -14,7 +14,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { BUNDLE } from "../gdx/lib/paths.mjs";
-import { releaseName } from "./release_name.mjs";
+import { releaseAsset, releaseName } from "./release_name.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // 저장소를 못박는다 — 업스트림 원격이 있으면 gh 가 godotengine/godot 로 보낸다.
@@ -103,7 +103,7 @@ if (!exists) {
 }
 // 릴리스 자산 = 템플릿 zip·편집기 묶음만 (빌드 중간 산출물 wasm·js 는 올리지 않음)
 // GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
-const uploadArgs = ["release", "upload", tag, "--repo", REPO, ...files.filter((f) => !/\.(wasm|js)$/.test(f)), "--clobber"];
+const uploadArgs = ["release", "upload", tag, "--repo", REPO, ...files.filter((f) => !/\.(wasm|js)$/.test(f)).map((f) => releaseAsset(kind, f)), "--clobber"];
 const UPLOAD_TRIES = 6;
 let uploaded = false;
 for (let attempt = 1; attempt <= UPLOAD_TRIES && !uploaded; attempt++) {
