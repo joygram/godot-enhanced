@@ -105,5 +105,7 @@ description: Make a Godot UI theme or game screen from a sentence, a picture or 
 ## Before switching an existing theme
 
 - Run `gdx ui check DESIGN.html --fit visible --session NAME`. Inspect missing roles and lost image frames before applying a design.
+- For an existing design, install `gdx ui frames ui/frames.gd` and use `Frames.compose(original_theme, null)` at the theme owner. Compare the converted count in `gdx_frames` with source texture states. Check pixel output before changing geometry. Preserve local overrides. Use `Frames.texture(box)` for artwork inspection.
+- Capture visible embedded windows too. Assign stable gdx_id metadata to required icons and list the IDs in the rules file under `requiredImages`. Verify their artwork separately.
 - Install `gdx ui metrics tests/layout_probe.gd` once. In the test scene call `preload("res://tests/layout_probe.gd").install(get_tree(), locale, touch_min)`. Capture `gdx ui audit --session NAME --out base.json`, then repeat the same state and viewport in the other language with `--compare base.json --out next.json`. Inspect issues even on nonzero exit. Review variations, unmatched paths, font widths, padding and sibling gaps alongside screenshots. Do not resize all controls to fix one locale.
 - For opt-in press motion use `gdx ui motion ui/theme_motion.gd` and call its static `bind(button, imported_theme)` for existing buttons.

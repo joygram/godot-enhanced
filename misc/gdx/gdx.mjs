@@ -55,6 +55,7 @@ Make UI
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
   ui metrics FILE.gd        install the optional ui.layout probe in the project
   ui audit                  measure the live UI. --rules FILE.json --compare BASE.json --out FILE.json
+  ui frames FILE.gd         install the scene-preserving GDX frame converter
   ui motion FILE.gd         install the optional theme press Tween helper in the project
   ui theme "STYLE" --out FOLDER --font FONT.ttf
                             the whole way in one step: sheet of parts, parts, styles, sample screen, Godot theme.
@@ -177,10 +178,10 @@ async function main() {
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
 			if (rest[0] === "audit") return show(await runAudit(ask, options));
-			if (["motion", "metrics"].includes(rest[0])) {
+			if (["motion", "metrics", "frames"].includes(rest[0])) {
 				const file = resolve(rest[1] ?? usage("provide a new .gd file"));
 				if (!file.endsWith(".gd") || !resPath(project, file)) usage("provide a .gd file in the project");
-				copyFileSync(join(UI, rest[0] === "motion" ? "theme_motion.gd" : "layout_probe.gd"), file, constants.COPYFILE_EXCL);
+				copyFileSync(join(UI, rest[0] === "metrics" ? "layout_probe.gd" : "theme_" + rest[0] + ".gd"), file, constants.COPYFILE_EXCL);
 				return show(resPath(project, file));
 			}
 			if (!["import", "check", "play", "part", "parts", "zoom", "prompt", "concept", "theme"].includes(rest[0]) || !rest[1] && rest[0] !== "theme") usage("ui needs theme and a text; prompt or concept and screen or parts; or parts, part, zoom, import, check or play and a file");

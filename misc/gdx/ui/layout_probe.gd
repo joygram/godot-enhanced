@@ -22,20 +22,27 @@ static func _layout_path(node: Node) -> String:
 static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_min: float) -> Dictionary:
 	var items := []
 	var screen := tree.root.get_visible_rect()
+	var screen_to_root := tree.root.get_screen_transform().affine_inverse()
 	for node in tree.root.find_children("*", "Control", true, false):
 		var control := node as Control
-		if control.get_viewport() != tree.root or not control.is_visible_in_tree():
+		var window := control.get_viewport() as Window
+		if window == null or not window.visible or not control.is_visible_in_tree():
 			continue
-		if not (control is BaseButton or control is Label or control is RichTextLabel or control is PanelContainer or control is MarginContainer):
+		if window != tree.root and not window.is_embedded():
 			continue
-		var rect := control.get_global_rect()
+		if not (control is TextureRect or control is BaseButton or control is Label or control is RichTextLabel or control is PanelContainer or control is MarginContainer):
+			continue
+		var to_root := Transform2D.IDENTITY if window == tree.root else screen_to_root * window.get_screen_transform()
+		var rect := to_root * control.get_global_rect()
 		if not rect.has_area() or not screen.intersects(rect):
 			continue
-		var visible := screen
+		var visible := screen.intersection(to_root * window.get_visible_rect())
+		var alpha := control.modulate.a * control.self_modulate.a
 		var owner := control.get_parent_control()
 		while owner != null:
+			alpha *= owner.modulate.a
 			if owner.clip_contents:
-				visible = visible.intersection(owner.get_global_rect())
+				visible = visible.intersection(to_root * owner.get_global_rect())
 			owner = owner.get_parent_control()
 		if not visible.intersects(rect):
 			continue
@@ -51,8 +58,19 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 			"role": str(control.theme_type_variation) if control.theme_type_variation else control.get_class(),
 			"kind": control.get_class(), "button": control is BaseButton,
 			"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "padding": pad}
+		if window != tree.root:
+			item.window = str(window.get_path())
+		var exposed := visible.intersection(rect)
+		item.visibleRect = [exposed.position.x, exposed.position.y, exposed.size.x, exposed.size.y]
 		if control is BaseButton:
 			item.disabled = control.disabled
+		if control is TextureRect or control is TextureButton or control is Button:
+			var texture: Texture2D
+			if control is TextureRect: texture = control.texture
+			elif control is TextureButton: texture = control.texture_normal
+			else: texture = control.icon
+			item.image = texture != null and alpha > 0.0
+			if texture != null: item.texture = texture.resource_path
 		if control is Label or control is Button:
 			var text := control.atr(control.text)
 			if control is Label and control.uppercase:

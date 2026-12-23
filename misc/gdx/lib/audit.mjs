@@ -26,6 +26,20 @@ export function auditLayout(snapshot, rules = {}, before = null) {
 	}
 	const issues = [], gaps = [], changes = [], groups = new Map();
 	const check = (item, kind, actual, expected, other) => issues.push({ path: item.path, role: item.role, kind, actual, expected, other });
+	const requiredImages = rules.requiredImages ?? [];
+	if (!Array.isArray(requiredImages) || requiredImages.some(id => typeof id !== "string" || !id.length))
+		throw new GdxError("usage", "requiredImages must be a list of gdx_id values");
+	for (const id of requiredImages) {
+		const matches = items.filter(item => item.id === id);
+		if (matches.length !== 1) {
+			check({ path: "id:" + id, role: "image" }, "image count", matches.length, 1);
+			continue;
+		}
+		const item = matches[0];
+		if (!item.image) check(item, "missing image", false, true);
+		else if (item.visibleRect?.slice(2).some((n, i) => n + tolerance < box(item)[i]))
+			check(item, "clipped image", item.visibleRect.slice(2), box(item));
+	}
 	for (const item of items) {
 		const [w, h] = box(item);
 		const spec = rules.roles?.[item.role] ?? {};

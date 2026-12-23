@@ -185,5 +185,13 @@ gdx ui audit --session en --compare ko.json --rules rules.json --out en.json
 
 - `issues`에는 터치 영역, 한 줄 문자열의 글꼴 실측 폭과 가용 폭, 표시 줄 수, 스크롤 없는 리치 텍스트 높이, 형제 버튼 겹침과 명시한 규격 위반을 기록해요. 문제가 있으면 JSON 저장 후 실패 코드로 종료해요. 의도한 줄임표도 폭 부족에 포함되므로 캡처를 함께 확인해요.
 - `gaps`는 같은 부모의 오른쪽·아래쪽 이웃 버튼 간격이에요. `variations`는 같은 역할의 형제 버튼이 크기·안쪽 여백·글자 크기에서 차이 나는 검토 후보예요. 기본 허용 오차는 1이에요.
-- `changes`는 고유한 gdx_id 또는 노드 경로로 연결한 전후 값이에요. 중복되거나 한쪽에만 있는 항목은 `unmatched`에 남겨요. 화면 크기가 다르면 비교를 거부해요. 기본 뷰포트의 컨트롤 사각형을 재므로 사용자 정의 그리기, 회전, 투명한 입력 확장과 다른 창의 가림은 따로 검증해요.
+- `changes`는 고유한 gdx_id 또는 노드 경로로 연결한 전후 값이에요. 중복되거나 한쪽에만 있는 항목은 `unmatched`에 남겨요. 화면 크기가 다르면 비교를 거부해요. 기본 뷰포트와 그 안에 표시된 내장 창의 컨트롤 사각형을 재므로 사용자 정의 그리기, 회전, 투명한 입력 확장과 다른 창의 가림은 따로 검증해요.
 - `gdx ui motion ui/theme_motion.gd`로 누름 효과를 복사해요. 가져온 테마에 CSS 누름 곡선이 있으면 `preload("res://ui/theme_motion.gd").bind(button, design_theme)`로 기존 버튼에 연결해요. Tween이 표시 변환만 재생하고 버튼을 놓거나 숨기면 원래 값으로 돌아가요. 이미 변환이나 AnimationPlayer를 사용하는 버튼은 중복 연결을 피하도록 확인해요.
+
+## 기존 그림 프레임 옮기기
+
+`gdx ui frames ui/frames.gd`로 변환기를 복사해요. `const Frames := preload("res://ui/frames.gd")`를 선언하고 원래 테마를 연결하던 곳에서 `host.theme = Frames.compose(original, null)`을 호출해요. 두 번째 인자로 누름 애니메이션이 있는 테마를 전달하면 `gdx_press`만 가져와요.
+
+`GdxFrame`은 SurfaceFrame의 분할선과 여백을 사용하고, 원본과 같은 나인패치 명령으로 축별 반복과 색조를 그려요. 텍스처가 없거나 AtlasTexture이면 원본을 유지해요. `host.theme.get_meta("gdx_frames")`로 변환한 상태 수를 확인하고 실제 표시 크기에서 원본과 비교해요. 그림은 `Frames.texture(box)`로 조회해요.
+
+내장 창의 필수 아이콘에는 고유한 `gdx_id`를 지정하고 검사 규칙에 `{"requiredImages":["result.emblem"]}`처럼 넣어요. 최신 metrics 스크립트로 캡처하면 누락, 중복, 잘림을 검사해요. 그림 내용과 글자 정렬은 화면 캡처로 대조해요.

@@ -22,6 +22,31 @@ const pressed = async (id) => (await nodes({ match: id })).some((node) => node.c
 import { auditLayout } from "../lib/audit.mjs";
 
 const tests = {
+	async "layout includes visible embedded windows in root coordinates"() {
+		const file = design("test-layout-probe.gd");
+		const frames = design("test-frames.gd");
+		assert.ok(!existsSync(file) && !existsSync(frames));
+		try {
+			copyFileSync(join(UI, "theme_frames.gd"), frames);
+			copyFileSync(join(UI, "layout_probe.gd"), file);
+			const run = spawnSync(findEngine(), ["--headless", "--path", project, "--quit-after", "90", "--script", join(GDX, "test", "window_layout_test.gd")], { encoding: "utf8", timeout: 30000 });
+			assert.equal(run.status, 0, run.stdout + run.stderr);
+			assert.match(run.stdout, /EMBEDDED_LAYOUT_OK/, run.stdout + run.stderr);
+			assert.doesNotMatch(run.stderr, /SCRIPT ERROR/);
+		} finally {
+			rmSync(frames, { force: true });
+			rmSync(file, { force: true });
+		}
+	},
+	async "required popup images must be visible, unique and unclipped"() {
+		const icon = { id: "crest", path: "/Popup/Icon", role: "TextureRect", image: true, rect: [10, 10, 30, 30], padding: [0, 0, 0, 0] };
+		const run = (...items) => auditLayout({ viewport: [360, 640], items, touchMin: 33 }, { requiredImages: ["crest"] }).issues;
+		assert.deepEqual(run(icon), []);
+		assert.equal(run({ ...icon, image: false })[0].kind, "missing image");
+		assert.equal(run({ ...icon, id: "other" })[0].kind, "image count");
+		assert.equal(run(icon, icon)[0].kind, "image count");
+		assert.equal(run({ ...icon, visibleRect: [10, 10, 30, 12] })[0].kind, "clipped image");
+	},
 	async "layout compares languages, measures gaps and keeps ambiguous ids separate"() {
 		const a = { path: "/Bar/a", role: "Nav", rect: [0, 0, 40, 40], padding: [4, 0, 4, 0], button: true, text: "가방", width: 24, room: 32 };
 		const b = { ...a, path: "/Bar/b", rect: [42, 0, 41, 40] };
