@@ -32,7 +32,7 @@ ls "$out"/* >/dev/null 2>&1 || { echo "[release] 올릴 산출물 없음"; exit 
 
 # origin 저장소로 고정 (gh 가 포크를 상위 저장소로 해석하는 것 방지)
 repo="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##')"
-gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" -R "$repo" --target "$sha" \
+gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" --draft -R "$repo" --target "$sha" \
 	--title "$(node misc/scripts/release_name.mjs "$kind" title)" --notes "$(node misc/scripts/release_name.mjs "$kind" notes)" || true
 # GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
 upload_retry() { local i; for i in 1 2 3 4 5 6; do gh release upload "$@" --clobber && return 0; echo "[release] 업로드 실패 ($i/6)" >&2; sleep 5; done; return 1; }

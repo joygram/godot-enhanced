@@ -98,7 +98,7 @@ const viewOk = () => spawnSync("gh", ["release", "view", tag, "--repo", REPO], {
 const exists = viewOk() || viewOk() || viewOk();
 // 조회 3번이 다 네트워크로 실패하면 이미 있는 릴리스를 또 만들려다 실패함 → 생성 실패는 넘기고 업로드(재시도)가 판정
 if (!exists) {
-	const created = spawnSync("gh", ["release", "create", tag, "--repo", REPO, "--target", sha, "--title", releaseName(kind).title, "--notes", releaseName(kind).notes], { cwd: root, stdio: "inherit" });
+	const created = spawnSync("gh", ["release", "create", tag, "--draft", "--repo", REPO, "--target", sha, "--title", releaseName(kind).title, "--notes", releaseName(kind).notes], { cwd: root, stdio: "inherit" });
 	if (created.status !== 0) console.error("[release] 릴리스 생성 실패 (이미 있거나 접속 문제) → 업로드로 계속");
 }
 // 릴리스 자산 = 템플릿 zip·편집기 묶음만 (빌드 중간 산출물 wasm·js 는 올리지 않음)

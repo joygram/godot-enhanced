@@ -1,6 +1,7 @@
 // 한 버전(ENHANCED_VERSION)의 릴리스 3종을 로컬·빌드 에이전트로 전부 빌드·업로드하고, 빠진 자산이 없는지 확인 (CI 없이)
 // 사용: npm run release [-- editor web csharp]   (기본 = 셋 다) · npm run release:check (빌드 없이 확인만)
-//   릴리스에 빠진 자산만 빌드 → 성공한 것만 업로드 → 끝에 전체 확인 (빠진 것 남으면 종료 코드 1)
+//   릴리스에 빠진 자산만 빌드 → 성공한 것만 초안에 업로드 → 끝에 전체 확인 (빠진 것 남으면 종료 코드 1)
+//   편집기, 웹, C# 자산이 다 있어야 셋을 함께 공개 (한 종류만 돌려도 나머지가 비면 초안으로 남음)
 //   editor  → editor-<버전>      편집기 Windows·Linux(x86_64·arm64) + macOS universal   (build_editors.mjs)
 //   web     → web-template-<버전> GDScript 웹 템플릿 4종 (threads·nothreads × 정적+SQLite·dlink) — linux 에이전트
 //   csharp  → dotnet-web-<버전>  C# 웹 템플릿 4종 + 키트 (windows-x86_64·linux-x86_64·macos-arm64)
@@ -115,4 +116,18 @@ if (!args.includes("--check")) {
 		if (!steps[s](missing)) console.error(`[release-all] ✘ ${s} 일부 실패 — 실패한 산출물은 안 올림, 다음 단계 계속`);
 	}
 }
-process.exit(check() ? 0 : 1);
+// 공개 = 세 릴리스가 다 찼을 때만 한꺼번에. 하나라도 비면 전부 초안으로 남아 설치기와 게임이 받지 않음
+function publish() {
+	const isDraft = (tag) => spawnSync("gh", ["release", "view", tag, "--repo", REPO, "--json", "isDraft", "--jq", ".isDraft"], { encoding: "utf8" }).stdout?.trim() === "true";
+	const drafts = Object.keys(expected).filter(isDraft).reverse(); // 편집기를 마지막에 = 저장소 첫 화면의 최신
+	return drafts.every((tag) => {
+		const done = spawnSync("gh", ["release", "edit", tag, "--repo", REPO, "--draft=false", ...(tag === tagOf.editor ? ["--latest"] : [])], { stdio: "inherit" }).status === 0;
+		console.log(`[release-all] ${done ? "✔ 공개" : "✘ 공개 실패"}: ${tag}`);
+		return done;
+	});
+}
+
+const complete = check();
+if (args.includes("--check")) process.exit(complete ? 0 : 1);
+if (!complete) console.error("[release-all] ✘ 빠진 자산이 있어 공개하지 않음 → npm run release 를 다시 실행하면 빠진 것만 빌드");
+process.exit(complete && publish() ? 0 : 1);

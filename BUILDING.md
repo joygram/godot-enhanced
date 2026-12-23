@@ -117,7 +117,8 @@ node misc/scripts/remote_build.mjs mac --status
 
 ## 5. 릴리스 (관리자)
 
-- `npm run release` = 3종 릴리스에서 빠진 자산만 빌드 → 성공한 것만 업로드 → 전체 확인
+- `npm run release` = 3종 릴리스에서 빠진 자산만 빌드 → 초안에 업로드 → 전체 확인 → 셋을 함께 공개
+- 공개 조건 = 편집기, 웹, C# 자산 전부. 하나라도 빠지면 초안 유지, 설치기와 게임은 이전 릴리스 사용
 - `npm run release -- editor` (또는 `web`, `csharp`) = 한 종류만
 - `npm run release:check` = 빌드 없이 빠진 자산 확인
 - 세 릴리스 = 같은 `ENHANCED_VERSION` (편집기 ↔ 템플릿 폴더 일치)
