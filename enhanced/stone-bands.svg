@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="678" height="126" viewBox="0 0 678 126">
+<rect width="678" height="126" rx="8" fill="#121922"/>
+<rect x="0" y="48" width="678" height="24" fill="#73604d"/>
+<path d="M164 60 V31" stroke="#64ebce"/><rect x="155" y="48" width="18" height="24" fill="#64ebce"/><text x="164" y="25" text-anchor="middle" fill="#64ebce" font-family="monospace" font-size="14">155–173</text>
+<path d="M208 60 V85" stroke="#64ebce"/><rect x="201" y="48" width="14" height="24" fill="#64ebce"/><text x="208" y="99" text-anchor="middle" fill="#64ebce" font-family="monospace" font-size="14">201–215</text>
+<path d="M470 60 V31" stroke="#64ebce"/><rect x="463" y="48" width="14" height="24" fill="#64ebce"/><text x="470" y="25" text-anchor="middle" fill="#64ebce" font-family="monospace" font-size="14">463–477</text>
+<path d="M514 60 V85" stroke="#64ebce"/><rect x="505" y="48" width="18" height="24" fill="#64ebce"/><text x="514" y="99" text-anchor="middle" fill="#64ebce" font-family="monospace" font-size="14">505–523</text>
+<text x="339" y="65" text-anchor="middle" font-size="14" fill="white" font-family="sans-serif">FIXED</text><text x="339" y="115" text-anchor="middle" font-size="12" fill="#ddd" font-family="monospace">X / 678 px</text></svg>
