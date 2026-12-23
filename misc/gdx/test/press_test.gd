@@ -28,5 +28,12 @@ func _test() -> void:
 	await create_timer(0.5).timeout
 	assert(not button.offset_transform_enabled)
 	assert(button.offset_transform_scale == Vector2.ONE)
+	button.button_down.emit()
+	await process_frame
+	assert(button.offset_transform_enabled)
+	assert(not helper.bind(button, Theme.new()))
+	assert(not button.has_node("GdxPress") and not button.offset_transform_enabled)
+	assert(helper.bind(button, design))
+	assert(button.button_down.get_connections().size() == 1)
 	print("PRESS_OK")
 	quit()

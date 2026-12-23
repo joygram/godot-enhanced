@@ -212,3 +212,20 @@ gdx ui audit --session en --compare ko.json --rules rules.json --out en.json
 `GdxFrame`은 SurfaceFrame의 분할선과 여백을 사용하고, 원본과 같은 나인패치 명령으로 축별 반복과 색조를 그려요. 텍스처가 없거나 AtlasTexture이면 원본을 유지해요. `host.theme.get_meta("gdx_frames")`로 변환한 상태 수를 확인하고 실제 표시 크기에서 원본과 비교해요. 그림은 `Frames.texture(box)`로 조회해요.
 
 내장 창의 필수 아이콘에는 고유한 `gdx_id`를 지정하고 검사 규칙에 `{"requiredImages":["result.emblem"]}`처럼 넣어요. 최신 metrics 스크립트로 캡처하면 누락, 중복, 잘림을 검사해요. 그림 내용과 글자 정렬은 화면 캡처로 대조해요.
+
+## 테마 패키지와 창 전환
+
+`gdx ui package ui/my_theme`은 기존 프로젝트 폴더 안에 새 폴더를 만들어요. 기존 대상은 덮어쓰지 않아요. 생성된 `package.tres`를 복제하면 같은 스크립트로 외형을 여러 개 관리할 수 있어요.
+
+```gdscript
+const Package := preload("res://ui/my_theme/theme_package.gd")
+const Classic := preload("res://ui/my_theme/package.tres")
+
+func apply_theme(host: Control, original: Theme) -> void:
+	Classic.apply(host, original)
+	print(Package.Frames.audit(original, host.theme))
+```
+
+테마를 바꿀 때마다 처음 읽은 원본을 전달해요. 외형을 유지하려면 `overrides`를 비워 두세요. 디자인을 바꿀 때만 해당 역할의 글꼴, 크기, 색상, 아이콘, 스타일이 담긴 Theme을 지정해요. `press_curves`는 누름 모션용이고 `fallback_press_role`은 공통 곡선을 원할 때 지정해요. 새 버튼도 자동으로 연결해요.
+
+창 열기와 닫기는 기본 0초예요. 패키지에서 `open_seconds`와 `close_seconds`를 지정하고 처음 열기 전에 알파를 0으로 설정해요. 표시 후 `Package.transition(panel, host.theme, true)`, 닫을 때 `Package.transition(panel, host.theme, false, panel.hide)`를 호출해요. 반대로 전환하면 이전 완료 콜백이 취소돼요. 입력과 포커스는 창을 관리하는 코드에서 처리해요.

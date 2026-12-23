@@ -14,13 +14,22 @@ static func bind(button: BaseButton, design: Theme) -> bool:
 	if role.is_empty():
 		role = button.get_class()
 	var motions: Dictionary = design.get_meta("gdx_press", {})
-	if not motions.has(role) or button.has_node("GdxPress") or button.offset_transform_enabled:
+	if not motions.has(role) and design.has_meta("gdx_default_press"):
+		role = str(design.get_meta("gdx_default_press"))
+	var existing := button.get_node_or_null("GdxPress")
+	if existing != null:
+		if not existing.has_meta("gdx_press_driver"): return false
+		if motions.has(role) and existing.get("_motion") == motions[role]: return false
+		existing.call("_reset")
+		existing.free()
+	if not motions.has(role) or button.offset_transform_enabled:
 		return false
 	for link in button.button_down.get_connections():
 		if link.callable.get_object() is AnimationPlayer:
 			return false
 	var driver := new()
 	driver.name = "GdxPress"
+	driver.set_meta("gdx_press_driver", true)
 	driver._button = button
 	driver._motion = motions[role]
 	var down: Animation = driver._motion.down

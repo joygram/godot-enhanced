@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 켜진 게임을 명령줄로 다룬다. 설계 = patches/gdx-cli.md, 쓰는 법 = skills/play-godot-game/SKILL.md
-import { constants, copyFileSync } from "node:fs";
+import { constants, copyFileSync, mkdirSync, unlinkSync, rmdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { resPath, UI } from "./lib/paths.mjs";
@@ -55,6 +55,7 @@ Make UI
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
   ui metrics FILE.gd        install the optional ui.layout probe in the project
   ui audit                  measure the live UI. --rules FILE.json --compare BASE.json --out FILE.json
+  ui package FOLDER         create an editable theme package in a new project folder
   ui frames FILE.gd         install the scene-preserving GDX frame converter
   ui motion FILE.gd         install the optional theme press Tween helper in the project
   ui theme "STYLE" --out FOLDER --font FONT.ttf
@@ -178,6 +179,25 @@ async function main() {
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
 			if (rest[0] === "audit") return show(await runAudit(ask, options));
+			if (rest[0] === "package") {
+				const folder = resolve(rest[1] ?? usage("provide a new project folder"));
+				if (!resPath(project, folder) || folder === project || rest.length !== 2) usage("provide one new folder in the project");
+				const files = [];
+				mkdirSync(folder);
+				try {
+					for (const [source, name] of [["theme_frames.gd", "gdx_frames.gd"], ["theme_motion.gd", "theme_motion.gd"],
+						["theme_package.gd", "theme_package.gd"], ["package.tres", "package.tres"]]) {
+						const file = join(folder, name);
+						copyFileSync(join(UI, source), file, constants.COPYFILE_EXCL);
+						files.push(file);
+					}
+				} catch (error) {
+					for (const file of files) unlinkSync(file);
+					rmdirSync(folder);
+					throw error;
+				}
+				return show(resPath(project, join(folder, "package.tres")));
+			}
 			if (["motion", "metrics", "frames"].includes(rest[0])) {
 				const file = resolve(rest[1] ?? usage("provide a new .gd file"));
 				if (!file.endsWith(".gd") || !resPath(project, file)) usage("provide a .gd file in the project");

@@ -22,6 +22,22 @@ const pressed = async (id) => (await nodes({ match: id })).some((node) => node.c
 import { auditLayout } from "../lib/audit.mjs";
 
 const tests = {
+	async "theme packages preserve the base, switch roles and cancel stale transitions"() {
+		const folder = design("test-package");
+		assert.ok(!existsSync(folder));
+		const install = () => spawnSync(process.execPath, [join(GDX, "gdx.mjs"), "ui", "package", folder], { cwd: project, encoding: "utf8" });
+		const created = install();
+		assert.equal(created.status, 0, created.stderr);
+		try {
+			assert.notEqual(install().status, 0);
+			const run = spawnSync(findEngine(), ["--headless", "--path", project, "--quit-after", "360", "--script", join(GDX, "test", "package_test.gd")], { encoding: "utf8", timeout: 30000 });
+			assert.equal(run.status, 0, run.stdout + run.stderr);
+			assert.match(run.stdout, /PACKAGE_OK/, run.stdout + run.stderr);
+			assert.doesNotMatch(run.stderr, /SCRIPT ERROR/);
+		} finally {
+			rmSync(folder, { recursive: true, force: true });
+		}
+	},
 	async "layout includes visible embedded windows in root coordinates"() {
 		const file = design("test-layout-probe.gd");
 		const frames = design("test-frames.gd");

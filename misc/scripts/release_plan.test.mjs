@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { affected } from "./release_plan.mjs";
+assert.deepEqual(affected("misc/gdx/ui/theme_package.gd"), ["editor"]);
+assert.deepEqual(affected("misc/gdx/skills/make-godot-ui/SKILL.md"), ["editor"]);
+assert.deepEqual(affected("editor/gui/editor_settings_dialog.cpp"), ["editor", "csharp"]);
+assert.deepEqual(affected("modules/mono/runtime/test.cs"), ["csharp"]);
+assert.deepEqual(affected("platform/web/export.js"), ["web", "csharp"]);
+for (const path of ["README.md", "misc/gdx/test/run.mjs", "ENHANCED_VERSION"]) assert.deepEqual(affected(path), []);
+for (const path of ["scene/gui/control.cpp", "enhanced/modules/ui_surface/surface_frame.cpp", "unknown"]) assert.deepEqual(affected(path), ["editor", "web", "csharp"]);
+console.log("RELEASE_PLAN_OK");

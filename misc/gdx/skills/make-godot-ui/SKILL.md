@@ -22,6 +22,14 @@ Apply this structure automatically when creating, migrating or changing UI. Star
 
 Keep a single owner for each value. For a new theme, define shared roles before composing individual screens. For an existing game, preserve its appearance and behavior unless a redesign was requested. Never apply a sample kit globally or resize all controls to silence warnings. Finish every workflow with **Verify in game**.
 
+## Install and switch a theme package
+
+- From the project root run `gdx ui package ui/my_theme` in an existing parent directory. The new folder contains an editable `package.tres`, the package script, frame converter and motion driver. Preserve existing helpers on upgrades. Reuse these scripts for other package resources.
+- Keep an unmodified theme from the project's registry. Call `preload("res://ui/my_theme/package.tres").apply(host, original)` after the host enters the tree. Reapply a different package with the **same original** to switch. A package with empty overrides restores the original design.
+- Leave `overrides` empty during migration. For an approved redesign assign a sparse Godot Theme with just the requested roles, states, fonts, icons and constants. Inspect the resulting margins and typography. Keep motion-only themes in `press_curves`. Set `fallback_press_role` only if a common curve is wanted.
+- Set `open_seconds` and `close_seconds` explicitly for opt-in fades. Set initial alpha to zero for a hidden panel, show it, and call `Package.transition(panel, host.theme, true)`. Close with `Package.transition(panel, host.theme, false, panel.hide)`. The caller controls input and focus. A reversal cancels the previous completion callback.
+- Use the individual helper commands below when extending an existing integration. Do not install duplicate drivers or converters alongside a package.
+
 ## Choose the source before editing
 
 - Existing Godot scenes, theme integration, or a request to "convert to GDX UI" → **Migrate an existing game**. Preserve the current appearance by default. If regressions already exist, use the last accepted revision and inspect the Git diff.

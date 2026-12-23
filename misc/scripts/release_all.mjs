@@ -11,6 +11,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { plan, products } from "./release_plan.mjs";
 import { releaseAsset } from "./release_name.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -79,7 +80,7 @@ const steps = {
 		return results.every(Boolean);
 	},
 };
-const tagOf = { editor: `editor-${version}`, web: `web-template-${version}`, csharp: `dotnet-web-${version}` };
+const tagOf = Object.fromEntries(Object.entries(products).map(([key, prefix]) => [key, prefix + "-" + version]));
 
 // 에이전트가 키트를 못 올리고 돌려줬으면 (GitHub 로그인 만료) 이 PC 가 올림
 function remoteKit(host, platform, ...args) {
@@ -123,6 +124,23 @@ function check() {
 }
 
 const args = process.argv.slice(2);
+if (args.includes("--plan") || args.includes("--build-changed")) {
+	const [mode, base, ...requested] = args;
+	if (!["--plan", "--build-changed"].includes(mode) || requested.some(key => !Object.hasOwn(products, key))) throw Error("Use --plan BASE or --build-changed BASE [editor web csharp]");
+	const targets = plan(root, version, base);
+	console.log(JSON.stringify({ version, targets }, null, 2));
+	if (mode === "--plan") process.exit(0);
+	if (spawnSync("git", ["status", "--porcelain"], { cwd: root, encoding: "utf8" }).stdout.trim()) throw Error("Commit changes before a release build");
+	for (const key of requested.length ? new Set(requested) : Object.keys(targets)) {
+		if (!targets[key].build) continue;
+		const missing = missingOf(tagOf[key]);
+		if (missing.length && !steps[key](missing)) process.exit(1);
+		if (missingOf(tagOf[key]).length) process.exit(1);
+	}
+	console.log("Selected build complete. Publication requires the full release check.");
+	process.exit(0);
+}
+if (args.some(a => a.startsWith("--") && a !== "--check")) throw Error("Unknown release option");
 const only = args.filter((a) => !a.startsWith("--"));
 const unknown = only.filter((s) => !steps[s]);
 if (unknown.length) { console.error(`알 수 없는 단계: ${unknown.join(", ")} (가능: editor · web · csharp)`); process.exit(2); }
