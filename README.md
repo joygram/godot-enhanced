@@ -301,9 +301,9 @@ gdx --help
 
 ---
 
-**Enhanced & GDX** — Developed by [joygram](https://github.com/joygram). [Enhanced history](https://github.com/joygram/godot-enhanced/commits/main/) · [Preserved engine history](https://github.com/joygram/godot-enhanced/tree/archive/godot-history)
+**Enhanced & GDX** — [Enhanced history](https://github.com/joygram/godot-enhanced/commits/main/) · [Preserved engine history](https://github.com/joygram/godot-enhanced/tree/archive/godot-history)
 
 **Upstream reference engine** — [Godot Engine](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34) · [License](LICENSE.txt) · [Third-party notices](COPYRIGHT.txt)
 
-<p align="center">Godot Enhanced was developed in collaboration with AI.<br>
-Godot Enhanced는 AI와 함께 개발했습니다.</p>
+<p align="center">Developed by <a href="https://github.com/joygram">joygram</a> &amp; AI Agent<br>
+Godot Enhanced는 AI와 함께 개발합니다.</p>
