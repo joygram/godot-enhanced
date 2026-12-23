@@ -1,7 +1,7 @@
 # SQLite engine module (0.3.2) — design
 
 - Goal: SQLite on web without dlink side module (iOS Safari stalled loading `side.wasm`)
-- Module: `modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) sources linked into the engine
+- Module: `enhanced/modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) sources linked into the engine
 - API: same `SQLite` class as the GDExtension → game code unchanged
 - Default off (`is_enabled() = False`) → editors / desktop keep the GDExtension (same class name would clash)
 - On: `module_sqlite_enabled=yes`, used only for web static templates (threads + nothreads)

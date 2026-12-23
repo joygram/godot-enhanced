@@ -166,7 +166,7 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 | Engine wasm files | `index.wasm` + `index.side.wasm` 42 MB + `libgdsqlite` | **`index.wasm` only** |
 | `variant/extensions_support` | on | **off** |
 
-- New module `modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) linked into the engine, same `SQLite` class and API
+- New module `enhanced/modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) linked into the engine, same `SQLite` class and API
 - Off by default; web static templates (`web_release.zip`, `web_nothreads_release.zip`) build with `module_sqlite_enabled=yes`
 - dlink templates and editors unchanged (keep using the godot-sqlite GDExtension)
 - Why: iOS Safari stalled at boot loading the dlink side module
@@ -602,7 +602,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 | 엔진 wasm 파일 | `index.wasm` + `index.side.wasm` 42 MB + `libgdsqlite` | **`index.wasm` 하나** |
 | `variant/extensions_support` | 켬 | **끔** |
 
-- 새 모듈 `modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) 엔진 내장, `SQLite` 클래스·API 동일
+- 새 모듈 `enhanced/modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) 엔진 내장, `SQLite` 클래스·API 동일
 - 기본 끔, 웹 정적 템플릿만 `module_sqlite_enabled=yes` 로 빌드
 - dlink 템플릿·편집기 그대로 (godot-sqlite GDExtension 사용)
 - 이유: iOS Safari 가 dlink 사이드 모듈 로딩에서 부팅 멈춤

@@ -446,7 +446,7 @@ opts.Update(env, {**ARGUMENTS, **env.Dictionary()})
 
 # Detect modules.
 modules_detected = OrderedDict()
-module_search_paths = ["modules"]  # Built-in path.
+module_search_paths = ["modules", "enhanced/modules"]  # Built-in path, then godot-enhanced modules.
 
 if env["custom_modules"]:
     paths = env["custom_modules"].split(",")

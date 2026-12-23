@@ -74,6 +74,13 @@ Linux arm64:
 - `platform/linuxbsd/detect.py`: x86_64 에서 `arch=arm64` → `aarch64-linux-gnu-*` 자동 사용
 - `CC=… CXX=…` 직접 주면 그대로 씀
 
+### 우리 코드 자리
+
+- 새 기능 = `enhanced/modules/<이름>`. 원본 `modules/` 에는 추가 금지 → 고도 업데이트 때 충돌 없음
+- 붙는 방법 = `SConstruct` 의 모듈 찾는 폴더 목록 한 줄. `custom_modules` 옵션은 쓰는 사람 몫으로 비워 둠
+- 모듈의 include = `Dir("...")` 로 자기 폴더 기준
+- 원본 파일 수정 = 모듈로 할 수 없을 때만, 부르는 줄만 남기고 내용은 모듈에
+
 ## 4. 엔진 패치 흐름
 
 1. 소스 수정
