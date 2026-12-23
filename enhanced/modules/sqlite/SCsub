@@ -6,7 +6,7 @@ Import("env_modules")
 
 # godot-sqlite(GDExtension) 원본을 엔진에 정적 링크 — compat/ 가 godot_cpp 헤더를 엔진 헤더로 잇는다.
 env_sqlite = env_modules.Clone()
-env_sqlite.Prepend(CPPPATH=["#modules/sqlite/compat", "#modules/sqlite/godot-sqlite"])
+env_sqlite.Prepend(CPPPATH=[Dir("compat"), Dir("godot-sqlite")])
 
 env_thirdparty = env_sqlite.Clone()
 env_thirdparty.disable_warnings()
