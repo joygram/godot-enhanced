@@ -22,10 +22,10 @@ Build native UI, playtest the running game and verify changes in game state.</p>
 
 **The same agent that designs your interface can run the game and verify what a player actually receives.** Godot Enhanced brings UI production, native rendering and live playtesting together in GDX. A control keeps its ID from the HTML design to the running Godot scene, so the test survives a redesign or translation.
 
-- **[GDX UI](#gdx-ui)** builds a reusable theme from artwork and turns layouts and motion into native Godot scenes.
-- **[GDX CLI](#gdx-cli)** drives the live game, diagnoses blocked input and reads game-defined state.
-- **[Agent skills](#agent-skills)** give Claude Code and Codex repeatable workflows for both jobs.
-- **[Engine features](#engine-features)** give you control over startup, script compilation, memory and web delivery.
+- <strong><a href="#gdx-ui">GDX UI</a></strong> builds a reusable theme from artwork and turns layouts and motion into native Godot scenes.
+- <strong><a href="#gdx-cli">GDX CLI</a></strong> drives the live game, diagnoses blocked input and reads game-defined state.
+- <strong><a href="#agent-skills">Agent skills</a></strong> give Claude Code and Codex repeatable workflows for both jobs.
+- <strong><a href="#engine-features">Engine features</a></strong> give you control over startup, script compilation, memory and web delivery.
 
 [Install](#install) · [Web export](#export-a-web-game) · [GDX manual](GDX.md)
 
@@ -37,9 +37,18 @@ Widen the window and the stonework extends on both sides of the crest. The crest
 
 <p align="center"><img src="enhanced/stone-portrait.png" width="23%" alt="360 × 640"> <img src="enhanced/stone-landscape.png" width="73%" alt="640 × 360"></p>
 
-### What GDX adds beyond runtime control
+### Beyond Unity CLI’s runtime controls · From artwork to a playable scene
 
-[Unity CLI and Pipeline](https://unity.com/blog/meet-the-unity-cli) let agents inspect and operate a running Editor or development Player. **GDX starts at the art brief.** It also handles the work that precedes a playtest, from finding repeatable regions in painted artwork to generating a shared theme, native controls and animation tracks. The same CLI then drives those controls in the game.
+[Unity CLI with Pipeline](https://unity.com/blog/meet-the-unity-cli) can drive the Editor and development Player, evaluate C# and run custom commands. **GDX also ships the production tools that build the very scene an agent will test.**
+
+| Production stage | Built into GDX |
+| --- | --- |
+| Art direction | `ui concept` uses Codex to draw a concept or parts sheet. `ui theme --from` accepts your artwork. |
+| Adaptive frames | `ui parts` analyzes the silhouette. The stone frame above has **four independent horizontal bands** around a fixed crest. |
+| Native UI | `ui import` turns supported HTML and CSS into Godot controls, containers and animation tracks. |
+| Playtesting | `ui check` compares renders. `tap` targets the original design ID. `probe` reads game-defined state. |
+
+**One CLI covers all four stages.** This comparison covers the [documented Unity CLI commands](https://docs.unity.com/en-us/unity-cli/reference) and Pipeline. It excludes custom tools and third-party packages.
 
 ### How an irregular frame adapts to its content
 
@@ -225,10 +234,10 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 **화면을 설계한 에이전트가 게임을 실행하고, 플레이어가 실제로 받은 보상까지 검증해요.** Godot Enhanced는 UI 제작과 네이티브 렌더링, 플레이 검증을 GDX로 연결해요. HTML 시안에서 정한 ID가 Godot 씬에도 남기 때문에 배치를 바꾸거나 번역한 뒤에도 같은 테스트를 실행할 수 있어요.
 
-- **[GDX UI](#gdx-ui-제작)**가 원화에서 공용 테마를 만들고 레이아웃과 움직임을 Godot 씬으로 옮겨요.
-- **[GDX CLI](#플레이-검증)**로 게임을 조작하고 입력을 가로챈 노드와 게임 내부 상태를 확인해요.
-- **[에이전트 스킬](#에이전트-스킬)** 두 개로 Claude Code와 Codex에 제작과 검증을 맡겨요.
-- **[엔진 기능](#엔진-기능)**으로 초기 로딩을 연출하고 스크립트 컴파일 비용과 메모리 사용량, 웹 전송량을 줄여요.
+- <strong><a href="#gdx-ui-제작">GDX UI</a></strong>가 원화에서 공용 테마를 만들고 레이아웃과 움직임을 Godot 씬으로 옮겨요.
+- <strong><a href="#플레이-검증">GDX CLI</a></strong>로 게임을 조작하고 입력을 가로챈 노드와 게임 내부 상태를 확인해요.
+- <strong><a href="#에이전트-스킬">에이전트 스킬</a></strong> 두 개로 Claude Code와 Codex에 제작과 검증을 맡겨요.
+- <strong><a href="#엔진-기능">엔진 기능</a></strong>으로 초기 로딩을 연출하고 스크립트 컴파일 비용과 메모리 사용량, 웹 전송량을 줄여요.
 
 [설치](#설치와-배포) · [웹 내보내기](#웹-내보내기) · [GDX 실습](GDX.md#한국어-실습)
 
@@ -240,9 +249,18 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 <p align="center"><img src="enhanced/stone-portrait.png" width="23%" alt="360 × 640"> <img src="enhanced/stone-landscape.png" width="73%" alt="640 × 360"></p>
 
-### 실행 제어에서 UI 제작까지 확장한 GDX
+### Unity CLI와 GDX의 차이 · 원화 한 장에서 플레이 가능한 씬까지
 
-[Unity CLI와 Pipeline](https://unity.com/blog/meet-the-unity-cli)은 에이전트가 실행 중인 에디터나 개발용 플레이어를 살펴보고 조작할 수 있게 해요. **GDX는 그보다 앞선 원화 제작 단계부터 시작해요.** 그림에서 반복 가능한 구간을 찾아 공용 테마를 구성하고 네이티브 컨트롤과 애니메이션 트랙을 생성해요. 이어서 같은 CLI로 게임 안의 컨트롤을 직접 조작해요.
+[Unity CLI와 Pipeline](https://unity.com/blog/meet-the-unity-cli)은 실행 중인 에디터와 개발용 플레이어를 조작하고 C# 코드와 사용자 정의 명령을 실행할 수 있어요. **GDX는 에이전트가 테스트할 화면을 직접 만드는 제작 도구까지 갖췄어요.**
+
+| 제작 단계 | GDX 기본 제공 기능 |
+| --- | --- |
+| 원화 제작 | `ui concept`으로 Codex가 시안이나 부품 시트를 그려요. 직접 만든 원화는 `ui theme --from`으로 가져와요. |
+| 비정형 프레임 | `ui parts`가 윤곽을 분석해요. 위 석재 창틀은 **중앙 장식을 고정하고 가로 네 구간을 독립적으로 늘려요.** |
+| 네이티브 UI | `ui import`가 지원하는 HTML과 CSS를 Godot 컨트롤과 컨테이너, 애니메이션 트랙으로 변환해요. |
+| 플레이 검증 | `ui check`로 렌더링 결과를 비교해요. `tap`으로 시안의 ID를 지정해 조작하고 `probe`로 게임이 공개한 값을 읽어요. |
+
+**네 단계가 모두 하나의 CLI에 들어 있어요.** 비교 범위는 [Unity CLI 공식 명령 목록](https://docs.unity.com/en-us/unity-cli/reference)과 Pipeline이에요. 별도로 개발한 도구와 외부 패키지는 제외했어요.
 
 ### 비정형 프레임이 화면 크기에 맞춰지는 원리
 
@@ -252,7 +270,7 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 <p align="center"><img src="enhanced/stone-window.png" width="678" alt="Stone frame · 석재 창틀"><br><img src="enhanced/stone-bands.svg" width="678" alt="X 155–173, 201–215, 463–477, 505–523"></p>
 
-**민트색**이 가로 반복 구간이에요. 세로 반복 구간은 Y = 166–275예요. 좌표는 가공된 텍스처의 픽셀 기준이에요.
+<strong>민트색</strong>이 가로 반복 구간이에요. 세로 반복 구간은 Y = 166–275예요. 좌표는 가공된 텍스처의 픽셀 기준이에요.
 
 4. **남는 공간 배분** · [SurfaceFrame](enhanced/modules/ui_surface/surface_frame.cpp)이 고정 영역을 확보한 뒤 네 구간의 원래 너비인 **18 ∶ 14 ∶ 14 ∶ 18** 비율로 남은 폭을 나눠요. 창을 320픽셀 넓히면 각각 90, 70, 70, 90픽셀씩 늘어나 중앙 장식이 한쪽으로 밀리지 않아요.
 5. **실제 크기로 렌더링** · 무늬를 온전한 단위로 반복하고 한 단위도 들어가지 않는 좁은 구간은 앞부분만 표시해요. 고정 장식까지 겹칠 만큼 좁아지면 함께 축소해요. [브라우저 미리보기](misc/gdx/ui/patch.js)와 엔진은 같은 구간 좌표를 사용해요.
