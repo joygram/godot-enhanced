@@ -198,7 +198,9 @@
 ## 에이전트 스킬
 
 - 원본 = `misc/gdx/skills/<이름>/SKILL.md` 하나. 엔진 설치본에 함께 들어감
-- 연결 = `gdx skill install`. Claude 는 `.claude/skills`, Codex 는 `.agents/skills` 에 연결 파일
+- 노출 = 엔진 설치기가 `gdx setup` 실행. 명령을 만들고 이 컴퓨터의 Claude, Codex 에 스킬 연결
+- 사람이 따로 할 일 없음. 엔진 `--help` 첫머리에도 `gdx` 안내
+- 저장소에 넣어 팀과 나누기 = `gdx skill install`. Claude 는 `.claude/skills`, Codex 는 `.agents/skills` 에 연결 파일
 - 연결 파일에는 이름과 설명만. 내용은 부를 때 `gdx skill show` 로 설치된 엔진에서 읽음
 - 기본 자리 = 저장소 뿌리. `--user` = 이 컴퓨터의 모든 프로젝트
 - 사람이 만든 같은 이름의 스킬은 덮어쓰지 않고 실패

@@ -833,7 +833,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 | [Windows 한글 IME 패치](patches/windows-ime-queued-key.md) | Windows 편집기·게임 | 한글 음절을 확정한 뒤 다음 글자를 입력하면 커서가 앞으로 가지 않는 문제 |
 | [GDScript 파서 해제 패치](patches/gdscript-parser-release.md) | 전체 (웹/WASM에서 효과 큼) | 서로 참조하는 스크립트의 구문 트리가 컴파일 뒤에도 남아 부팅 때 메모리 최고치가 높아지는 문제 |
 | [C#(.NET) 웹 내보내기 패치](patches/dotnet-web-export.md) | 웹 + C# 편집기 | C# 프로젝트를 웹으로 내보냅니다(WebAssembly 위의 Mono). 실험적 기능이며 업스트림 PR #106125와 ComplexRobot의 재적용본을 가져왔습니다 |
-| [gdx 명령줄](patches/gdx-cli.md) | 데스크톱 디버그 빌드 | 켜진 게임을 명령줄에서 보고 누르고 읽음 ([쓰는 법](misc/gdx/skills/play-godot-game/SKILL.md)). Claude, Codex 연결 = `gdx skill install` |
+| [gdx 명령줄](patches/gdx-cli.md) | 데스크톱 디버그 빌드 | 켜진 게임을 명령줄에서 보고 누르고 읽음 ([쓰는 법](misc/gdx/skills/play-godot-game/SKILL.md)). 설치하면 Claude, Codex 에 스킬로 바로 보임 |
 
 ### 브랜치
 
