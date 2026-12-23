@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Gdx" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Connects a game to the [code]gdx[/code] command line tool.
+	</brief_description>
+	<description>
+		The [code]gdx[/code] tool starts a game, reads its scene tree, takes pictures and sends input. The game registers what only it knows: start states, values to read, events and extra commands.
+		The singleton exists only in desktop debug builds, and only when [code]gdx run[/code] started the game. Get it through [Engine]:
+		[codeblock]
+		if Engine.has_singleton("Gdx"):
+		    var gdx = Engine.get_singleton("Gdx")
+		    gdx.register_state("bag.fill", _fill_bag, {"cid": TYPE_INT, "count?": TYPE_INT}, "Fill the bag")
+		    gdx.register_probe("bag.count", _bag_count, {"cid": TYPE_INT})
+		[/codeblock]
+		Every function gets one [Dictionary] with the arguments. It may use [code]await[/code]: the tool gets the answer when it ends. In a schema, a name ending with [code]?[/code] is optional, and [constant TYPE_NIL] accepts any type.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="emit_event">
+			<return type="void" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="data" type="Variant" default="null" />
+			<description>
+				Records that something happened. Register the event first with [method register_event].
+			</description>
+		</method>
+		<method name="register_command">
+			<return type="void" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="callable" type="Callable" />
+			<param index="2" name="schema" type="Dictionary" default="{}" />
+			<param index="3" name="description" type="String" default="&quot;&quot;" />
+			<description>
+				Adds an action that has no place on the screen, such as skipping time.
+			</description>
+		</method>
+		<method name="register_event">
+			<return type="void" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="description" type="String" default="&quot;&quot;" />
+			<description>
+				Declares an event for [method emit_event].
+			</description>
+		</method>
+		<method name="register_probe">
+			<return type="void" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="callable" type="Callable" />
+			<param index="2" name="schema" type="Dictionary" default="{}" />
+			<param index="3" name="description" type="String" default="&quot;&quot;" />
+			<description>
+				Adds a value to read. The function must not change the game.
+			</description>
+		</method>
+		<method name="register_state">
+			<return type="void" />
+			<param index="0" name="name" type="String" />
+			<param index="1" name="callable" type="Callable" />
+			<param index="2" name="schema" type="Dictionary" default="{}" />
+			<param index="3" name="description" type="String" default="&quot;&quot;" />
+			<description>
+				Adds a named start state. States can be applied one after another.
+			</description>
+		</method>
+	</methods>
+</class>

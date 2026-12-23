@@ -1,0 +1,40 @@
+---
+name: gdx
+description: Run a Godot game, take pictures, press buttons and read values from the command line
+---
+
+# gdx
+
+- Needs a godot-enhanced editor build and Node 18 or later
+- Run inside the project folder, or add `--project DIR`
+- `gdx --help` = all commands
+
+## Work order
+
+1. `gdx run --size 412x915` = start, returns when a scene is open
+2. `gdx shot` = picture file, look at it
+3. `gdx tree --controls --visible` = names, texts and rects on the screen
+4. `gdx tap text:Start` = real mouse press
+5. `gdx wait text:Inventory` = wait for the result, never sleep
+6. `gdx events` = errors with script stack, pass the last number as `--since`
+7. `gdx stop`
+
+## Targets
+
+- `id:NAME` (node meta `gdx_id`), then `path:root/Main/Button`, then `text:TEXT --class Button`
+- More than one match = failure with the list of candidates
+- Tap fails = control hidden, disabled, off screen or covered
+- Fix the cause of a failed tap, do not press by coordinates
+- Coordinates = pixels of the picture
+
+## What the game offers
+
+- `gdx offers` = states, probes, commands and events with their arguments
+- `gdx state bag.fill cid=53100 count=5` = set up a situation
+- `gdx probe bag.count cid=53100` = read a value
+
+## Rules
+
+- Own user folder per session, empty at start, `--keep-user` keeps it
+- Two sessions at once = `--session NAME`
+- Exit codes: 0 ok, 1 failed, 2 usage, 3 no session, 4 timeout

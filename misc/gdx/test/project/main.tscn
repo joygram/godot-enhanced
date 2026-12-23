@@ -1,0 +1,81 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://main.gd" id="1"]
+
+[node name="Main" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1")
+
+[node name="Count" type="Label" parent="."]
+offset_left = 20.0
+offset_top = 20.0
+offset_right = 200.0
+offset_bottom = 50.0
+text = "0"
+
+[node name="Add" type="Button" parent="."]
+offset_left = 20.0
+offset_top = 60.0
+offset_right = 160.0
+offset_bottom = 110.0
+text = "Add"
+metadata/gdx_id = "add"
+
+[node name="Off" type="Button" parent="."]
+offset_left = 180.0
+offset_top = 60.0
+offset_right = 320.0
+offset_bottom = 110.0
+disabled = true
+text = "Off"
+
+[node name="Covered" type="Button" parent="."]
+offset_left = 20.0
+offset_top = 130.0
+offset_right = 160.0
+offset_bottom = 180.0
+text = "Covered"
+
+[node name="Cover" type="ColorRect" parent="."]
+offset_left = 10.0
+offset_top = 120.0
+offset_right = 170.0
+offset_bottom = 190.0
+color = Color(1, 0, 0, 1)
+
+[node name="Same1" type="Button" parent="."]
+offset_left = 20.0
+offset_top = 200.0
+offset_right = 160.0
+offset_bottom = 240.0
+text = "Same"
+
+[node name="Same2" type="Button" parent="."]
+offset_left = 180.0
+offset_top = 200.0
+offset_right = 320.0
+offset_bottom = 240.0
+text = "Same"
+
+[node name="Slider" type="HSlider" parent="."]
+offset_left = 20.0
+offset_top = 260.0
+offset_right = 320.0
+offset_bottom = 290.0
+
+[node name="Name" type="LineEdit" parent="."]
+offset_left = 20.0
+offset_top = 310.0
+offset_right = 320.0
+offset_bottom = 350.0
+
+[node name="Later" type="Label" parent="."]
+visible = false
+offset_left = 20.0
+offset_top = 370.0
+offset_right = 200.0
+offset_bottom = 400.0
+text = "Later"
