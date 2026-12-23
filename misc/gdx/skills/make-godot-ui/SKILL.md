@@ -75,6 +75,12 @@ description: Make a Godot UI theme or game screen from a sentence, a picture or 
 - `::before`, `::after` = only pictures of fixed size on top of a box. No filters
 - Shared look = `data-theme="TypeName"`, becomes a style of the Godot theme
 
+## Check a theme against a running game
+
+- Before transferring a theme, run `gdx ui check DESIGN.html --fit id:menu.start` in the live session. Repeat `--fit` for other controls.
+- Match the control’s theme variation by default. To test a proposed mapping, use `--fit Button=id:menu.start`.
+- Missing roles, crowded borders or padding that consumes the control require review. Check a screenshot after applying the theme. The size check cannot judge the artwork or child layout.
+
 ## Motion
 
 - Entrance = `animation` with `both` that ends in the resting look

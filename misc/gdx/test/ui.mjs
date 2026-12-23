@@ -9,7 +9,7 @@ import { BUNDLE, GDX, sessionsDir, UI } from "../lib/paths.mjs";
 import { request, start, stop } from "../lib/session.mjs";
 import { conceptPrompt, KIT } from "../lib/prompt.mjs";
 import { makeTheme } from "../lib/theme.mjs";
-import { importUi } from "../lib/ui.mjs";
+import { checkThemeFit, importUi } from "../lib/ui.mjs";
 
 const project = fileURLToPath(new URL("project", import.meta.url));
 const name = "ui-test";
@@ -19,6 +19,17 @@ const nodes = async (args) => (await ask("tree", { controls: true, visible: true
 const pressed = async (id) => (await nodes({ match: id })).some((node) => node.class === "Label" && node.text?.endsWith(id));
 
 const tests = {
+	async "live theme fit reports missing roles and oversized tab artwork"() {
+		const frame = { columns: [147, 290], rows: [], density: 2.925, picture: [514, 117], outset: [0, 0, 0, 0] };
+		const root = { children: [{ themeTypes: ["TabButton"], styles: { normal: { frame }, pressed: { frame } } }] };
+		const card = { path: "/root/Card", role: "AvatarCardButton", size: [72, 72] };
+		assert.equal(checkThemeFit(root, [card])[0].kind, "missing theme");
+		const errors = checkThemeFit(root, [{ ...card, role: "TabButton" }]);
+		assert.equal(errors.length, 2);
+		assert.match(errors[0].detail, /need 127/);
+		assert.match(errors[1].detail, /Use 40/);
+		assert.deepEqual(checkThemeFit(root, [{ ...card, role: "TabButton", size: [144, 40] }]), []);
+	},
 	async "import saves a scene with the names of the design"() {
 		for (const file of ["reward.html", "list.html"]) assert.deepEqual((await importUi(project, design(file))).defects, []);
 		const scene = readFileSync(design("reward.tscn"), "utf8");

@@ -48,6 +48,7 @@ Make UI
   ui import DESIGN.html     design to Godot scene: layout, surfaces, text, motion. Saves only without defects
       --out res://x.tscn  --size 360x640,412x915
   ui check DESIGN.html      the same without saving
+      --fit [TYPE=]TARGET   check a theme against a live control (repeatable)
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
   ui theme "STYLE" --out FOLDER --font FONT.ttf
                             the whole way in one step: sheet of parts, parts, styles, sample screen, Godot theme.
@@ -138,7 +139,7 @@ async function main() {
 			controls: { type: "boolean" }, match: { type: "string" }, depth: { type: "string" }, limit: { type: "string" },
 			json: { type: "boolean" }, out: { type: "string" }, since: { type: "string" }, gone: { type: "boolean" }, frames: { type: "string" },
 			scale: { type: "string" }, cut: { type: "string" }, hole: { type: "string", multiple: true, default: [] }, whole: { type: "boolean" }, fill: { type: "string" },
-			names: { type: "string" }, from: { type: "string" }, font: { type: "string" }, "font-res": { type: "string" }, style: { type: "string" }, back: { type: "string" }, ref: { type: "string", multiple: true, default: [] },
+			fit: { type: "string", multiple: true, default: [] }, names: { type: "string" }, from: { type: "string" }, font: { type: "string" }, "font-res": { type: "string" }, style: { type: "string" }, back: { type: "string" }, ref: { type: "string", multiple: true, default: [] },
 			bin: { type: "string" }, user: { type: "boolean" }, agent: { type: "string", multiple: true },
 		},
 	});
@@ -167,6 +168,7 @@ async function main() {
 
 	switch (cmd) {
 		case "ui":
+			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
 			if (!["import", "check", "play", "part", "parts", "zoom", "prompt", "concept", "theme"].includes(rest[0]) || !rest[1] && rest[0] !== "theme") usage("ui needs theme and a text; prompt or concept and screen or parts; or parts, part, zoom, import, check or play and a file");
 			if (rest[0] === "prompt" || rest[0] === "concept") {
 				const wish = { style: options.style, size: options.size, back: options.back, refs: options.ref, out: options.out };
@@ -190,6 +192,14 @@ async function main() {
 			}
 			if (rest[0] === "play") return show(playUi(project, rest.slice(1), { engine: options.engine, size: options.size }));
 			return show(await importUi(project, rest[1], {
+				fit: await Promise.all(options.fit.map(async (arg) => {
+					const [, role, selector] = /^(?:([\w]+)=)?(.+)$/.exec(arg) ?? [];
+					const item = await ask("inspect", { target: target(selector, options), props: ["theme_type_variation", "size"] });
+					const size = String(item.props.size).match(/[\d.]+/g)?.map(Number);
+					if (size?.length !== 2 || !size.every((n) => n > 0)) usage(`--fit needs a laid out Control: ${arg}`);
+					const current = item.props.theme_type_variation || item.class;
+					return { path: item.path, current, role: role || current, size };
+				})),
 				check: rest[0] === "check", out: options.out, engine: options.engine, sizes: options.size?.split(","),
 			}));
 		case "run":

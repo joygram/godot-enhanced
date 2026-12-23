@@ -166,6 +166,35 @@ function crowded(style, size) {
 	});
 }
 
+// 시안 자체가 맞아도 기존 게임의 컨트롤은 다른 크기와 테마 이름을 쓸 수 있다.
+export function checkThemeFit(root, targets) {
+	const roles = new Map();
+	function visit(node) {
+		for (const role of node.themeTypes ?? []) roles.set(role, Object.values(node.styles ?? {}).filter(Boolean));
+		for (const child of node.children ?? []) visit(child);
+	}
+	visit(root);
+	const defects = [];
+	for (const item of targets) {
+		const styles = roles.get(item.role);
+		if (!styles?.length) {
+			defects.push({ ...item, kind: "missing theme", available: [...roles.keys()] });
+			continue;
+		}
+		const problems = new Set();
+		for (const style of styles) {
+			for (const problem of crowded(style, item.size)) problems.add(problem);
+			if (!style.margin) continue;
+			for (const axis of [0, 1]) {
+				const inset = style.margin[axis] + style.margin[axis + 2];
+				if (inset >= item.size[axis]) problems.add(`no content space on ${axis ? "height" : "width"} after ${inset}px of padding`);
+			}
+		}
+		for (const detail of problems) defects.push({ ...item, kind: "theme fit", detail });
+	}
+	return defects;
+}
+
 // 요소마다 시안의 자리와 고도의 자리를 비교하고, 시안 자체의 결손도 함께 찾는다.
 function compare(reads, report) {
 	const defects = [];
@@ -286,6 +315,10 @@ export async function importUi(project, design, options = {}) {
 	const report = assemble(project, engine, work);
 	const defects = compare(reads, report);
 	const result = { title: reads[0].title || name, design: source, work, elements: nodes.length, defects, pictures: reads.map((read, i) => ({ size: read.size.join("x"), design: join(work, read.picture), godot: join(work, report.sizes[i].picture) })) };
+	if (options.fit?.length) {
+		result.fit = options.fit;
+		defects.push(...checkThemeFit(translated.root, options.fit));
+	}
 	const refs = refsOf(nodes, dirname(file));
 	if (refs.length) {
 		result.parts = join(work, "parts.png"); // 시안의 자리와 고도의 그림을 나란히. 사람과 에이전트가 눈으로 비교한다.
