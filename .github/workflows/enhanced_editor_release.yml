@@ -59,8 +59,8 @@ jobs:
         run: |
           godot=$(python3 -c "import version as v; print(f'{v.major}.{v.minor}.{v.patch}')")
           version="$godot-$(tr -d '[:space:]' < ENHANCED_VERSION)"
-          # Export templates folder name the editor looks for (version.txt): <major>.<minor>.<patch>.<status>
-          template_dir=$(python3 -c "import version as v; print(f'{v.major}.{v.minor}.{v.patch}.{v.status}')")
+          # Match GODOT_VERSION_TEMPLATES. Patch zero is omitted by the engine.
+          template_dir=$(python3 -c "import version as v; print(f'{v.major}.{v.minor}' + (f'.{v.patch}' if v.patch else '') + f'.{v.status}.enhanced-' + open('ENHANCED_VERSION').read().strip())")
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=editor-$version" >> "$GITHUB_OUTPUT"

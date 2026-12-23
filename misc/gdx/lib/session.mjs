@@ -89,7 +89,14 @@ const logTail = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim().
 
 // 한 번도 열지 않은 프로젝트이거나, 쓸 파일(files) 가운데 아직 가져오지 않은 것이 있을 때만 가져온다.
 export function importProject(project, engine, files = []) {
-	const ready = (file) => /\.(res|tres|tscn|scn)$/.test(file) || existsSync(`${file}.import`);
+	const ready = (file) => {
+		if (/\.(res|tres|tscn|scn)$/.test(file)) return true;
+		if (!existsSync(`${file}.import`)) return false;
+		// 저장소에는 .import만 있고 실제 변환 파일은 아직 없을 수 있다.
+		const metadata = readFileSync(`${file}.import`, "utf8");
+		const paths = [...metadata.matchAll(/^path(?:\.[^=\r\n]+)?="res:\/\/([^"]+)"/gm)];
+		return paths.length > 0 && paths.every(([, path]) => existsSync(join(project, path)));
+	};
 	if (existsSync(join(project, ".godot", "uid_cache.bin")) && files.every(ready)) return;
 	const load = () => spawnSync(engine, ["--headless", "--path", project, "--import"], { encoding: "utf8", windowsHide: true });
 	let imported = load();

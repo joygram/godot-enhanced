@@ -931,7 +931,7 @@ struct GDScriptPrebuild::Applier {
 		for (int i = 0; i < methods && !r.fail; i++) {
 			StringName cls = r.str();
 			StringName name = r.str();
-			MethodBind *mb = ClassDB::get_method(cls, name);
+			const MethodBind *mb = ClassDB::get_method(cls, name);
 			if (!mb) {
 				fail(vformat("missing method %s.%s", cls, name));
 				break;
@@ -1148,7 +1148,7 @@ struct GDScriptPrebuild::Applier {
 
 Vector<uint8_t> GDScriptPrebuild::save(const GDScript *p_script, String &r_error, bool p_debug_info) {
 	ERR_FAIL_NULL_V(p_script, Vector<uint8_t>());
-	if (!p_script->is_valid()) {
+	if (!p_script->is_script_valid()) {
 		r_error = "script not compiled";
 		return Vector<uint8_t>();
 	}
