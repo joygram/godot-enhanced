@@ -1,3 +1,5 @@
+<p align="center"><strong><a href="#한국어-안내">한국어</a></strong>　·　<a href="#english">English</a></p>
+
 <p align="center">
   <img src="enhanced/deuki.png" width="96" alt="Deuki · 득이">
   &nbsp;&nbsp;&nbsp;
@@ -7,26 +9,43 @@
 <h1 align="center">Godot Enhanced</h1>
 
 <p align="center"><b>Godot 4.8 with GDX built in</b><br>
-Give your agent a design brief. Get native Godot UI it can playtest.</p>
+Design the UI. Run the game. Let your agent test what players can actually do.</p>
 
 <p align="center"><b>GDX를 내장한 Godot 4.8</b><br>
-시안을 만든 에이전트가 Godot에서 직접 플레이하고 게임 속 변화까지 확인합니다.</p>
+화면을 만든 에이전트가 게임을 실행하고, 플레이어처럼 조작해 결과를 확인합니다.</p>
 
-<p align="center"><a href="#english">English</a>　·　<a href="#한국어-안내">한국어</a>　·　<a href="https://github.com/joygram/godot-enhanced/releases">Downloads</a>　·　<a href="GDX.md">GDX Manual</a>　·　<a href="BUILDING.md">Build</a>　·　<a href="ENHANCED_HISTORY.md">Release history</a></p>
+<p align="center"><a href="https://github.com/joygram/godot-enhanced/releases">Downloads</a>　·　<a href="GDX.md">GDX Manual</a>　·　<a href="BUILDING.md">Build</a>　·　<a href="ENHANCED_HISTORY.md">Release history</a></p>
 
 ## English
 
-**Godot Enhanced** extends the engine at both ends of game development. During production, GDX turns a visual brief into a reusable UI theme and gives developers and AI agents access to a running game. For players, Enhanced brings custom boot scenes, improvements to script loading and text input, and smaller web downloads.
+**Godot Enhanced brings UI design and playtesting into the engine through GDX.** Give Claude Code or Codex a visual brief, then have it build the screen, launch the game and test the controls. Every step is also available from your terminal.
 
 [GDX UI](#gdx-ui) · [GDX CLI](#gdx-cli) · [Agent skills](#agent-skills) · [Engine](#engine-features) · [Install](#install) · [Web export](#export-a-web-game)
 
+### “The button is there. Why can’t I click it?”
+
+The game can see the button in its scene tree. The player can’t reach it. Ask GDX to click it, and the engine tells you exactly which node got in the way.
+
+```console
+$ gdx run
+$ gdx tap text:Covered
+gdx: the control does not receive the tap
+{
+  "message": "the control does not receive the tap",
+  "covered_by": "/root/Main/Cover"
+}
+$ gdx stop
+```
+
+In the [sample scene](misc/gdx/test/project/main.tscn), a `ColorRect` named `Cover` sits over the button. With the node path in hand, an agent can inspect the overlay, change the scene and replay the same input to verify the fix.
+
+**Try it yourself** · [Install GDX](#install), open `misc/gdx/test/project` in a terminal and run the commands above. The failed tap is intentional. [See a successful input and state check](#first-session).
+
 ## GDX UI
 
-This guide follows `main`. For the latest UI tools, [build from source](BUILDING.md). Release packages vary by version.
+### “Build a reward screen that feels like part of the game.”
 
-### One design, two renderers
-
-The reward screen below starts as [HTML and CSS](misc/gdx/test/project/ui/reward.html). In the [generated Godot scene](misc/gdx/test/project/ui/reward.tscn), the loot slots sit in a `GridContainer`, the actions are `Button` nodes and `AnimationPlayer` drives the entrance and press animations. **The game runs native Godot UI without a browser.**
+The left image shows the [browser design](misc/gdx/test/project/ui/reward.html). The right shows the [Godot scene](misc/gdx/test/project/ui/reward.tscn) GDX generated from it. Open the scene and you’ll find a `GridContainer` for the loot, `Button` nodes for the actions and `AnimationPlayer` nodes for the entrance and press effects. **The game runs the entire screen without a browser.**
 
 | Browser · HTML/CSS | Godot · Native scene |
 | :---: | :---: |
@@ -172,6 +191,8 @@ One [0.1.6 test](ENHANCED_HISTORY.md) reduced the engine’s `.side.wasm` transf
 
 ## Install
 
+This guide follows `main`. [Build from source](BUILDING.md) for the latest UI tools. Release packages vary by version.
+
 Node.js 22+ · Desktop debug builds for gameplay control · Chrome or Edge for UI conversion
 
 > **Enhanced 1.0.0 · Godot 4.8 stable**
@@ -204,13 +225,38 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 ## 한국어 안내
 
-**“낡은 황동 테두리에 붉은 보석을 박고, 보상 창이 열리면 아이템이 하나씩 떠오르게 해 줘. 보상을 두 번 눌러도 한 번만 지급되는지 확인해 줘.”**
+**Godot Enhanced는 화면을 만드는 일과 완성된 게임을 테스트하는 일을 GDX로 연결합니다.** Claude Code나 Codex에 원하는 화면을 설명하면 에이전트가 시안을 만들고, Godot 씬으로 변환한 뒤, 게임을 실행해 직접 조작할 수 있습니다. 개발자도 터미널에서 같은 과정을 재현할 수 있습니다.
 
-Godot Enhanced에서는 이런 요청을 두 스킬에 나눠 맡길 수 있습니다. 하나는 그림과 움직임을 갖춘 Godot UI를 만들고, 다른 하나는 실행 중인 게임을 조작해 결과를 확인합니다. 엔진에 내장된 **GDX**가 이 과정을 연결합니다. 화면 구성이 달라져도 같은 **컨트롤 ID**로 조작을 재현할 수 있습니다.
+[UI 제작](#시안에서-게임까지) · [플레이 검증](#플레이-검증) · [에이전트 스킬](#claude-code와-codex에-맡기는-작업) · [엔진 기능](#엔진-기능) · [설치](#설치와-배포) · [한국어 실습](GDX.md#한국어-실습)
 
-[화면 비교](#gdx-ui) · [제작 과정](#시안에서-게임까지) · [플레이 검증](#플레이-검증) · [엔진 기능](#엔진-기능) · [설치](#설치와-배포) · [한국어 실습](GDX.md#한국어-실습)
+### “버튼이 씬에 있는데 왜 안 눌리죠?”
+
+씬 트리에는 버튼이 있습니다. 그런데 플레이어가 누른 곳에 다른 노드가 겹쳐 있다면 어떨까요? GDX로 버튼을 눌러 보면 입력을 가로챈 노드의 경로까지 알 수 있습니다.
+
+```console
+$ gdx run
+$ gdx tap text:Covered
+gdx: the control does not receive the tap
+{
+  "message": "the control does not receive the tap",
+  "covered_by": "/root/Main/Cover"
+}
+$ gdx stop
+```
+
+[예제 씬](misc/gdx/test/project/main.tscn)에서 버튼을 가린 건 `Cover`라는 이름의 `ColorRect`였습니다. 에이전트는 이 경로로 해당 노드의 위치와 입력 설정을 살펴보고, 씬을 수정한 뒤 같은 명령으로 다시 확인할 수 있습니다.
+
+**직접 재현하기** · [GDX 설치](#설치와-배포) 후 `misc/gdx/test/project` 폴더에서 위 명령을 실행하세요. 버튼이 가려지는 상황을 재현한 예제라서 탭이 실패하면 정상입니다.
 
 ### 시안에서 게임까지
+
+**“보상 창이 열리면 아이템이 차례로 떠오르고, 버튼은 누르는 순간 살짝 들어가게 해 주세요.”**
+
+왼쪽은 [브라우저에서 본 시안](misc/gdx/test/project/ui/reward.html), 오른쪽은 [Godot이 실행한 씬](misc/gdx/test/project/ui/reward.tscn)입니다. 보상 칸은 `GridContainer`, 버튼은 `Button`, 창이 열리고 버튼이 눌리는 동작은 `AnimationPlayer`가 맡습니다. 게임을 실행할 때 브라우저는 필요 없습니다.
+
+| 브라우저 시안 | Godot 실행 화면 |
+| :---: | :---: |
+| <img src="enhanced/reward-design.png" width="280" alt="브라우저의 보상 창"> | <img src="enhanced/reward-godot.png" width="280" alt="Godot의 보상 창"> |
 
 **1. 한 문장으로 화면의 분위기를 잡습니다.**
 
@@ -224,7 +270,7 @@ Godot Enhanced에서는 이런 요청을 두 스킬에 나눠 맡길 수 있습�
 
 **3. 시안의 움직임까지 Godot 씬으로 옮깁니다.**
 
-[보상 창 예제](#gdx-ui)의 HTML과 [생성된 씬](misc/gdx/test/project/ui/reward.tscn)을 비교해 보세요. 게임에서는 브라우저 없이 Godot이 직접 화면을 그리고 입력을 처리합니다.
+아래는 GDX가 시안에서 읽어 들이는 레이아웃과 모션의 예입니다.
 
 | 시안에서 설계한 요소 | 게임에서 구현되는 방식 |
 | --- | --- |
