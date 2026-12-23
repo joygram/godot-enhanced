@@ -7,16 +7,28 @@
 <h1 align="center">Godot Enhanced</h1>
 
 <p align="center"><b>Godot with GDX built into the engine</b><br>
-Design native UI, play the game and verify game state from the same CLI.<br>
-GDX를 엔진에 내장한 Godot 배포판<br>
-UI 제작부터 실제 플레이와 게임 내부 상태 검증까지 하나의 CLI로 연결해요.</p>
+Turn an HTML design into an editable Godot scene. Playtest it from the terminal.<br>
+GDX를 내장한 Godot에서 HTML 시안을 편집 가능한 씬으로 만들고 터미널로 조작해 보세요.</p>
 
-<h1 align="center">Godot Enhanced</h1>
+<p align="center"><a href="#gdx-ui">English</a> · <a href="#한국어-안내">한국어</a> · <a href="GDX.md">GDX manual</a> · <a href="#install">Install</a> · <a href="BUILDING.md">Build from source</a> · <a href="ENHANCED_HISTORY.md">Release history</a></p>
 
-<p align="center"><b>Build native Godot UI from HTML. Playtest the running game from your terminal.</b><br>
-HTML 시안을 Godot 씬으로 만들고, 터미널에서 실제 게임을 조작해 보세요.</p>
+## GDX UI
 
-<p align="center"><a href="#why-godot-enhanced">English</a> · <a href="#한국어-안내">한국어</a> · <a href="GDX.md">GDX manual</a> · <a href="#install">Install</a> · <a href="BUILDING.md">Build from source</a> · <a href="ENHANCED_HISTORY.md">Release history</a></p>
+**The gold “Take all” button becomes a Godot `Button`.** Open the generated scene in the editor, select `RewardTake` and connect its `pressed` signal to your game logic.
+
+**금색 ‘Take all’ 버튼은 Godot의 `Button` 노드가 돼요.** 생성된 씬에서 `RewardTake`를 선택하고 `pressed` 신호에 보상 지급 코드를 연결하세요.
+
+| [HTML · 브라우저 시안](misc/gdx/test/project/ui/reward.html) | [Godot · 네이티브 씬](misc/gdx/test/project/ui/reward.tscn) |
+| :---: | :---: |
+| <img src="enhanced/reward-design.png" width="270" alt="Browser rendering of the reward panel"> | <img src="enhanced/reward-godot.png" width="270" alt="Godot rendering of the imported reward panel"> |
+
+Captured with `gdx ui check` at 360 × 640. [Try the example](GDX.md#design) from `misc/gdx/test/project` after [installation](#install).
+
+```sh
+gdx ui check ui/reward.html --size 360x640,412x915
+gdx ui import ui/reward.html --out res://ui/reward_preview.tscn
+gdx ui play ui/reward.html
+```
 
 ## Why Godot Enhanced?
 
@@ -33,8 +45,6 @@ Imagine testing a quest reward. A screenshot shows the reward panel. A game-defi
 | [Agent skills](#gdx-skills-for-claude-code-and-codex) | Use `make-godot-ui` for design and import, then `play-godot-game` for runtime checks. |
 
 Beyond GDX, Enhanced adds [four web export options](#export-a-web-game), built-in SQLite in static web builds, [GDScript precompilation and input fixes](#engine-features).
-
-**RPG2D median startup time** fell **11.8% on Windows** and **4.7% in Chrome** from Enhanced 0.3.10 to 1.0.0. The [benchmark](PERFORMANCE-1.0.0.md) also spans a Godot upgrade from 4.7.2 to 4.8.
 
 > **Enhanced 1.0.0 · Godot 4.8 stable**
 > [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0)
@@ -96,15 +106,6 @@ If the shell cannot find `gdx`, add the installer’s bin directory to `PATH` an
 
 For web exports, use `npm run local` to build and install the editor with all four web templates. GDX gameplay control runs in desktop debug builds. UI conversion also needs Chrome or Edge.
 
-## Performance on one RPG2D project
-
-| Median startup | Enhanced 0.3.10 | Enhanced 1.0.0 | Change |
-| --- | ---: | ---: | ---: |
-| Local Chrome web build | 7.230 s | 6.893 s | **−4.7%** |
-| Windows editor running the game | 22.284 s | 19.652 s | **−11.8%** |
-
-Each version ran three times per target. Windows rendering held near 32 FPS. The headless script test varied by platform, including a 2.5% increase in update time on Linux x64. [See the workload, raw startup samples and limitations](PERFORMANCE-1.0.0.md).
-
 ## Engine features
 
 | Area | What changes for your project |
@@ -116,7 +117,7 @@ Each version ran three times per target. Windows rendering held near 32 FPS. The
 | Input | [Windows Korean IME fix](patches/windows-ime-queued-key.md) for Hangul caret movement and [Linux Japanese input tests](patches/linux-ime-japanese.md) for Mozc on X11 and Wayland. |
 | C# | Use the dedicated [.NET export instructions](ENHANCED_HISTORY.md#c-net-web-export) for the matching release. |
 
-**Release scope** — The 1.0.0 editor and GDScript web templates ship separately from the .NET kits. Historical measurements apply to the versions listed in the archive.
+**Release scope** — The 1.0.0 editor and GDScript web templates ship separately from the .NET kits.
 
 ## Export a web game
 
@@ -130,6 +131,8 @@ Install the matching editor and web templates, add a Web preset, then choose the
 The table shows the end of each filename. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
 ## 한국어 안내
+
+[GDX UI 화면 비교](#gdx-ui)에서 같은 보상 창을 브라우저와 Godot으로 렌더링한 결과를 볼 수 있어요. `check`로 해상도별 배치를 비교하고, `import`로 씬을 저장한 뒤 `play`로 버튼과 스크롤을 직접 시험해 보세요.
 
 **Godot Enhanced는 GDX를 엔진에 내장하고 CLI와 에이전트 스킬 두 개를 함께 제공하는 Godot 배포판이에요.** Godot이 씬 시스템을 초기화할 때 요청에 따라 [GDX 모듈](enhanced/modules/gdx/register_types.cpp)을 시작해요. 데스크톱 디버그 세션에서 개발자와 에이전트가 같은 명령으로 게임을 조작하고 결과를 확인할 수 있어요.
 
@@ -145,20 +148,11 @@ The table shows the end of each filename. Use the single-threaded option when th
 
 [카운터 예제](#check-a-game-value-from-the-terminal)에서는 게임이 등록한 `count.set`으로 값을 7로 설정한 뒤 `gdx probe count`로 같은 값이 나오는지 확인해요.
 
-### RPG2D에서 측정한 시작 시간
-
-| 실행 환경 | Enhanced 0.3.10 | Enhanced 1.0.0 | 단축률 |
-| --- | ---: | ---: | ---: |
-| Windows 편집기에서 게임 실행 | 22.284초 | 19.652초 | **11.8%** |
-| 로컬 Chrome 웹 빌드 | 7.230초 | 6.893초 | **4.7%** |
-
-한 프로젝트에서 환경별로 세 번씩 실행한 중앙값이에요. Godot도 4.7.2에서 4.8로 바뀌어 GDX만의 효과는 분리할 수 없어요. Windows 렌더링은 약 32 FPS로 비슷했고 Linux x64 헤드리스 테스트의 스크립트 업데이트 시간은 2.5% 늘었어요. [측정 조건과 원본 기록](PERFORMANCE-1.0.0.md)
-
 ### 엔진 기능과 GDX 활용
 
 내보낼 때 지원되는 GDScript를 미리 컴파일하고, 로딩 중에도 창이 입력에 반응하도록 해요. UI에는 `StyleBoxLayered`로 채움과 그림자를 겹치고, 캐릭터에는 내장 Spine 모듈로 뼈대 애니메이션을 적용할 수 있어요. [한글 입력 패치](#한글-입력-패치)도 포함돼요.
 
-[한글 실습 매뉴얼](GDX.md#한국어-실습) · [플랫폼별 성능 비교](PERFORMANCE-1.0.0.md) · [소스 빌드](BUILDING.md) · [기존 설치법과 변경 이력](ENHANCED_HISTORY.md#한국어-안내)
+[한글 실습 매뉴얼](GDX.md#한국어-실습) · [소스 빌드](BUILDING.md) · [기존 설치법과 변경 이력](ENHANCED_HISTORY.md#한국어-안내)
 
 웹 배포에는 SQLite를 내장한 정적 빌드와 GDExtension을 지원하는 dlink 빌드가 있어요. 각각 스레드 사용 여부에 따라 [네 가지 템플릿](#export-a-web-game) 중 하나를 선택하세요.
 
