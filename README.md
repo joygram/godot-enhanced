@@ -16,7 +16,29 @@ Build native UI, playtest the running game and verify changes in game state.</p>
 
 <p align="center"><a href="https://github.com/joygram/godot-enhanced/releases">Downloads</a>　·　<a href="GDX.md">GDX Manual</a>　·　<a href="BUILDING.md">Build</a>　·　<a href="ENHANCED_HISTORY.md">Release history</a></p>
 
+<p align="center">
+  <img src="enhanced/reward-design.png" width="31%" alt="HTML design · HTML 시안">
+  <img src="enhanced/reward-godot.png" width="31%" alt="Native Godot controls · Godot 컨트롤">
+</p>
+<p align="center"><b>HTML → Godot → <code>gdx tap id:reward.take</code></b><br>
+Left · HTML design　/　Right · Godot scene<br>
+왼쪽은 HTML 시안, 오른쪽은 Godot에서 실행한 씬이에요.</p>
+
 ## English
+
+### Try the reward screen
+
+1. Install Node.js 22+ and Chrome or Edge, then [Enhanced with GDX](ENHANCED_HISTORY.md#installers). Check `gdx --help` in a new terminal.
+2. Download and extract the [sample source](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.0.1.zip). Open a terminal at the repository root.
+
+```sh
+cd misc/gdx/test/project
+gdx ui check ui/reward.html --size 360x640,412x915
+```
+
+Look for `"elements": 19` and `"defects": []`. Open the paths in `pictures` to compare both sizes. From the same directory, [run the scene and tap Take all](#from-html-id-to-live-input).
+
+[Engine changes](#engine-features) · [Agent setup](#agent-skills) · [Web export](#export-a-web-game)
 
 ### Why Godot Enhanced?
 
@@ -101,7 +123,7 @@ gdx ui import ui/reward.html --out res://ui/reward_preview.tscn
 gdx ui play ui/reward.html
 ```
 
-Edit the HTML source. Import stops if the generated scene was edited by hand. [Compare the design](enhanced/reward-design.png) with [the Godot render](enhanced/reward-godot.png).
+Edit the HTML source. Import stops if the generated scene was edited by hand.
 
 ## GDX CLI
 
@@ -213,8 +235,8 @@ This guide follows `main`. [Build from source](BUILDING.md) for the latest UI to
 
 Node.js 22+ · Desktop debug builds for gameplay control · Chrome or Edge for UI conversion
 
-> **Enhanced 1.0.0 · Godot 4.8 stable**
-> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0)
+> **Enhanced 1.0.1 · Godot 4.8 stable**
+> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1)
 
 - **For GDX on main** — clone the repository and follow the [toolchain guide](BUILDING.md). Run the following commands in the source directory. Installation adds the GDX command and agent skills.
 - **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Keep the editor and templates on the same version.
@@ -232,6 +254,8 @@ For web exports, use `npm run local` to build and install the editor with all fo
 
 ## Export a web game
 
+The 1.0.1 release currently lists only the threaded, built-in module template. [Build all four variants locally](BUILDING.md) with `npm run local`.
+
 Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes [SQLite](patches/sqlite-module.md).
 
 | Web preset | Threads on | Threads off |
@@ -242,6 +266,20 @@ Install the matching editor and web templates, add a Web preset, then choose the
 The table shows the end of each filename. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
 ## 한국어 안내
+
+### 보상 창 직접 실행하기
+
+1. Node.js 22 이상과 Chrome 또는 Edge를 먼저 설치하세요. [GDX 포함 편집기](ENHANCED_HISTORY.md#installers)를 설치한 뒤 새 터미널에서 `gdx --help`를 확인하세요.
+2. [예제 포함 소스](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.0.1.zip)를 풀고 저장소 루트에서 터미널을 여세요.
+
+```sh
+cd misc/gdx/test/project
+gdx ui check ui/reward.html --size 360x640,412x915
+```
+
+예상 결과는 `"elements": 19`와 `"defects": []`예요. `pictures`에 나온 파일을 열면 두 해상도에서 시안과 실행 화면을 비교할 수 있어요. 같은 폴더에서 [씬을 실행하고 Take all 버튼을 눌러 보세요](#html의-id로-실행-중인-게임-조작).
+
+[엔진 변경점](#엔진-기능) · [에이전트 설정](#에이전트-스킬) · [웹 내보내기](#웹-내보내기)
 
 ### 왜 Godot Enhanced인가요?
 
@@ -326,7 +364,7 @@ gdx ui import ui/reward.html --out res://ui/reward_preview.tscn
 gdx ui play ui/reward.html
 ```
 
-수정은 HTML 원본에서 해요. 생성된 씬을 직접 수정하면 덮어쓰기를 막기 위해 가져오기가 중단돼요. [시안](enhanced/reward-design.png)과 [Godot 실행 화면](enhanced/reward-godot.png)을 비교해 보세요.
+수정은 HTML 원본에서 해요. 생성된 씬을 직접 수정하면 덮어쓰기를 막기 위해 가져오기가 중단돼요.
 
 ## 플레이 검증
 
@@ -437,7 +475,7 @@ boot_splash/scene="res://boot/boot_scene.tscn"
 
 ## 설치와 배포
 
-[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
+[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
 
 최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. 배포판은 편집기와 템플릿의 버전을 맞추세요. GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
 
@@ -453,6 +491,8 @@ gdx --help
 명령을 찾지 못하면 설치한 bin 폴더를 `PATH`에 추가하고 터미널을 다시 여세요. `npm run local`은 편집기와 웹 템플릿 네 가지를 함께 빌드하고 설치해요.
 
 ## 웹 내보내기
+
+현재 1.0.1 배포 페이지에는 스레드를 사용하는 내장 모듈 템플릿만 있어요. [빌드 환경 설정](BUILDING.md) 후 `npm run local`로 네 종류를 모두 만들 수 있어요.
 
 Web 프리셋에서 다음 파일명으로 끝나는 템플릿을 선택하세요.
 
