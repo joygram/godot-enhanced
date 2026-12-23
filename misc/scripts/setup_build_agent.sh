@@ -51,6 +51,7 @@ cd "$REPO_DIR"
 "$MISE" install -q
 "$MISE" exec -- node --version
 "$MISE" exec -- scons --version | head -2 | tail -1
+"$MISE" exec -- bash misc/scripts/agent_tests/scons-deps.sh
 
 # 5) 선택: Emscripten / .NET (사용자 영역)
 if [ "${WITH_EMSDK:-1}" = "1" ]; then

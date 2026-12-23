@@ -23,7 +23,9 @@ for f in "$JOB_DIR"/*; do
 			# CI 와 같은 이름: godot-<버전>-enhanced.<platform>.<target>.<arch>.zip (Windows 는 .console.exe 도 함께)
 			base="${name%.exe}"; base="${base#godot.}"
 			files=("$name"); [ -f "$JOB_DIR/${name%.exe}.console.exe" ] && files+=("${name%.exe}.console.exe")
-			(cd "$JOB_DIR" && zip -q -9 "$out/godot-$version-enhanced.$base.zip" "${files[@]}") ;;
+			archive="$out/godot-$version-enhanced.$base.zip"
+			(cd "$JOB_DIR" && zip -q -9 "$archive" "${files[@]}")
+			if [[ "$name" == *editor* ]]; then bash misc/scripts/zip_gdx.sh "$archive"; fi ;;
 	esac
 done
 ls "$out"/* >/dev/null 2>&1 || { echo "[release] 올릴 산출물 없음"; exit 1; }

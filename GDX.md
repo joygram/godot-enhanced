@@ -40,6 +40,20 @@ gdx ui play ui/reward.html
 - Use `play` to test input and scrolling. Edit the HTML and repeat the checks if the layout drifts.
 - Consult the [UI design notes](patches/gdx-ui.md) for supported layouts and the [CLI design notes](patches/gdx-cli.md) for game integration.
 
+## Screen workflow
+
+For a bag screen, use a column with a header, a flexible scrolling item list and a fixed action row. Give the button an identifier that stays the same when the label changes.
+
+```html
+<button id="bag.equip" style="width: 144px; height: 48px">Equip</button>
+```
+
+- Place the button inside the existing design. Use flex rows or columns, fixed-column grids, padding and gaps. Reserve absolute positioning for overlays. Give the scroll area `min-height: 0` and `overflow-y: auto`.
+- Set both button dimensions to at least 40 px. Use a project font through `<meta name="gdx-font" content="Family=res://font.ttf">` and a matching `@font-face`.
+- Combine gradients, inset shadows and outer shadows for a layered surface. Animate opacity or transforms. Test the pressed state separately from the entrance animation.
+- The importer maps the ID to `gdx_id`. Connect the generated button to game logic from a separate controller. After opening the bag in the game, run `gdx tap id:bag.equip`, inspect the equipped item and save a screenshot. The generated layout cannot define inventory rules.
+- Resolve `place` by comparing bounds, `covered` by checking overlays, and `small button` by increasing the hit area. For `changed by hand`, reconcile the HTML and manual scene edits before importing again.
+
 ## Agents
 
 ```sh
@@ -47,6 +61,15 @@ gdx skill list
 gdx skill show play-godot-game
 gdx skill show make-godot-ui
 ```
+
+The desktop editor package includes the CLI, UI tools and both skill sources. With Node installed, setup creates a launcher and writes user-level SKILL.md pointers for the agents it detects. A pointer loads instructions from the installed GDX version. Existing files owned by other tools are preserved.
+
+| Agent | Detection under the home directory | User-level pointer |
+| --- | --- | --- |
+| Claude Code | `.claude` | `~/.claude/skills/<skill>/SKILL.md` |
+| Codex | `.codex` or `.agents` | `~/.agents/skills/<skill>/SKILL.md` |
+
+Run `gdx skill install --agent codex` to install for this repository or add `--user` for all projects. Replace `codex` with `claude` for Claude Code. Restart the agent session to discover new skills. Web template ZIPs contain runtime files only.
 
 Give the agent an observable goal. For example, ask it to open the bag, drag the list, capture the first and last visible items, and report errors before closing the session.
 
@@ -80,3 +103,24 @@ Give the agent an observable goal. For example, ask it to open the bag, drag the
 
 - [스킬 명령](#agents)으로 Claude Code와 Codex에서 사용할 수 있는 게임 조작 및 UI 제작 지침을 확인하세요.
 - 요청에 동작과 확인 기준을 함께 적으세요. 예를 들어 “가방을 열고 끝까지 스크롤해서 첫 항목과 마지막 항목을 캡처해 줘. 창을 닫기 전에 오류도 확인해 줘.”
+
+### 스킬 설치 확인
+
+편집기 설치 전에 Node.js 22 이상을 준비하세요. 설치기는 사용자 홈의 `.claude`를 보고 Claude Code를, `.codex` 또는 `.agents`를 보고 Codex를 감지해요. 웹 템플릿만 받으면 스킬은 설치되지 않아요.
+
+| 대상 | 사용자 홈 기준 등록 위치 | 나중에 에이전트를 설치했다면 |
+| --- | --- | --- |
+| Claude Code | `.claude/skills/<스킬명>/SKILL.md` | `gdx skill install --user --agent claude` |
+| Codex | `.agents/skills/<스킬명>/SKILL.md` | `gdx skill install --user --agent codex` |
+
+- 현재 저장소에만 등록하려면 `--user`를 빼세요. 같은 이름의 직접 작성한 파일이 있으면 설치기가 덮어쓰지 않아요.
+- 연결 파일은 실행 시 설치된 GDX에서 지침을 읽어요. `gdx skill list`로 제공 스킬을 확인하고 등록 경로와 새 에이전트 세션에서도 확인하세요.
+
+### UI 제작 과정
+
+1. [가방 버튼 예시](#screen-workflow)처럼 HTML에 `id="bag.equip"`을 지정하세요. 번역에 따라 버튼 문구가 달라져도 같은 ID로 조작할 수 있어요.
+2. 상단 제목과 하단 버튼 사이에 목록을 놓고 스크롤 영역에만 `overflow-y: auto`와 `min-height: 0`을 지정하세요. 버튼은 가로와 세로 모두 40px 이상으로 잡으세요.
+3. 그라데이션과 안쪽·바깥쪽 그림자로 입체감을 만들고, 누름 반응은 `:active`의 `transform`으로 표현하세요. 폰트는 프로젝트 파일과 연결하세요.
+4. [변환 명령](#design)에서 입력 파일을 실제 시안으로 바꾸세요. `place`는 위치 차이, `covered`는 다른 요소에 가려짐, `small button`은 터치 영역 부족을 뜻해요.
+5. 생성된 씬을 게임에 넣고 별도 컨트롤러에서 장착 처리를 연결하세요. 자동 생성 씬을 직접 고치면 다음 수입이 중단될 수 있어요.
+6. 실제 가방을 연 뒤 `gdx tap id:bag.equip`으로 누르고 장착 전후 상태와 화면을 비교하세요. 배치 검사와 장착 동작 검증을 각각 기록하세요.

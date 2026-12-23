@@ -30,7 +30,7 @@ function Link($exe) {
 	# gdx command + skills for Claude Code and Codex
 	$gdx = Join-Path (Split-Path $exe) "gdx\gdx.mjs"
 	if (Test-Path $gdx) {
-		if (Get-Command node -ErrorAction SilentlyContinue) { node $gdx setup --bin $bin } else { Say "gdx needs Node 18+. Install it, then run this installer again." }
+		if (Get-Command node -ErrorAction SilentlyContinue) { node $gdx setup --bin $bin } else { Say "gdx needs Node 22+. Install it, then run this installer again." }
 	}
 	$path = [Environment]::GetEnvironmentVariable("Path", "User")
 	if (($path -split ";") -notcontains $bin) { [Environment]::SetEnvironmentVariable("Path", "$path;$bin", "User"); Say "added $bin to PATH (open a new terminal)" }
@@ -40,7 +40,8 @@ function TemplateDir($exe) {
 	# Export templates folder the editor looks for = its version without the commit hash
 	$console = $exe -replace '\.exe$', '.console.exe'
 	$v = (& $(if (Test-Path $console) { $console } else { $exe }) --headless --version | Select-Object -Last 1).Trim()
-	return Join-Path $Data "export_templates\$($v.Substring(0, $v.LastIndexOf('.')))"
+	$v = $v -replace '\.[a-f0-9]{7,40}$', ''
+	return Join-Path $Data "export_templates\$v"
 }
 
 function Install-Editor {
@@ -55,7 +56,7 @@ function Install-Editor {
 	}
 	$exe = Join-Path $dir "godot.windows.editor.$Arch.exe"
 	Link $exe
-	$wtag = Latest "web-template-" "godot.web.template_release.wasm32.zip"
+	$wtag = $tag -replace '^editor-', 'web-template-'
 	$tdir = TemplateDir $exe
 	$stamp = Join-Path $tdir ".web-template"
 	if ((Test-Path $stamp) -and ((Get-Content $stamp) -eq $wtag)) { Say "web templates $wtag already installed" } else {

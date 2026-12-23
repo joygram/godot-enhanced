@@ -21,5 +21,6 @@ codesign --force --deep -s - "$work/Godot.app"
 "$work/Godot.app/Contents/MacOS/Godot" --headless --version
 zip="godot-$version-enhanced.macos.editor.universal.zip"
 (cd "$work" && ditto -c -k --keepParent Godot.app "$zip")
+bash misc/scripts/zip_gdx.sh "$work/$zip"
 gh release upload "$tag" -R "$repo" "$work/$zip" --clobber
 echo "✔ 올림: $tag/$zip"

@@ -16,6 +16,15 @@
 | Bring a design into Godot | [Check, import and play](GDX.md#design) an HTML screen at several sizes | A native `.tscn` with controls, layered surfaces and motion |
 | Give an agent the same controls | [Use the bundled skills](GDX.md#agents) in Claude Code or Codex | Shared commands for developers and agents |
 
+## From a screen design to a playable test
+
+1. Design the screen in a project-local HTML file. Name interactive elements with stable IDs.
+2. Compare browser and Godot layouts at multiple sizes with `gdx ui check`. Inspect text wrapping and hit areas.
+3. Generate a native scene with `gdx ui import`. Preview scrolling, presses and transitions with `gdx ui play`.
+4. Connect game logic and repeat the player journey with `gdx tap`, `wait` and `shot`. [Follow the UI walkthrough](GDX.md#screen-workflow).
+
+**Agent setup** — The editor installer exposes `play-godot-game` and `make-godot-ui` to detected Claude Code and Codex installations. [Check locations and manual setup](GDX.md#agents).
+
 ## First session
 
 Use Node.js 22+ and a matching Enhanced desktop editor. Run these commands in a project with a main scene after [installing GDX](#install).
@@ -71,6 +80,15 @@ For web exports, use `npm run local` to build and install the editor with all fo
 | Claude Code와 Codex에서 게임 검사하기 | `gdx skill list`로 플레이와 화면 제작에 쓰는 스킬을 확인하세요. |
 | 웹으로 내보내기 | SQLite가 내장된 정적 템플릿이나 외부 확장을 로드하는 dlink 템플릿을 선택하세요. |
 
+### 설치되는 에이전트 스킬
+
+편집기 설치 시 감지된 Claude Code와 Codex에 두 스킬의 연결 파일을 등록해요. [등록 위치와 수동 설치](GDX.md#스킬-설치-확인)를 확인하세요.
+
+- **play-godot-game** — 게임 실행, 노드 탐색, 입력 재현, 화면 캡처, 오류 확인
+- **make-godot-ui** — HTML 시안 제작, 해상도별 비교, Godot 씬 생성, 실제 조작 검수
+
+[버튼 하나로 배우는 UI 제작 과정](GDX.md#ui-제작-과정)에서 화면 설계부터 게임 연결까지 따라 할 수 있어요.
+
 ### 한글 입력 패치
 
 Windows에서 Godot 편집기나 게임의 `LineEdit`·`TextEdit`에 한글을 입력할 때, 음절을 확정한 뒤 다음 글자를 쳐도 커서가 움직이지 않나요? [Godot 한글 IME 패치](patches/windows-ime-queued-key.md)에서 이 증상의 원인과 수정 내용을 확인하세요.
@@ -81,7 +99,9 @@ Linux에서 일본어 입력을 확인하려면 [Mozc와 fcitx5 검증 안내](p
 
 ---
 
-Based on [Godot Engine](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34) · [License](LICENSE.txt) · [Third-party notices](COPYRIGHT.txt)
+**Enhanced & GDX** — Developed by [joygram](https://github.com/joygram). [Enhanced history](https://github.com/joygram/godot-enhanced/commits/main/) · [Preserved engine history](https://github.com/joygram/godot-enhanced/tree/archive/godot-history)
+
+**Upstream reference engine** — [Godot Engine](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34) · [License](LICENSE.txt) · [Third-party notices](COPYRIGHT.txt)
 
 ## Search terms · 검색 키워드
 

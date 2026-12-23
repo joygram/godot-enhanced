@@ -46,7 +46,8 @@ link() { # target
 # Export templates folder the editor looks for = its version without the commit hash
 template_dir() { # editor binary
 	local v; v=$("$1" --headless --version 2>/dev/null | tail -1)
-	echo "$data/export_templates/${v%.*}"
+	if [[ "$v" =~ \.[a-fA-F0-9]{7,40}$ ]]; then v=${v%.*}; fi
+	echo "$data/export_templates/$v"
 }
 
 install_editor() {
@@ -67,10 +68,10 @@ install_editor() {
 	# gdx command + skills for Claude Code and Codex
 	if [ -f "$dir/gdx/gdx.mjs" ]; then
 		if command -v node >/dev/null; then node "$dir/gdx/gdx.mjs" setup --bin "$BIN" || say "gdx setup failed"
-		else say "gdx needs Node 18+. Install it, then run this installer again."; fi
+		else say "gdx needs Node 22+. Install it, then run this installer again."; fi
 	fi
 	# Web export templates (GDScript): threads / nothreads × static / dlink
-	local wtag; wtag=$(latest web-template- "godot.web.template_release.wasm32.zip")
+	local wtag="web-template-${tag#editor-}"
 	local tdir; tdir=$(template_dir "$exe")
 	if [ "$(cat "$tdir/.web-template" 2>/dev/null)" = "$wtag" ]; then say "web templates $wtag already installed"
 	else
