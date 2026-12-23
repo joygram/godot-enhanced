@@ -27,6 +27,8 @@ function Link($exe) {
 	# godot-enhanced.cmd in ~\.godot-enhanced\bin (added to the user PATH once)
 	$bin = Join-Path $Root "bin"; New-Item -ItemType Directory -Force $bin | Out-Null
 	Set-Content (Join-Path $bin "godot-enhanced.cmd") "@`"$exe`" %*" -Encoding ASCII
+	$gdx = Join-Path (Split-Path $exe) "gdx\gdx.mjs"   # needs Node 18+
+	if (Test-Path $gdx) { Set-Content (Join-Path $bin "gdx.cmd") "@node `"$gdx`" %*" -Encoding ASCII }
 	$path = [Environment]::GetEnvironmentVariable("Path", "User")
 	if (($path -split ";") -notcontains $bin) { [Environment]::SetEnvironmentVariable("Path", "$path;$bin", "User"); Say "added $bin to PATH (open a new terminal)" }
 	Say "command: godot-enhanced → $exe"

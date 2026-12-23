@@ -83,7 +83,8 @@ if (kind === "editor") {
 		const zip = join(dirname(f), `godot-${version}-enhanced.${m[1]}.editor.${m[2]}.zip`);
 		const parts = readdirSync(dirname(f)).filter((n) => n.startsWith(`godot.${m[1]}.editor.${m[2]}`) && !/\.(lib|exp|pdb|zip)$/.test(n)
 			&& /\.mono/.test(n) === /\.mono/.test(f)); // C# 편집기(.mono)가 같은 폴더에 있어도 일반 편집기 zip 에 섞지 않음
-		if (!existsSync(zip) || statSync(zip).mtimeMs < statSync(f).mtimeMs) run("tar", ["-a", "-c", "-f", zip, "-C", dirname(f), ...parts]);
+		if (!existsSync(zip) || statSync(zip).mtimeMs < statSync(f).mtimeMs) run("tar", ["-a", "-c", "-f", zip, "-C", dirname(f), ...parts,
+			"-C", join(root, "misc"), "gdx/gdx.mjs", "gdx/lib", "gdx/SKILL.md"]);
 		return zip;
 	}).filter((z, i, a) => z && a.indexOf(z) === i);
 }

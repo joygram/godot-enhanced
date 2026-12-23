@@ -5,7 +5,7 @@
 //   build   setup 후 빌드. editor = 이 PC 용 편집기, web = 웹 템플릿 4종, csharp = C# 편집기 + GodotSharp
 // 수동 단계·원리 = BUILDING.md
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { cpus, homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -145,15 +145,20 @@ function installLocal(mono) {
 	const base = basename(exe).replace(/\.exe$/, "");
 	for (const f of readdirSync(join(root, "bin"))) if (f.startsWith(base) && (mono || !f.includes(".mono")) && !/\.(lib|exp|pdb)$/.test(f)) cpSync(join(root, "bin", f), join(dir, f));
 	if (mono && existsSync(join(root, "bin", "GodotSharp"))) cpSync(join(root, "bin", "GodotSharp"), join(dir, "GodotSharp"), { recursive: true });
-	const installed = join(dir, basename(exe));
-	// 명령 godot-enhanced
+	for (const f of ["gdx.mjs", "lib", "SKILL.md"]) cpSync(join(root, "misc", "gdx", f), join(dir, "gdx", f), { recursive: true });
+	const installed = join(dir, basename(exe)), gdx = join(dir, "gdx", "gdx.mjs");
+	// 명령 godot-enhanced, gdx
 	if (WIN) {
 		const bin = join(home, "bin"); mkdirSync(bin, { recursive: true });
 		writeFileSync(join(bin, "godot-enhanced.cmd"), `@"${installed}" %*\r\n`);
+		writeFileSync(join(bin, "gdx.cmd"), `@node "${gdx}" %*\r\n`);
 		say(`command: ${join(bin, "godot-enhanced.cmd")} (PATH 에 ${bin} — install.ps1 이 한 번 추가)`);
 	} else {
 		const bin = process.env.GODOT_ENHANCED_BIN || join(homedir(), ".local", "bin"); mkdirSync(bin, { recursive: true });
-		rmSync(join(bin, "godot-enhanced"), { force: true }); symlinkSync(installed, join(bin, "godot-enhanced"));
+		chmodSync(gdx, 0o755);
+		for (const [name, target] of [["godot-enhanced", installed], ["gdx", gdx]]) {
+			rmSync(join(bin, name), { force: true }); symlinkSync(target, join(bin, name));
+		}
 		say(`command: ${join(bin, "godot-enhanced")}`);
 	}
 	// 웹 템플릿: 편집기가 찾는 버전 폴더에 릴리스 이름으로
