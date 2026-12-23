@@ -20,19 +20,34 @@ const KINDS = {
 
 // 설치기는 파일명으로 다운로드하므로 GitHub 표시 이름만 지정.
 export function releaseAsset(kind, file) {
-	if (kind !== "web-template") return file;
-	const match = file.match(/(?:^|[\\/])godot\.web\.template_release\.wasm32(\.nothreads)?(\.dlink)?\.zip$/);
-	if (!match) throw new Error(`Unknown web template: ${file}`);
-	const runtime = match[2] ? "GDExtension" : "SQLite";
-	const threads = match[1] ? "single-threaded" : "multi-threaded";
-	return `${file}#Godot Enhanced ${enhanced} - Web - ${runtime} - ${threads}.zip`;
+	const label = (text) => `${file}#${text} - Godot Enhanced ${enhanced}.${name.split(".").pop()}`;
+	const name = file.split(/[\\/]/).pop();
+	const platforms = { windows: "Windows", linuxbsd: "Linux", linux: "Linux", macos: "macOS" };
+	const architectures = { x86_64: "x64", arm64: "ARM64", universal: "Universal" };
+	if (kind === "editor" && name.endsWith(".export_templates.tpz")) return label("Export Templates");
+	const desktop = kind === "editor"
+		? name.match(/-enhanced\.(windows|linuxbsd|macos)\.editor\.(x86_64|arm64|universal)\.zip$/)
+		: kind === "dotnet-web" && name.match(/-enhanced\.dotnet-web\.(windows|linux|macos)-(x86_64|arm64|universal)\.zip$/);
+	if (desktop) {
+		const product = kind === "editor" ? "Editor" : "C# Kit";
+		return label(`${product} - ${platforms[desktop[1]]} ${architectures[desktop[2]]}`);
+	}
+	const threads = name.includes(".nothreads.") ? "single-threaded" : "multi-threaded";
+	const mono = name.match(/^godot\.web\.template_(release|debug)\.wasm32(?:\.nothreads)?\.mono\.zip$/);
+	if (kind === "dotnet-web" && mono) {
+		return label(`C# Web - ${mono[1] === "debug" ? "Debug" : "Release"} - ${threads}`);
+	}
+	if (kind === "web-template" && /^godot\.web\.template_release\.wasm32(?:\.nothreads)?(?:\.dlink)?\.zip$/.test(name)) {
+		return label(`Web - ${name.includes(".dlink.") ? "GDExtension" : "SQLite"} - ${threads}`);
+	}
+	return file;
 }
 
 export function releaseName(kind) {
 	if (!KINDS[kind]) throw new Error(`알 수 없는 릴리스 종류: ${kind} (가능: ${Object.keys(KINDS).join(", ")})`);
 	const [what, about] = KINDS[kind];
 	return {
-		title: `Godot Enhanced ${enhanced} • ${what} for Godot ${godot}`,
+		title: `${what} • Godot Enhanced ${enhanced} (Godot ${godot})`,
 		notes: `${about}\n\nThe installer picks the right files for this computer: ${INSTALL}`,
 	};
 }

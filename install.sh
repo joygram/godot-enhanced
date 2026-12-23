@@ -34,7 +34,18 @@ latest() {
 	echo "$tag"
 }
 fetch() { # tag asset dest
-	say "download $2"
+	local product runtime=SQLite threads=multi-threaded cpu=x64 platform=Linux
+	case "$os" in macos) platform=macOS ;; esac
+	case "$2" in *arm64.zip) cpu=ARM64 ;; *universal.zip) cpu=Universal ;; esac
+	case "$1" in
+		web-template-*)
+			[[ "$2" == *.dlink.* ]] && runtime=GDExtension
+			[[ "$2" == *.nothreads.* ]] && threads=single-threaded
+			product="Web - $runtime - $threads" ;;
+		dotnet-web-*) product="C# Kit - $platform $cpu" ;;
+		*) product="Editor - $platform $cpu" ;;
+	esac
+	say "$product - Godot Enhanced ${1##*-}.zip"
 	curl -fL --retry 3 --progress-bar -o "$3" "https://github.com/$REPO/releases/download/$1/$2"
 }
 link() { # target
@@ -57,7 +68,7 @@ install_editor() {
 	if [ -f "$dir/.installed" ]; then say "$tag already installed"
 	else
 		rm -rf "$dir"; mkdir -p "$dir"
-		local zip="$dir/editor.zip"; fetch "$tag" "godot-${tag#editor-}-enhanced.$plat.editor.$farch.zip" "$zip"
+		local zip="$dir/Editor-$os-$farch.zip"; fetch "$tag" "godot-${tag#editor-}-enhanced.$plat.editor.$farch.zip" "$zip"
 		unzip -qo "$zip" -d "$dir"; rm -f "$zip"
 		[ "$os" = macos ] && xattr -dr com.apple.quarantine "$dir/Godot.app" 2>/dev/null || true
 		touch "$dir/.installed"
@@ -93,7 +104,7 @@ install_csharp() {
 	if [ -f "$dir/.installed" ]; then say "$tag already installed"
 	else
 		rm -rf "$dir"; mkdir -p "$dir"
-		local zip="$dir/kit.zip"; fetch "$tag" "godot-${tag#dotnet-web-}-enhanced.dotnet-web.$os-$karch.zip" "$zip"
+		local zip="$dir/CSharp-Kit-$os-$karch.zip"; fetch "$tag" "godot-${tag#dotnet-web-}-enhanced.dotnet-web.$os-$karch.zip" "$zip"
 		unzip -qo "$zip" -d "$dir"; rm -f "$zip"
 		kit=$(find "$dir" -maxdepth 1 -mindepth 1 -type d | head -1)
 		[ "$os" = macos ] && xattr -dr com.apple.quarantine "$kit" 2>/dev/null || true

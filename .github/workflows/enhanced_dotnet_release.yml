@@ -243,7 +243,11 @@ jobs:
           gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "${{ needs.prepare.outputs.sha }}" \
             --title "$(node misc/scripts/release_name.mjs dotnet-web title)" \
             --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)"
-          gh release upload "$tag" -R "$GITHUB_REPOSITORY" godot-*.zip --clobber
+          assets=()
+          for file in godot-*.zip; do
+            assets+=("$(node misc/scripts/release_name.mjs dotnet-web asset "$file")")
+          done
+          gh release upload "$tag" -R "$GITHUB_REPOSITORY" "${assets[@]}" --clobber
       - uses: actions/upload-artifact@v4
         with:
           name: kit-common
@@ -293,4 +297,9 @@ jobs:
       - name: Upload to release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ needs.prepare.outputs.tag }}" -R "$GITHUB_REPOSITORY" godot-*.zip --clobber
+        run: |
+          assets=()
+          for file in godot-*.zip; do
+            assets+=("$(node misc/scripts/release_name.mjs dotnet-web asset "$file")")
+          done
+          gh release upload "${{ needs.prepare.outputs.tag }}" -R "$GITHUB_REPOSITORY" "${assets[@]}" --clobber

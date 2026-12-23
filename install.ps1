@@ -10,7 +10,7 @@ $Repo = if ($env:GODOT_ENHANCED_REPO) { $env:GODOT_ENHANCED_REPO } else { "joygr
 $Root = if ($env:GODOT_ENHANCED_HOME) { $env:GODOT_ENHANCED_HOME } else { Join-Path $HOME ".godot-enhanced" }
 $Arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "x86_64" }
 $Data = Join-Path $env:APPDATA "Godot"
-function Say($m) { Write-Host "[godot-enhanced] $m" -ForegroundColor Cyan }
+function Say($m) { Write-Host "$m" -ForegroundColor Cyan }
 
 function Latest($prefix, $suffix) {
 	if ($env:GODOT_ENHANCED_TAG) { return $env:GODOT_ENHANCED_TAG }
@@ -20,7 +20,14 @@ function Latest($prefix, $suffix) {
 	return $r.tag_name
 }
 function Fetch($tag, $asset, $dest) {
-	Say "download $asset"
+	$cpu = if ($Arch -eq "arm64") { "ARM64" } else { "x64" }
+	if ($tag -like "web-template-*") {
+		$runtime = if ($asset -like "*.dlink.*") { "GDExtension" } else { "SQLite" }
+		$threads = if ($asset -like "*.nothreads.*") { "single-threaded" } else { "multi-threaded" }
+		$product = "Web - $runtime - $threads"
+	} elseif ($tag -like "dotnet-web-*") { $product = "C# Kit - Windows $cpu" }
+	else { $product = "Editor - Windows $cpu" }
+	Say "$product - Godot Enhanced $($tag.Split('-')[-1]).zip"
 	Invoke-WebRequest "https://github.com/$Repo/releases/download/$tag/$asset" -OutFile $dest
 }
 function Link($exe) {
@@ -49,7 +56,7 @@ function Install-Editor {
 	$dir = Join-Path $Root $tag
 	if (Test-Path (Join-Path $dir ".installed")) { Say "$tag already installed" } else {
 		Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $dir | Out-Null
-		$zip = Join-Path $dir "editor.zip"
+		$zip = Join-Path $dir "Editor-Windows-$Arch.zip"
 		Fetch $tag "godot-$($tag.Substring(7))-enhanced.windows.editor.$Arch.zip" $zip
 		Expand-Archive $zip $dir -Force; Remove-Item $zip
 		New-Item (Join-Path $dir ".installed") -ItemType File | Out-Null
@@ -74,7 +81,7 @@ function Install-CSharp {
 	$dir = Join-Path $Root $tag
 	if (Test-Path (Join-Path $dir ".installed")) { Say "$tag already installed" } else {
 		Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Force $dir | Out-Null
-		$zip = Join-Path $dir "kit.zip"
+		$zip = Join-Path $dir "CSharp-Kit-Windows-$Arch.zip"
 		Fetch $tag "godot-$($tag.Substring(11))-enhanced.dotnet-web.windows-$Arch.zip" $zip
 		Expand-Archive $zip $dir -Force; Remove-Item $zip
 		$kit = (Get-ChildItem $dir -Directory | Select-Object -First 1).FullName
