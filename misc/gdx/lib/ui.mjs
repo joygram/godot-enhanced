@@ -196,7 +196,7 @@ export async function importUi(project, design, options = {}) {
 	const uid = options.check ? null : checkTarget(target);
 	const sizes = (options.sizes ?? SIZES).map(parseSize);
 
-	const work = join(sessionsDir(project), "ui", name);
+	const work = join(sessionsDir(project), "ui", options.check ? `${name}.check` : name); // 검사가 저장 기록을 지우지 않는다.
 	rmSync(work, { recursive: true, force: true });
 	mkdirSync(work, { recursive: true });
 

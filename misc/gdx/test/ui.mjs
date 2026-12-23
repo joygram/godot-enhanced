@@ -27,6 +27,12 @@ const tests = {
 		await importUi(project, design("list.html"));
 		assert.equal(readFileSync(design("list.tscn"), "utf8"), before);
 	},
+	async "check keeps the record of the import"() {
+		const file = join(sessionsDir(project), "ui", "list", "result.json");
+		const before = readFileSync(file, "utf8");
+		await importUi(project, design("list.html"), { check: true });
+		assert.equal(readFileSync(file, "utf8"), before);
+	},
 	async "a scene changed by hand is left as it is"() {
 		const before = readFileSync(design("list.tscn"), "utf8");
 		const changed = before.replace("Gate", "Door");
