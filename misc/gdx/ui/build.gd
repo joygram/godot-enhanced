@@ -20,6 +20,8 @@ var _surfaces := {}
 var _art := {}
 var _art_scale := 1.0
 var _presses: Array[Dictionary] = []
+var _button_roles := {}
+var _theme_motion := {}
 var _count := 0
 var _theme := Theme.new()
 var _problems: Array[String] = []
@@ -58,6 +60,8 @@ func _run() -> void:
 	if not _problems.is_empty():
 		return _finish(folder, {"error": ", ".join(_problems)})
 	if problem == OK and not _theme.get_type_list().is_empty():
+		if not _theme_motion.is_empty():
+			_theme.set_meta("gdx_press", _theme_motion)
 		_theme.set_meta("gdx_ui", {"source": spec.source, "hash": spec.blank_hash})
 		problem = ResourceSaver.save(_theme, folder.path_join("theme.tres"))
 	if problem != OK:
@@ -150,6 +154,10 @@ func _add_theme_type(node: Control, type: String) -> void:
 	if type in _theme.get_type_list():
 		_problems.append("theme type %s is on two elements" % type)
 		return
+	if node is Button:
+		if not _button_roles.has(node):
+			_button_roles[node] = []
+		_button_roles[node].append(type)
 	_theme.add_type(type)
 	if type != node.get_class():
 		_theme.set_type_variation(type, node.get_class())
@@ -420,5 +428,7 @@ func _add_press(entry: Dictionary) -> void:
 	var player := _add_player(host, "Press", {
 		"down": clip.call(press.from, press.to, press.down), "up": clip.call(press.to, press.from, press.up)}, "")
 	var button: Button = _names[press.button]
+	for role: String in _button_roles.get(button, []):
+		_theme_motion[role] = {"down": player.get_animation("down"), "up": player.get_animation("up"), "pivot": host.offset_transform_pivot_ratio}
 	button.button_down.connect(player.play.bind(&"down"), CONNECT_PERSIST)
 	button.button_up.connect(player.play.bind(&"up"), CONNECT_PERSIST)

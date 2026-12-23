@@ -166,3 +166,24 @@
 - `--fit Button=id:menu.start` → 지정한 시안 역할로 검사. 여러 대상은 옵션 반복
 - 누락된 역할·고정 장식의 최소 폭·높이·여백 초과를 보고. 게임과 시안은 변경하지 않음
 - 실제 적용 후 화면 캡처와 조작 확인 별도
+## 실게임에서 테마 교체 전에 확인하기
+
+1. 기존 화면을 켜고 `gdx ui check ui/parts.html --fit visible --session game`으로 현재 보이는 버튼과 패널을 조사해요. 역할별 적용 수, 빠진 역할, 그림 프레임이 사라질 후보와 사용하지 않은 역할을 구분해요. 빈 스타일, 가려진 화면과 아직 생성되지 않은 탭은 별도로 확인해요.
+2. `gdx ui metrics tests/layout_probe.gd`로 개발용 스크립트를 한 번 복사해요. 테스트 실행기에서 화면이 안정된 뒤 `preload("res://tests/layout_probe.gd").install(get_tree(), locale, minimum_touch_size)`를 호출해요. 언어와 최소 터치 크기는 게임 설정에서 가져와요. 일반 배포에는 등록할 필요가 없어요.
+3. 같은 저장 상태와 해상도에서 언어만 바꿔 실행해요. 예를 들어 한국어와 영어 세션을 아래처럼 비교할 수 있어요.
+
+```sh
+gdx ui audit --session ko --out ko.json
+gdx ui audit --session en --compare ko.json --rules rules.json --out en.json
+```
+
+예시 규칙은 프로젝트의 논리 픽셀 기준으로 조정해요. padding 순서는 왼쪽, 위, 오른쪽, 아래예요.
+
+```json
+{"tolerance":1,"minTouch":40,"roles":{"NavButton":{"height":48,"gapX":4,"padding":[8,4,8,4]},"TitleLabel":{"font":18}}}
+```
+
+- `issues`에는 터치 영역, 한 줄 문자열의 글꼴 실측 폭과 가용 폭, 표시 줄 수, 스크롤 없는 리치 텍스트 높이, 형제 버튼 겹침과 명시한 규격 위반을 기록해요. 문제가 있으면 JSON 저장 후 실패 코드로 종료해요. 의도한 줄임표도 폭 부족에 포함되므로 캡처를 함께 확인해요.
+- `gaps`는 같은 부모의 오른쪽·아래쪽 이웃 버튼 간격이에요. `variations`는 같은 역할의 형제 버튼이 크기·안쪽 여백·글자 크기에서 차이 나는 검토 후보예요. 기본 허용 오차는 1이에요.
+- `changes`는 고유한 gdx_id 또는 노드 경로로 연결한 전후 값이에요. 중복되거나 한쪽에만 있는 항목은 `unmatched`에 남겨요. 화면 크기가 다르면 비교를 거부해요. 기본 뷰포트의 컨트롤 사각형을 재므로 사용자 정의 그리기, 회전, 투명한 입력 확장과 다른 창의 가림은 따로 검증해요.
+- `gdx ui motion ui/theme_motion.gd`로 누름 효과를 복사해요. 가져온 테마에 CSS 누름 곡선이 있으면 `preload("res://ui/theme_motion.gd").bind(button, design_theme)`로 기존 버튼에 연결해요. Tween이 표시 변환만 재생하고 버튼을 놓거나 숨기면 원래 값으로 돌아가요. 이미 변환이나 AnimationPlayer를 사용하는 버튼은 중복 연결을 피하도록 확인해요.

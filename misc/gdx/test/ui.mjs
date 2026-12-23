@@ -1,15 +1,16 @@
 // gdx ui 검사: 수입, 덮어쓰기 방지, 견본 창에서 누르고 밀기. 사용 = node misc/gdx/test/ui.mjs
 // 배치 규칙 전수 대조는 ui_rules.mjs.
+import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { copyFileSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makePart, makeParts } from "../lib/art.mjs";
 import { BUNDLE, GDX, sessionsDir, UI } from "../lib/paths.mjs";
-import { request, start, stop } from "../lib/session.mjs";
+import { findEngine, request, start, stop } from "../lib/session.mjs";
 import { conceptPrompt, KIT } from "../lib/prompt.mjs";
 import { makeTheme } from "../lib/theme.mjs";
-import { checkThemeFit, importUi } from "../lib/ui.mjs";
+import { liveThemeTargets, themeFitReport, importUi } from "../lib/ui.mjs";
 
 const project = fileURLToPath(new URL("project", import.meta.url));
 const name = "ui-test";
@@ -18,8 +19,38 @@ const ask = (cmd, args) => request(project, name, cmd, args, 20000);
 const nodes = async (args) => (await ask("tree", { controls: true, visible: true, ...args })).nodes;
 const pressed = async (id) => (await nodes({ match: id })).some((node) => node.class === "Label" && node.text?.endsWith(id));
 
+import { auditLayout } from "../lib/audit.mjs";
+
 const tests = {
+	async "layout compares languages, measures gaps and keeps ambiguous ids separate"() {
+		const a = { path: "/Bar/a", role: "Nav", rect: [0, 0, 40, 40], padding: [4, 0, 4, 0], button: true, text: "가방", width: 24, room: 32 };
+		const b = { ...a, path: "/Bar/b", rect: [42, 0, 41, 40] };
+		const ko = { locale: "ko", viewport: [360, 640], items: [a, b], touchMin: 33 };
+		const en = { ...ko, locale: "en", items: [{ ...a, text: "Inventory", width: 54 }, { ...b, rect: [39, 0, 30, 40] }] };
+		const rules = { roles: { Nav: { gapX: 2, width: 40, padding: a.padding } }, tolerance: 0 };
+		assert.deepEqual(auditLayout(ko).variations, []);
+		assert.equal(auditLayout({ ...ko, items: [{ ...a, width: 33 }] }).issues[0].kind, "text width");
+		assert.equal(auditLayout({ ...ko, items: [a, { ...b, rect: a.rect }] }).issues[0].kind, "overlap");
+		const result = auditLayout(en, rules, ko);
+		assert.deepEqual(result.issues.map(i => i.kind), ["text width", "touch", "width", "overlap"]);
+		assert.equal(result.changes.length, 2);
+		assert.equal(result.variations.length, 1);
+		assert.deepEqual(auditLayout({ ...ko, items: [{ ...a, wrap: true, width: 90 }] }).issues, []);
+		assert.deepEqual(auditLayout({ ...ko, items: [a, a] }, {}, ko).unmatched, [a.path, b.path]);
+		assert.throws(() => auditLayout(en, {}, { ...ko, viewport: [640, 360] }), /viewport/);
+		assert.throws(() => auditLayout(en, { roles: { Nav: { padding: [0] } } }), /padding/);
+	},
+	async "visible theme audit detects missing frames and reports unused roles"() {
+		const look = { props: { theme_type_variation: "Card" }, rect: [0, 0, 72, 72], theme: { normal: { class: "StyleBoxTexture", props: { texture: "card.png" } } } };
+		const targets = await liveThemeTargets(["visible"], async () => ({ nodes: [{ path: "/Card", look }], total: 1 }));
+		const result = themeFitReport({ themeTypes: ["Card", "Other"], styles: { normal: {} } }, targets);
+		assert.equal(result.passed, 0);
+		assert.equal(result.defects[0].kind, "frame removed");
+		assert.deepEqual(result.unused, ["Other"]);
+		await assert.rejects(liveThemeTargets(["visible"], async () => ({ nodes: [], total: 1 })), /Incomplete/);
+	},
 	async "live theme fit reports missing roles and oversized tab artwork"() {
+		const checkThemeFit = (root, targets) => themeFitReport(root, targets).defects;
 		const frame = { columns: [147, 290], rows: [], density: 2.925, picture: [514, 117], outset: [0, 0, 0, 0] };
 		const root = { children: [{ themeTypes: ["TabButton"], styles: { normal: { frame }, pressed: { frame } } }] };
 		const card = { path: "/root/Card", role: "AvatarCardButton", size: [72, 72] };
@@ -124,6 +155,22 @@ const tests = {
 			await assert.rejects(importUi(project, file, { check: true }), (error) => error.detail.some((defect) => defect.kind === "crowded border"));
 		} finally {
 			rmSync(file);
+		}
+	},
+	async "theme press tweens survive release, reversal and hiding"() {
+		const file = design("press-demo.html");
+		const helper = design("press-helper.gd");
+		try {
+			copyFileSync(join(UI, "theme_motion.gd"), helper);
+			writeFileSync(file, readFileSync(design("reward.html"), "utf8").replace('id="reward.take"', 'data-theme="Button" id="reward.take"'));
+			await importUi(project, file);
+			const run = spawnSync(findEngine(), ["--headless", "--path", project, "--script", join(GDX, "test", "press_test.gd")], { encoding: "utf8", timeout: 30000 });
+			assert.equal(run.status, 0, run.stdout + run.stderr);
+			assert.match(run.stdout, /PRESS_OK/);
+			assert.doesNotMatch(run.stderr, /SCRIPT ERROR/);
+		} finally {
+			for (const ext of ["html", "tscn", "theme.tres"]) rmSync(design("press-demo." + ext), { force: true });
+			for (const path of [helper, helper + ".uid"]) rmSync(path, { force: true });
 		}
 	},
 	async "named parts are saved as a theme"() {

@@ -1,0 +1,71 @@
+# GDX live layout measurements. Register only in a development session.
+extends RefCounted
+
+static func install(tree: SceneTree, locale: String, touch_min: float) -> void:
+	if Engine.has_singleton("Gdx"):
+		Engine.get_singleton("Gdx").register_probe("ui.layout", _snapshot.bind(tree, locale, touch_min))
+
+
+static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_min: float) -> Dictionary:
+	var items := []
+	var screen := tree.root.get_visible_rect()
+	for node in tree.root.find_children("*", "Control", true, false):
+		var control := node as Control
+		if control.get_viewport() != tree.root or not control.is_visible_in_tree():
+			continue
+		if not (control is BaseButton or control is Label or control is RichTextLabel or control is PanelContainer or control is MarginContainer):
+			continue
+		var rect := control.get_global_rect()
+		if not rect.has_area() or not screen.intersects(rect):
+			continue
+		var visible := screen
+		var owner := control.get_parent_control()
+		while owner != null:
+			if owner.clip_contents:
+				visible = visible.intersection(owner.get_global_rect())
+			owner = owner.get_parent_control()
+		if not visible.intersects(rect):
+			continue
+		var style := "panel" if control is PanelContainer else "normal"
+		var box := control.get_theme_stylebox(style) if control.has_theme_stylebox(style) else null
+		var pad := [0.0, 0.0, 0.0, 0.0]
+		for side in 4:
+			if control is MarginContainer:
+				pad[side] = control.get_theme_constant(["margin_left", "margin_top", "margin_right", "margin_bottom"][side])
+			elif box:
+				pad[side] = box.get_margin(side)
+		var item := {"path": str(control.get_path()), "id": str(control.get_meta("gdx_id", "")),
+			"role": str(control.theme_type_variation) if control.theme_type_variation else control.get_class(),
+			"kind": control.get_class(), "button": control is BaseButton,
+			"rect": [rect.position.x, rect.position.y, rect.size.x, rect.size.y], "padding": pad}
+		if control is BaseButton:
+			item.disabled = control.disabled
+		if control is Label or control is Button:
+			var text := control.tr(control.text)
+			if control is Label and control.uppercase:
+				text = text.to_upper()
+			if not text.is_empty():
+				var settings: LabelSettings = control.label_settings if control is Label else null
+				var font := settings.font if settings and settings.font else control.get_theme_font("font")
+				var pixels := settings.font_size if settings else control.get_theme_font_size("font_size")
+				var room: float = control.size.x - pad[0] - pad[2]
+				if control is Button and control.icon and control.icon_alignment != HORIZONTAL_ALIGNMENT_CENTER:
+					room -= control.icon.get_width() + control.get_theme_constant("h_separation")
+				var width := 0.0
+				for line in text.split("\n"):
+					width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x)
+				item.merge({"text": text, "font": pixels, "width": width, "room": room,
+					"wrap": control.autowrap_mode != TextServer.AUTOWRAP_OFF})
+				if control is Label:
+					item.lines = control.get_line_count()
+					item.visibleLines = control.get_visible_line_count()
+		elif control is RichTextLabel:
+			item.text = control.get_parsed_text()
+			item.width = control.get_content_width()
+			item.room = control.size.x - pad[0] - pad[2]
+			item.font = control.get_theme_font_size("normal_font_size")
+			item.wrap = control.autowrap_mode != TextServer.AUTOWRAP_OFF
+			item.contentHeight = control.get_content_height()
+			item.scroll = control.scroll_active
+		items.append(item)
+	return {"locale": locale, "viewport": [screen.size.x, screen.size.y], "touchMin": touch_min, "items": items}

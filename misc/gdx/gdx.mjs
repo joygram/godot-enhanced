@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // 켜진 게임을 명령줄로 다룬다. 설계 = patches/gdx-cli.md, 쓰는 법 = skills/play-godot-game/SKILL.md
-import { copyFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { constants, copyFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import { resPath, UI } from "./lib/paths.mjs";
+import { runAudit } from "./lib/audit.mjs";
 import { makePart, makeParts, zoomPicture } from "./lib/art.mjs";
 import { makeConcept } from "./lib/concept.mjs";
 import { conceptPrompt } from "./lib/prompt.mjs";
@@ -10,7 +12,7 @@ import { findProject, GdxError, list, request, start, stop } from "./lib/session
 import { setup } from "./lib/setup.mjs";
 import { installSkills, listSkills, readSkill } from "./lib/skills.mjs";
 import { makeTheme } from "./lib/theme.mjs";
-import { importUi, playUi } from "./lib/ui.mjs";
+import { liveThemeTargets, importUi, playUi } from "./lib/ui.mjs";
 
 const HELP = `gdx <command> [options]
 
@@ -48,8 +50,12 @@ Make UI
   ui import DESIGN.html     design to Godot scene: layout, surfaces, text, motion. Saves only without defects
       --out res://x.tscn  --size 360x640,412x915
   ui check DESIGN.html      the same without saving
+      --fit visible         audit all visible controls with a nonempty panel or button style
       --fit [TYPE=]TARGET   check a theme against a live control (repeatable)
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
+  ui metrics FILE.gd        install the optional ui.layout probe in the project
+  ui audit                  measure the live UI. --rules FILE.json --compare BASE.json --out FILE.json
+  ui motion FILE.gd         install the optional theme press Tween helper in the project
   ui theme "STYLE" --out FOLDER --font FONT.ttf
                             the whole way in one step: sheet of parts, parts, styles, sample screen, Godot theme.
                             Codex draws the sheet with the account signed in on this computer
@@ -139,6 +145,7 @@ async function main() {
 			controls: { type: "boolean" }, match: { type: "string" }, depth: { type: "string" }, limit: { type: "string" },
 			json: { type: "boolean" }, out: { type: "string" }, since: { type: "string" }, gone: { type: "boolean" }, frames: { type: "string" },
 			scale: { type: "string" }, cut: { type: "string" }, hole: { type: "string", multiple: true, default: [] }, whole: { type: "boolean" }, fill: { type: "string" },
+			rules: { type: "string" }, compare: { type: "string" },
 			fit: { type: "string", multiple: true, default: [] }, names: { type: "string" }, from: { type: "string" }, font: { type: "string" }, "font-res": { type: "string" }, style: { type: "string" }, back: { type: "string" }, ref: { type: "string", multiple: true, default: [] },
 			bin: { type: "string" }, user: { type: "boolean" }, agent: { type: "string", multiple: true },
 		},
@@ -169,6 +176,13 @@ async function main() {
 	switch (cmd) {
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
+			if (rest[0] === "audit") return show(await runAudit(ask, options));
+			if (["motion", "metrics"].includes(rest[0])) {
+				const file = resolve(rest[1] ?? usage("provide a new .gd file"));
+				if (!file.endsWith(".gd") || !resPath(project, file)) usage("provide a .gd file in the project");
+				copyFileSync(join(UI, rest[0] === "motion" ? "theme_motion.gd" : "layout_probe.gd"), file, constants.COPYFILE_EXCL);
+				return show(resPath(project, file));
+			}
 			if (!["import", "check", "play", "part", "parts", "zoom", "prompt", "concept", "theme"].includes(rest[0]) || !rest[1] && rest[0] !== "theme") usage("ui needs theme and a text; prompt or concept and screen or parts; or parts, part, zoom, import, check or play and a file");
 			if (rest[0] === "prompt" || rest[0] === "concept") {
 				const wish = { style: options.style, size: options.size, back: options.back, refs: options.ref, out: options.out };
@@ -192,14 +206,7 @@ async function main() {
 			}
 			if (rest[0] === "play") return show(playUi(project, rest.slice(1), { engine: options.engine, size: options.size }));
 			return show(await importUi(project, rest[1], {
-				fit: await Promise.all(options.fit.map(async (arg) => {
-					const [, role, selector] = /^(?:([\w]+)=)?(.+)$/.exec(arg) ?? [];
-					const item = await ask("inspect", { target: target(selector, options), props: ["theme_type_variation", "size"] });
-					const size = String(item.props.size).match(/[\d.]+/g)?.map(Number);
-					if (size?.length !== 2 || !size.every((n) => n > 0)) usage(`--fit needs a laid out Control: ${arg}`);
-					const current = item.props.theme_type_variation || item.class;
-					return { path: item.path, current, role: role || current, size };
-				})),
+				fit: await liveThemeTargets(options.fit, ask, (arg) => target(arg, options)),
 				check: rest[0] === "check", out: options.out, engine: options.engine, sizes: options.size?.split(","),
 			}));
 		case "run":

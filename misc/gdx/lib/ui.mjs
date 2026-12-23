@@ -166,21 +166,50 @@ function crowded(style, size) {
 	});
 }
 
-// 시안 자체가 맞아도 기존 게임의 컨트롤은 다른 크기와 테마 이름을 쓸 수 있다.
-export function checkThemeFit(root, targets) {
+// 한 프레임의 실제 적용 스타일과 영역을 읽는다. 보이지 않는 화면에는 적용 여부를 추정하지 않는다.
+export async function liveThemeTargets(selectors, ask, parseTarget) {
+	const targets = [];
+	for (const arg of selectors) {
+		const all = arg === "visible";
+		const [, proposed, selector] = /^(?:(\w+)=)?(.+)$/.exec(arg) ?? [];
+		const query = { controls: true, visible: true, look: true, limit: 500 };
+		if (!all) Object.assign(query, { target: parseTarget(selector), depth: 0 });
+		const { nodes, total } = await ask("tree", query);
+		if (nodes.length < total) throw new GdxError("failed", `Incomplete UI snapshot (${nodes.length}/${total}). Check individual targets with --fit.`);
+		const start = targets.length;
+		for (const item of nodes) {
+			if (!item.look) throw new GdxError("failed", "This engine does not report resolved UI styles");
+			const { theme, props, rect } = item.look;
+			const size = rect.slice(2);
+			if (item.hidden || !size.every((n) => n > 0)) continue;
+			const surface = theme.normal ?? theme.panel;
+			if (all && (!surface?.class || surface.class === "StyleBoxEmpty")) continue;
+			const current = props.theme_type_variation || item.class;
+			const framed = Object.entries(theme).filter(([, box]) => box?.class === "StyleBoxTexture" && box.props?.texture || box?.props?.frame).map(([state]) => state);
+			targets.push({ path: item.path, current, role: proposed || current, size, framed });
+		}
+		if (targets.length === start) throw new GdxError("failed", `No visible, laid out controls for --fit ${arg}`);
+	}
+	return targets;
+}
+
+export function themeFitReport(root, targets) {
 	const roles = new Map();
 	function visit(node) {
-		for (const role of node.themeTypes ?? []) roles.set(role, Object.values(node.styles ?? {}).filter(Boolean));
+		for (const role of node.themeTypes ?? []) roles.set(role, node.styles ?? {});
 		for (const child of node.children ?? []) visit(child);
 	}
 	visit(root);
 	const defects = [];
 	for (const item of targets) {
-		const styles = roles.get(item.role);
-		if (!styles?.length) {
-			defects.push({ ...item, kind: "missing theme", available: [...roles.keys()] });
+		const states = roles.get(item.role);
+		const styles = Object.values(states ?? {}).filter(Boolean);
+		if (!styles.length) {
+			defects.push({ ...item, kind: "missing theme" });
 			continue;
 		}
+		const lost = (item.framed ?? []).filter((state) => states[state] && !states[state].frame && !states[state].pictures?.length);
+		if (lost.length) defects.push({ ...item, kind: "frame removed", states: lost });
 		const problems = new Set();
 		for (const style of styles) {
 			for (const problem of crowded(style, item.size)) problems.add(problem);
@@ -192,7 +221,11 @@ export function checkThemeFit(root, targets) {
 		}
 		for (const detail of problems) defects.push({ ...item, kind: "theme fit", detail });
 	}
-	return defects;
+	const requested = new Set(targets.map((item) => item.role));
+	const missing = [...requested].filter((role) => !roles.has(role));
+	const unused = [...roles.keys()].filter((role) => !requested.has(role));
+	const failed = new Set(defects.map((item) => item.path));
+	return { checked: targets.length, passed: targets.filter((item) => !failed.has(item.path)).length, missing, unused, defects };
 }
 
 // 요소마다 시안의 자리와 고도의 자리를 비교하고, 시안 자체의 결손도 함께 찾는다.
@@ -317,7 +350,9 @@ export async function importUi(project, design, options = {}) {
 	const result = { title: reads[0].title || name, design: source, work, elements: nodes.length, defects, pictures: reads.map((read, i) => ({ size: read.size.join("x"), design: join(work, read.picture), godot: join(work, report.sizes[i].picture) })) };
 	if (options.fit?.length) {
 		result.fit = options.fit;
-		defects.push(...checkThemeFit(translated.root, options.fit));
+		const { defects: failures, ...summary } = themeFitReport(translated.root, options.fit);
+		result.coverage = summary;
+		defects.push(...failures);
 	}
 	const refs = refsOf(nodes, dirname(file));
 	if (refs.length) {
@@ -327,7 +362,7 @@ export async function importUi(project, design, options = {}) {
 	const themed = nodes.some((node) => node.data.theme);
 	if (!defects.length && !options.check) Object.assign(result, { scene: resPath(project, target) }, themed && { theme: resPath(project, themeTarget) });
 	writeFileSync(join(work, "result.json"), JSON.stringify(result, null, "\t"));
-	if (defects.length) throw new GdxError("failed", `${defects.length} defects, nothing saved. Pictures: ${work}`, defects);
+	if (defects.length) throw new GdxError("failed", `${defects.length} defects, nothing saved. Pictures: ${work}`, result.coverage ? { ...result.coverage, defects } : defects);
 	if (options.check) return result;
 
 	// 같은 그림이면 파일을 건드리지 않는다. 엔진은 저장할 때마다 다른 번호를 넣는다.
