@@ -26,9 +26,9 @@ namespace GodotTools.ProjectEditor
             var mainGroup = root.AddPropertyGroup();
             mainGroup.AddProperty("TargetFramework", GodotMinimumRequiredTfm);
 
-            // Non-gradle builds require .NET 9 to match the jar libraries included in the export template.
-            var net9 = mainGroup.AddProperty("TargetFramework", "net9.0");
-            net9.Condition = " '$(GodotTargetPlatform)' == 'android' ";
+            // Non-gradle builds require .NET 10 to match the jar libraries included in the export template.
+            var net10 = mainGroup.AddProperty("TargetFramework", "net10.0");
+            net10.Condition = " '$(GodotTargetPlatform)' == 'android' ";
 
             mainGroup.AddProperty("EnableDynamicLoading", "true");
 

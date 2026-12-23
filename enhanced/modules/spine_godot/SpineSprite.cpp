@@ -250,11 +250,13 @@ void SpineMesh2D::_bind_methods() {
 
 #if VERSION_MAJOR > 3 && VERSION_MINOR >= 3
 static void tint_to_render_colors(SpineMesh2D *mesh_instance, Color &light, Color &dark) {
+#ifdef RD_ENABLED
 	// Unlike ARRAY_COLOR, Godot does not convert custom attributes to linear color space for HDR 2D.
 	if (mesh_instance->get_viewport()->is_using_hdr_2d() && RS::get_singleton()->get_rendering_device()) {
 		light = light.srgb_to_linear();
 		dark = dark.srgb_to_linear();
 	}
+#endif // RD_ENABLED
 }
 
 uint64_t SpineMesh2D::add_tint_arrays(Array &arrays) {

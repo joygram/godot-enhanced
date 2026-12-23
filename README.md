@@ -1,6 +1,16 @@
-# godot-enhanced — Godot 4.7.2 with a live boot screen (no frozen splash), smaller web downloads, Web (WASM) memory patch, C# web export, Korean IME fix and verified Japanese input
+# godot-enhanced — Godot 4.8 with a live boot screen (no frozen splash), smaller web downloads, Web (WASM) memory patch, C# web export, Korean IME fix and verified Japanese input
 
-Patched build of [Godot Engine](https://github.com/godotengine/godot) `4.7.2-stable`. Upstream history kept intact; patches on top.
+Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). Enhanced `0.4.0` is the 4.8 release candidate. Installers fetch published releases, which may still use 4.7.2.
+
+## Building and testing 4.8
+
+The Windows editor and the four GDScript web variants have local validation coverage. Linux, macOS and the .NET 11 kits require separate builds. The earlier benchmark figures describe the releases that were measured.
+
+Run `npm run local` from the source root with the [build prerequisites](BUILDING.md). Pair the editor with its own web templates and rebuild imported resources, precompiled GDScript and the exported pack. Release tags use `4.8.0`. The engine reports `4.8.stable` and loads templates from `4.8.stable.enhanced-<version>`.
+
+- Static web builds include SQLite. Disable GDExtension support in the Web preset and verify that the page loads without a side module.
+- Use the dlink templates for projects that load WebAssembly extensions. Test threaded and single-threaded builds separately.
+- The [gdx CLI](patches/gdx-cli.md) is under development. Test it with a matching debug build. Run `node misc/gdx/test/run.mjs` with `GDX_ENGINE` pointing to that editor. The module runs on desktop debug builds only.
 
 ## ⚡ Install / update — one command
 
@@ -31,7 +41,7 @@ curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/install
 - Update = same command again → latest release, installed releases skipped
 - Latest = newest release that has a file for your OS and arch (a platform still building stays on its previous release)
 - Run: `godot-enhanced` (added to PATH)
-- Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.7.2.stable.enhanced-<version>`
+- Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.8.stable.enhanced-<version>`
 - Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.10` (or `dotnet-web-…`) before the command
 - C#: [.NET 11 SDK](https://dotnet.microsoft.com/download) first; project `net11.0` + kit `Program.cs`
 - Project shortcut: `package.json` `"engine:update": "curl -fsSL <install.sh URL> | bash"` → `npm run engine:update`
@@ -237,7 +247,7 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 - Template folder: `4.7.2.stable` → **`4.7.2.stable.enhanced-0.2.0`**
 - Editor exports only with templates from its own release; stock Godot or another release never picked up
 - Applies to: export lookup, template manager, C# export
-- Install: put release templates in `export_templates/4.7.2.stable.enhanced-<version>/`
+- Install: put release templates in `export_templates/4.8.stable.enhanced-<version>/`
 
 ## ✂️ 0.1.9 — C# iOS: GodotSharp trimming works, binary −63% (opt-in)
 
@@ -401,7 +411,7 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 
 - Measured: Windows, headless Chrome, debug = release
 - Reference: official Godot empty GDScript web = 55.4 MB WASM heap
-- Version `<godot>-<enhanced>` → `4.7.2-0.3.10`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
+- Version `<godot>-<enhanced>` → `4.8.0-<enhanced>`, source [`ENHANCED_VERSION`](ENHANCED_VERSION)
 - Engine build name: `enhanced-0.3.10`
 
 **Keywords:**
@@ -445,7 +455,7 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 
 ## Branches
 
-- `main` (default): latest supported Godot version (now `4.7.2-stable`, `ed1daf0bf`) + patches. One commit per patch.
+- `main` tracks Godot `4.8-stable` with the Enhanced changes.
 - Version branches (e.g. `4.7`) are cut from `main` only when an older version still needs fixes.
 - Upstream Godot: add `https://github.com/godotengine/godot.git` as a remote.
 - Upstream tags kept (`4.7.2-stable`, …).
@@ -460,10 +470,10 @@ cd godot-enhanced
 # Windows editor (MSVC)
 python -m SCons platform=windows target=editor arch=x86_64
 # Web export template (Emscripten)
-scons platform=web target=template_release
+scons platform=web target=template_release module_sqlite_enabled=yes
 ```
 
-Or apply the patches to your own Godot 4.7.2 tree:
+Legacy 4.7.2 only. The following patch files do not reproduce the 4.8 source tree.
 
 ```sh
 git apply patches/godot-4.7.2-windows-ime-queued-key.patch
@@ -495,19 +505,19 @@ Apply all three (as above), or only the ones you need — each patch also applie
 
 ## Keeping up with upstream
 
+Set `NEXT_GODOT_TAG` to the next official stable tag. With the Godot repository configured as `upstream`, preview conflicts against the current base before updating the source.
+
 ```sh
-git remote add upstream https://github.com/godotengine/godot.git
 git fetch upstream --tags
-git checkout -b <new-version>-enhanced <new-version>-stable
-git cherry-pick 4.7.2-stable..origin/main
+git merge-tree --write-tree --merge-base=4.8-stable "${NEXT_GODOT_TAG:?Set NEXT_GODOT_TAG first}" HEAD
 ```
 
 ## Status
 
 - Not an official Godot build. Not submitted upstream yet.
-- Tested only on Godot 4.7.2. Other versions: unverified.
+- Earlier measurements below refer to their listed versions. Recheck them on 4.8.
 - License: MIT, same as Godot. See [LICENSE.txt](LICENSE.txt).
-- Original Godot readme: [upstream README](https://github.com/godotengine/godot/blob/4.7.2-stable/README.md).
+- Original Godot readme: [upstream README](https://github.com/godotengine/godot/blob/4.8-stable/README.md).
 
 ## Credits
 
@@ -518,9 +528,19 @@ git cherry-pick 4.7.2-stable..origin/main
 
 ## 한국어 안내
 
-Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커밋 이력은 그대로 유지합니다.
+Godot `4.8-stable` (`6b1d9928da`) 기반 소스입니다. Enhanced `0.4.0`은 4.8 출시 후보입니다. 검증 중에는 설치 명령으로 받는 공개 버전이 4.7.2일 수 있습니다.
 
-바로가기: [0.3.5 부팅 개선](#-035--부팅-개선-멈춘-스플래시-없음-살아-있는-로딩-화면-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-472-with-a-live-boot-screen-no-frozen-splash-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
+### 4.8 빌드와 검증
+
+로컬 검증 대상은 Windows 편집기와 GDScript 웹 템플릿 4종입니다. Linux와 macOS 편집기, .NET 11 키트는 따로 빌드합니다. 이전 릴리스의 성능 수치는 당시 측정한 버전에만 해당합니다.
+
+[빌드 준비](BUILDING.md)를 마친 뒤 소스 루트에서 `npm run local`을 실행합니다. 편집기와 웹 템플릿은 같은 릴리스를 사용하고 임포트 결과, GDScript 사전 컴파일 데이터, 웹 내보내기 결과를 새로 만듭니다. 릴리스 태그의 엔진 버전은 `4.8.0`이며 템플릿 폴더는 `4.8.stable.enhanced-<버전>`입니다.
+
+- SQLite 내장 정적 웹은 Web 프리셋의 GDExtension 지원을 끄고 사이드 모듈 요청 없이 DB가 열리는지 확인합니다.
+- 웹 확장 모듈을 쓰는 프로젝트는 dlink 템플릿을 사용합니다. 스레드 사용 여부에 따라 각각 검사합니다.
+- [gdx CLI](patches/gdx-cli.md)는 개발 중입니다. 데스크톱 디버그 빌드에서만 사용하는 모듈입니다. `GDX_ENGINE`에 해당 편집기 경로를 지정한 뒤 `node misc/gdx/test/run.mjs`를 실행합니다.
+
+바로가기: [0.3.5 부팅 개선](#-035--부팅-개선-멈춘-스플래시-없음-살아-있는-로딩-화면-창은-있던-자리에서-열림) · [0.3.3](#-033--수정-정적-웹-템플릿이-modulefsmodulegl-내보냄) · [0.3.2 SQLite 내장](#️-032--sqlite-를-웹-템플릿에-내장-dlink-사이드-모듈-없이) · [0.3.1](#-031--수정-웹-gdscript-사전-빌드-시작-오류-64비트에서-만든-바이트코드를-wasm32-가-읽음) · [0.3.0 사전 빌드](#-030--gdscript-사전-빌드-전-릴리스-탑재-웹-전부-emscripten-700-c-포함) · [패치 목록](#patches) · [English](#godot-enhanced--godot-48-with-a-live-boot-screen-no-frozen-splash-smaller-web-downloads-web-wasm-memory-patch-c-web-export-korean-ime-fix-and-verified-japanese-input)
 
 ### 🗄️ 0.3.10 — Static web export works: built-in SQLite no longer crashes, extensions dropped automatically
 
@@ -674,7 +694,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 - 템플릿 폴더: `4.7.2.stable` → **`4.7.2.stable.enhanced-0.2.0`**
 - 편집기는 자기 릴리스 템플릿으로만 내보냄; 공식 Godot·다른 릴리스 템플릿 안 씀
 - 적용: 내보내기 템플릿 찾기, 템플릿 관리자, C# 내보내기
-- 설치: 릴리스 템플릿 → `export_templates/4.7.2.stable.enhanced-<버전>/`
+- 설치: 릴리스 템플릿 → `export_templates/4.8.stable.enhanced-<버전>/`
 
 ### ✂️ 0.1.9 — C# iOS: GodotSharp 트리밍 동작, 바이너리 −63% (선택)
 
@@ -826,7 +846,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 - 전체 수치·조건: [BENCHMARKS.md](BENCHMARKS.md)
 
 - 측정: Windows, headless Chrome, debug·release 템플릿 동일 결과. 참고값: 공식 Godot 빈 GDScript 웹 = WASM 힙 55.4 MB
-- 버전: `<Godot>-<enhanced>` → `4.7.2-0.2.0`. 기준 파일 [`ENHANCED_VERSION`](ENHANCED_VERSION). 엔진 빌드 이름 `enhanced-0.2.0`
+- 버전: `<Godot>-<enhanced>` → `4.8.0-<enhanced>`. 기준 파일 [`ENHANCED_VERSION`](ENHANCED_VERSION). 엔진 빌드 이름 `enhanced-0.2.0`
 
 | 패치 | 플랫폼 | 해결하는 문제 |
 |---|---|---|
@@ -837,7 +857,7 @@ Godot 4.7.2 공식 소스에 패치를 더한 빌드입니다. 업스트림 커�
 
 ### 브랜치
 
-- `main` (기본 브랜치): 지원하는 최신 Godot 버전(현재 `4.7.2-stable`, `ed1daf0bf`) 위에 패치를 하나씩 커밋으로 올렸습니다.
+- `main`은 Godot `4.8-stable`에 Enhanced 변경을 적용한 브랜치입니다.
 - 버전 브랜치(예: `4.7`)는 이전 버전을 계속 고쳐야 할 때만 `main`에서 따로 만듭니다.
 - 업스트림 Godot은 `https://github.com/godotengine/godot.git`을 원격으로 추가해서 받습니다.
 - 업스트림 태그(`4.7.2-stable` 등)도 그대로 있습니다.
@@ -852,10 +872,10 @@ cd godot-enhanced
 # Windows 편집기 (MSVC)
 python -m SCons platform=windows target=editor arch=x86_64
 # 웹 내보내기 템플릿 (Emscripten)
-scons platform=web target=template_release
+scons platform=web target=template_release module_sqlite_enabled=yes
 ```
 
-가지고 있는 Godot 4.7.2 소스에 패치만 적용해도 됩니다. 세 패치를 모두 적용해도 되고, 필요한 것만 골라 적용해도 됩니다. 적용 순서는 상관없습니다(`4.7.2-stable`에서 `git apply`로 모든 조합을 확인했습니다).
+아래 패치 파일은 구버전 4.7.2 전용입니다. 4.8은 이 저장소의 소스로 빌드합니다. 세 패치를 모두 적용해도 되고, 필요한 것만 골라 적용해도 됩니다. 적용 순서는 상관없습니다(`4.7.2-stable`에서 `git apply`로 모든 조합을 확인했습니다).
 
 ```sh
 # 모두
@@ -885,17 +905,17 @@ git apply patches/godot-4.7.2-windows-ime-queued-key.patch
 
 ### 새 Godot 버전으로 옮기기
 
+공식 저장소를 `upstream`으로 등록하고 `NEXT_GODOT_TAG`에 다음 공식 안정판 태그를 지정합니다. 아래 명령으로 현재 기반 버전 이후의 변경을 비교하고 충돌을 먼저 확인합니다.
+
 ```sh
-git remote add upstream https://github.com/godotengine/godot.git
 git fetch upstream --tags
-git checkout -b <새 버전>-enhanced <새 버전>-stable
-git cherry-pick 4.7.2-stable..origin/main
+git merge-tree --write-tree --merge-base=4.8-stable "${NEXT_GODOT_TAG:?Set NEXT_GODOT_TAG first}" HEAD
 ```
 
 ### 상태
 
 - 공식 Godot 빌드가 아니며, 아직 업스트림에 제출하지 않았습니다.
-- Godot 4.7.2에서만 확인했습니다. 다른 버전에서는 검증하지 않았습니다.
+- 이전 버전의 성능 측정값은 4.8에서 다시 확인합니다.
 - 라이선스는 Godot과 같은 MIT입니다.
 - C# 웹 내보내기 출처: Raul Santos([godotengine/godot#106125](https://github.com/godotengine/godot/pull/106125)), ComplexRobot, Dom Finn.
 
