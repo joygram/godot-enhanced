@@ -82,3 +82,10 @@ Linux에서 일본어 입력을 확인하려면 [Mozc와 fcitx5 검증 안내](p
 ---
 
 Based on [Godot Engine](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34) · [License](LICENSE.txt) · [Third-party notices](COPYRIGHT.txt)
+
+## Search terms · 검색 키워드
+
+- **Web** — Godot Web export, WebAssembly (WASM), HTML5, SQLite, GDExtension, C# web export, 웹 내보내기, 웹 게임 로딩 최적화
+- **GDX** — Godot CLI, AI game testing, Claude Code, Codex, HTML to Godot UI, 게임 자동 테스트, HTML 시안 변환
+- **Input** — Godot Korean IME, Hangul input fix, 고도 엔진 한글 입력 패치, LineEdit·TextEdit 커서 오류, Linux Japanese IME, Mozc, 일본어 입력
+- **Desktop** — Windows, Linux, macOS, GDScript prebuild, Spine, Godot editor, 고도 엔진 편집기
