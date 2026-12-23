@@ -52,6 +52,8 @@ for pair in "godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.
 	ok=""
 	for try in 1 2 3 4; do
 		if gh release download "$tag" -R "$repo" -p "${pair%%:*}" -D "$work" --clobber 2>/dev/null; then ok=1; break; fi
+		# gh 로그인이 풀린 머신: 공개된 릴리스는 로그인 없이 받음
+		if curl -fsSL "https://github.com/$repo/releases/download/$tag/${pair%%:*}" -o "$work/${pair%%:*}" 2>/dev/null; then ok=1; break; fi
 		sleep 5 # 네트워크(TLS) 일시 오류 재시도
 	done
 	if [ -n "$ok" ]; then mv "$work/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:}"; else echo "  (없음: ${pair%%:*})"; fi
@@ -80,7 +82,24 @@ if [ -z "${NO_UPLOAD:-}" ]; then
 	gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" --draft -R "$repo" --target "$(git rev-parse HEAD)" \
 		--title "$(node misc/scripts/release_name.mjs dotnet-web title)" --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)" || true
 	# GitHub 접속이 간헐적으로 시간 초과 → 업로드는 여러 번 시도 (--clobber 라 다시 올려도 같음)
-	upload_retry() { local i; for i in 1 2 3 4 5 6; do gh release upload "$@" --clobber && return 0; echo "[release] 업로드 실패 ($i/6)" >&2; sleep 5; done; return 1; }
-upload_retry "$tag" -R "$repo" "$(node misc/scripts/release_name.mjs dotnet-web asset "$work/$name.zip")"
-	echo "✔ 올림: $tag/$name.zip"
+	# 로그인 만료(401)는 다시 해도 같음 → 바로 그만둠
+	upload_retry() {
+		local i
+		for i in 1 2 3 4 5 6; do
+			gh release upload "$@" --clobber && return 0
+			echo "[release] 업로드 실패 ($i/6)" >&2
+			gh api user --silent 2>&1 | grep -q "HTTP 401" && return 1
+			sleep 5
+		done
+		return 1
+	}
+	if upload_retry "$tag" -R "$repo" "$(node misc/scripts/release_name.mjs dotnet-web asset "$work/$name.zip")"; then
+		echo "✔ 올림: $tag/$name.zip"
+	elif [ -n "${JOB_DIR:-}" ]; then
+		# 빌드 에이전트의 GitHub 로그인이 풀렸어도 키트는 버리지 않음 → 요청한 PC 가 받아 올림 (release_all.mjs)
+		mv "$work/$name.zip" "$JOB_DIR/"
+		echo "⚠ 업로드 못 함 → 요청한 PC 로 돌려줌: $name.zip (이 머신에서 gh auth login 필요)"
+	else
+		exit 1
+	fi
 fi

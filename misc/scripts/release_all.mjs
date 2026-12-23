@@ -8,9 +8,10 @@
 // 세 릴리스는 같은 버전이어야 함: 편집기는 자기 버전 폴더(…enhanced-<버전>)에서만 템플릿을 찾음
 // 에이전트 = 별칭 linux·mac (~/.config/godot-enhanced/agents.json, 저장소에 내부망 주소 금지)
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseAsset } from "./release_name.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REPO = "joygram/godot-enhanced";
@@ -60,18 +61,28 @@ const steps = {
 				t === "template_release" ? "lto=full" : "lto=thin", ...(s ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc",
 				"--release", "dotnet-web"));
 			if (results.includes(false)) return false;
-			if (lin) results.push(remote("linux", "--test", "dotnet-kit"));
+			if (lin) results.push(remoteKit("linux", "linux-x86_64", "--test", "dotnet-kit"));
 		}
 		if (results.includes(false)) return false;
 		// mac: C# 편집기 arm64 → 키트
 		if (missing.some(has(".dotnet-web.macos-arm64.zip")))
-			results.push(remote("mac", "platform=macos", "arch=arm64", "target=editor", "module_mono_enabled=yes", "vulkan=no", "angle=no", ...flags, "--test", "dotnet-kit"));
+			results.push(remoteKit("mac", "macos-arm64", "platform=macos", "arch=arm64", "target=editor", "module_mono_enabled=yes", "vulkan=no", "angle=no", ...flags, "--test", "dotnet-kit"));
 		// windows(이 PC): C# 편집기 → 키트 (Git Bash 로 dotnet_kit.sh)
 		if (missing.some(has(".dotnet-web.windows-x86_64.zip"))) results.push(windowsKit());
 		return results.every(Boolean);
 	},
 };
 const tagOf = { editor: `editor-${version}`, web: `web-template-${version}`, csharp: `dotnet-web-${version}` };
+
+// 에이전트가 키트를 못 올리고 돌려줬으면 (GitHub 로그인 만료) 이 PC 가 올림
+function remoteKit(host, platform, ...args) {
+	const file = join(root, "bin", "remote", host, `godot-${version}-enhanced.dotnet-web.${platform}.zip`);
+	rmSync(file, { force: true });
+	if (!remote(host, ...args)) return false;
+	if (!existsSync(file)) return true;
+	console.log(`[release-all] ${host} 가 돌려준 키트를 이 PC 에서 올림`);
+	return spawnSync("gh", ["release", "upload", tagOf.csharp, "-R", REPO, releaseAsset("dotnet-web", file), "--clobber"], { stdio: "inherit" }).status === 0;
+}
 
 function windowsKit() {
 	if (process.platform !== "win32") { console.error("[release-all] windows 키트는 Windows PC 에서"); return false; }

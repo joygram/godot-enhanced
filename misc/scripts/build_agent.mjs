@@ -208,7 +208,7 @@ createServer(async (req, res) => {
 			checks[t] = c === 0 ? "pass" : "fail";
 			if (c !== 0) code = c;
 		}
-		for (const f of readdirSync(dir)) if (!files.includes(f) && /\.(png|json|txt)$/.test(f) && !["result.json", "log.txt", "meta.json"].includes(f)) files.push(f);
+		for (const f of readdirSync(dir)) if (!files.includes(f) && /\.(png|json|txt|zip)$/.test(f) && !["result.json", "log.txt", "meta.json"].includes(f)) files.push(f);
 		if (code === 0 && release) {
 			log.write(`\n[agent] ── 릴리스 ${release}\n`);
 			code = await step(`릴리스 ${release}`, () => sh(`JOB_DIR="${dir}" bash misc/scripts/agent_release.sh ${release}`, log));
