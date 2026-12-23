@@ -26,6 +26,11 @@ const tests = {
 		const before = readFileSync(design("list.tscn"), "utf8");
 		await importUi(project, design("list.html"));
 		assert.equal(readFileSync(design("list.tscn"), "utf8"), before);
+		// 엔진이 뽑은 번호가 하나라도 남으면 다음 날 만든 파일이 달라진다.
+		for (const file of ["list.tscn", "reward.tscn"]) {
+			const ids = [...readFileSync(design(file), "utf8").matchAll(/^\[(?:ext|sub)_resource .* id="([^"]+)"/gm)].map((match) => match[1]);
+			assert.deepEqual(ids.filter((id) => !/^(\d+|[a-z]+_\d+)$/.test(id)), []);
+		}
 	},
 	async "check keeps the record of the import"() {
 		const file = join(sessionsDir(project), "ui", "list", "result.json");

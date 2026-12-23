@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="1_w6h7b"]
+[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="1"]
 
 [sub_resource type="SurfaceFill" id="fill_1"]
 color = Color(0.0824, 0.102, 0.1412, 1)
@@ -44,32 +44,7 @@ corner_radius_top_right = 8.0
 corner_radius_bottom_right = 8.0
 corner_radius_bottom_left = 8.0
 
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_85pkn"]
-
-[sub_resource type="Animation" id="motion_9"]
-length = 0.001
-tracks/0/type = "bezier"
-tracks/0/imported = false
-tracks/0/enabled = true
-tracks/0/path = NodePath(".:offset_transform_scale:x")
-tracks/0/interp = 1
-tracks/0/loop_wrap = true
-tracks/0/keys = {
-"handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
-"times": PackedFloat32Array(0, 0.001)
-}
-tracks/1/type = "bezier"
-tracks/1/imported = false
-tracks/1/enabled = true
-tracks/1/path = NodePath(".:offset_transform_scale:y")
-tracks/1/interp = 1
-tracks/1/loop_wrap = true
-tracks/1/keys = {
-"handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
-"times": PackedFloat32Array(0, 0.001)
-}
+[sub_resource type="StyleBoxEmpty" id="empty_8"]
 
 [sub_resource type="Animation" id="motion_10"]
 length = 0.001
@@ -81,7 +56,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -92,19 +67,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_8"]
-_data = {
-&"down": SubResource("motion_9"),
-&"up": SubResource("motion_10")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bm4yo"]
-
-[sub_resource type="Animation" id="motion_12"]
+[sub_resource type="Animation" id="motion_11"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -114,7 +81,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -125,8 +92,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_9"]
+_data = {
+&"down": SubResource("motion_10"),
+&"up": SubResource("motion_11")
 }
 
 [sub_resource type="Animation" id="motion_13"]
@@ -139,7 +112,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -150,19 +123,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_11"]
-_data = {
-&"down": SubResource("motion_12"),
-&"up": SubResource("motion_13")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_jv8k1"]
-
-[sub_resource type="Animation" id="motion_15"]
+[sub_resource type="Animation" id="motion_14"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -172,7 +137,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -183,8 +148,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_12"]
+_data = {
+&"down": SubResource("motion_13"),
+&"up": SubResource("motion_14")
 }
 
 [sub_resource type="Animation" id="motion_16"]
@@ -197,7 +168,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -208,19 +179,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_14"]
-_data = {
-&"down": SubResource("motion_15"),
-&"up": SubResource("motion_16")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_1l8m2"]
-
-[sub_resource type="Animation" id="motion_18"]
+[sub_resource type="Animation" id="motion_17"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -230,7 +193,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -241,8 +204,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_15"]
+_data = {
+&"down": SubResource("motion_16"),
+&"up": SubResource("motion_17")
 }
 
 [sub_resource type="Animation" id="motion_19"]
@@ -255,7 +224,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -266,19 +235,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_17"]
-_data = {
-&"down": SubResource("motion_18"),
-&"up": SubResource("motion_19")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_56e3t"]
-
-[sub_resource type="Animation" id="motion_21"]
+[sub_resource type="Animation" id="motion_20"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -288,7 +249,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -299,8 +260,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_18"]
+_data = {
+&"down": SubResource("motion_19"),
+&"up": SubResource("motion_20")
 }
 
 [sub_resource type="Animation" id="motion_22"]
@@ -313,7 +280,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -324,19 +291,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_20"]
-_data = {
-&"down": SubResource("motion_21"),
-&"up": SubResource("motion_22")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_fw0qq"]
-
-[sub_resource type="Animation" id="motion_24"]
+[sub_resource type="Animation" id="motion_23"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -346,7 +305,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -357,8 +316,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_21"]
+_data = {
+&"down": SubResource("motion_22"),
+&"up": SubResource("motion_23")
 }
 
 [sub_resource type="Animation" id="motion_25"]
@@ -371,7 +336,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -382,19 +347,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_23"]
-_data = {
-&"down": SubResource("motion_24"),
-&"up": SubResource("motion_25")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_cda4v"]
-
-[sub_resource type="Animation" id="motion_27"]
+[sub_resource type="Animation" id="motion_26"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -404,7 +361,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -415,8 +372,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_24"]
+_data = {
+&"down": SubResource("motion_25"),
+&"up": SubResource("motion_26")
 }
 
 [sub_resource type="Animation" id="motion_28"]
@@ -429,7 +392,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -440,19 +403,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_26"]
-_data = {
-&"down": SubResource("motion_27"),
-&"up": SubResource("motion_28")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_g78w0"]
-
-[sub_resource type="Animation" id="motion_30"]
+[sub_resource type="Animation" id="motion_29"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -462,7 +417,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -473,8 +428,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_27"]
+_data = {
+&"down": SubResource("motion_28"),
+&"up": SubResource("motion_29")
 }
 
 [sub_resource type="Animation" id="motion_31"]
@@ -487,7 +448,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -498,19 +459,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_29"]
-_data = {
-&"down": SubResource("motion_30"),
-&"up": SubResource("motion_31")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5ykbg"]
-
-[sub_resource type="Animation" id="motion_33"]
+[sub_resource type="Animation" id="motion_32"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -520,7 +473,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -531,8 +484,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_30"]
+_data = {
+&"down": SubResource("motion_31"),
+&"up": SubResource("motion_32")
 }
 
 [sub_resource type="Animation" id="motion_34"]
@@ -545,7 +504,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -556,19 +515,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_32"]
-_data = {
-&"down": SubResource("motion_33"),
-&"up": SubResource("motion_34")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_p4dmp"]
-
-[sub_resource type="Animation" id="motion_36"]
+[sub_resource type="Animation" id="motion_35"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -578,7 +529,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -589,8 +540,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_33"]
+_data = {
+&"down": SubResource("motion_34"),
+&"up": SubResource("motion_35")
 }
 
 [sub_resource type="Animation" id="motion_37"]
@@ -603,7 +560,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -614,19 +571,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_35"]
-_data = {
-&"down": SubResource("motion_36"),
-&"up": SubResource("motion_37")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_nq6gm"]
-
-[sub_resource type="Animation" id="motion_39"]
+[sub_resource type="Animation" id="motion_38"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -636,7 +585,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -647,8 +596,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_36"]
+_data = {
+&"down": SubResource("motion_37"),
+&"up": SubResource("motion_38")
 }
 
 [sub_resource type="Animation" id="motion_40"]
@@ -661,7 +616,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -672,19 +627,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_38"]
-_data = {
-&"down": SubResource("motion_39"),
-&"up": SubResource("motion_40")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bggm7"]
-
-[sub_resource type="Animation" id="motion_42"]
+[sub_resource type="Animation" id="motion_41"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -694,7 +641,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -705,8 +652,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_39"]
+_data = {
+&"down": SubResource("motion_40"),
+&"up": SubResource("motion_41")
 }
 
 [sub_resource type="Animation" id="motion_43"]
@@ -719,7 +672,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -730,19 +683,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_41"]
-_data = {
-&"down": SubResource("motion_42"),
-&"up": SubResource("motion_43")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_qsfuy"]
-
-[sub_resource type="Animation" id="motion_45"]
+[sub_resource type="Animation" id="motion_44"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -752,7 +697,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -763,8 +708,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_42"]
+_data = {
+&"down": SubResource("motion_43"),
+&"up": SubResource("motion_44")
 }
 
 [sub_resource type="Animation" id="motion_46"]
@@ -777,7 +728,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -788,19 +739,11 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_44"]
-_data = {
-&"down": SubResource("motion_45"),
-&"up": SubResource("motion_46")
-}
-
-[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_oghle"]
-
-[sub_resource type="Animation" id="motion_48"]
+[sub_resource type="Animation" id="motion_47"]
 length = 0.001
 tracks/0/type = "bezier"
 tracks/0/imported = false
@@ -810,7 +753,7 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
 tracks/1/type = "bezier"
@@ -821,8 +764,14 @@ tracks/1/interp = 1
 tracks/1/loop_wrap = true
 tracks/1/keys = {
 "handle_modes": PackedInt32Array(0, 0),
-"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_45"]
+_data = {
+&"down": SubResource("motion_46"),
+&"up": SubResource("motion_47")
 }
 
 [sub_resource type="Animation" id="motion_49"]
@@ -835,6 +784,31 @@ tracks/0/interp = 1
 tracks/0/loop_wrap = true
 tracks/0/keys = {
 "handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_50"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
 "points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
 "times": PackedFloat32Array(0, 0.001)
 }
@@ -850,10 +824,10 @@ tracks/1/keys = {
 "times": PackedFloat32Array(0, 0.001)
 }
 
-[sub_resource type="AnimationLibrary" id="motions_47"]
+[sub_resource type="AnimationLibrary" id="motions_48"]
 _data = {
-&"down": SubResource("motion_48"),
-&"up": SubResource("motion_49")
+&"down": SubResource("motion_49"),
+&"up": SubResource("motion_50")
 }
 
 [node name="List" type="PanelContainer" unique_id=1]
@@ -865,7 +839,7 @@ mouse_filter = 2
 theme_override_styles/panel = SubResource("surface_2")
 metadata/gdx_id = "list"
 metadata/gdx_ui = {
-"hash": "e69616031e0ad8320b70de55fba4d315faf2422476227aa2f3cc0233deb3d748",
+"hash": "49cfb25a3141f62156dece1a35ae933c4c0786a06303ba548dc342a6b1056e8a",
 "source": "res://ui/list.html"
 }
 
@@ -879,7 +853,7 @@ layout_mode = 2
 size_flags_vertical = 1
 theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_constants/line_spacing = -2
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 18
 theme_override_styles/normal = SubResource("surface_3")
 text = "Rooms"
@@ -923,19 +897,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_85pkn")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Gate"
 metadata/gdx_id = "list.1"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1" unique_id=9]
-libraries/ = SubResource("motions_8")
+libraries/ = SubResource("motions_9")
 
 [node name="List22" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=10]
 custom_minimum_size = Vector2(0, 64)
@@ -948,19 +922,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_bm4yo")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Stairs"
 metadata/gdx_id = "list.2"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List22" unique_id=11]
-libraries/ = SubResource("motions_11")
+libraries/ = SubResource("motions_12")
 
 [node name="List3" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=12]
 custom_minimum_size = Vector2(0, 64)
@@ -973,19 +947,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_jv8k1")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Well"
 metadata/gdx_id = "list.3"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List3" unique_id=13]
-libraries/ = SubResource("motions_14")
+libraries/ = SubResource("motions_15")
 
 [node name="List4" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=14]
 custom_minimum_size = Vector2(0, 64)
@@ -998,19 +972,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_1l8m2")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Armory"
 metadata/gdx_id = "list.4"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List4" unique_id=15]
-libraries/ = SubResource("motions_17")
+libraries/ = SubResource("motions_18")
 
 [node name="List5" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=16]
 custom_minimum_size = Vector2(0, 64)
@@ -1023,19 +997,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_56e3t")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Chapel"
 metadata/gdx_id = "list.5"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List5" unique_id=17]
-libraries/ = SubResource("motions_20")
+libraries/ = SubResource("motions_21")
 
 [node name="List6" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=18]
 custom_minimum_size = Vector2(0, 64)
@@ -1048,19 +1022,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_fw0qq")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Kitchen"
 metadata/gdx_id = "list.6"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List6" unique_id=19]
-libraries/ = SubResource("motions_23")
+libraries/ = SubResource("motions_24")
 
 [node name="List7" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=20]
 custom_minimum_size = Vector2(0, 64)
@@ -1073,19 +1047,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_cda4v")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Cellar"
 metadata/gdx_id = "list.7"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List7" unique_id=21]
-libraries/ = SubResource("motions_26")
+libraries/ = SubResource("motions_27")
 
 [node name="List8" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=22]
 custom_minimum_size = Vector2(0, 64)
@@ -1098,19 +1072,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_g78w0")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Garden"
 metadata/gdx_id = "list.8"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List8" unique_id=23]
-libraries/ = SubResource("motions_29")
+libraries/ = SubResource("motions_30")
 
 [node name="List9" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=24]
 custom_minimum_size = Vector2(0, 64)
@@ -1123,19 +1097,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_5ykbg")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Library"
 metadata/gdx_id = "list.9"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List9" unique_id=25]
-libraries/ = SubResource("motions_32")
+libraries/ = SubResource("motions_33")
 
 [node name="List10" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=26]
 custom_minimum_size = Vector2(0, 64)
@@ -1148,19 +1122,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_p4dmp")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Throne"
 metadata/gdx_id = "list.10"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List10" unique_id=27]
-libraries/ = SubResource("motions_35")
+libraries/ = SubResource("motions_36")
 
 [node name="List11" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=28]
 custom_minimum_size = Vector2(0, 64)
@@ -1173,19 +1147,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_nq6gm")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Tower"
 metadata/gdx_id = "list.11"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List11" unique_id=29]
-libraries/ = SubResource("motions_38")
+libraries/ = SubResource("motions_39")
 
 [node name="List12" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=30]
 custom_minimum_size = Vector2(0, 64)
@@ -1198,19 +1172,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_bggm7")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Roof"
 metadata/gdx_id = "list.12"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List12" unique_id=31]
-libraries/ = SubResource("motions_41")
+libraries/ = SubResource("motions_42")
 
 [node name="List13" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=32]
 custom_minimum_size = Vector2(0, 64)
@@ -1223,19 +1197,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_qsfuy")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Bridge"
 metadata/gdx_id = "list.13"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List13" unique_id=33]
-libraries/ = SubResource("motions_44")
+libraries/ = SubResource("motions_45")
 
 [node name="List14" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=34]
 custom_minimum_size = Vector2(0, 64)
@@ -1248,19 +1222,19 @@ theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
 theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
-theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_fonts/font = ExtResource("1")
 theme_override_font_sizes/font_size = 14
 theme_override_styles/normal = SubResource("surface_7")
 theme_override_styles/pressed = SubResource("surface_7")
 theme_override_styles/hover = SubResource("surface_7")
 theme_override_styles/hover_pressed = SubResource("surface_7")
 theme_override_styles/disabled = SubResource("surface_7")
-theme_override_styles/focus = SubResource("StyleBoxEmpty_oghle")
+theme_override_styles/focus = SubResource("empty_8")
 text = "Vault"
 metadata/gdx_id = "list.14"
 
 [node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List14" unique_id=35]
-libraries/ = SubResource("motions_47")
+libraries/ = SubResource("motions_48")
 
 [connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1/Press" method="play" binds= [&"down"]]
 [connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1/Press" method="play" binds= [&"up"]]
