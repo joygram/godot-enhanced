@@ -103,7 +103,8 @@ const scons = (args) => run(PY, ["-m", "SCons", `platform=${plat}`, ...args.list
 function inEmsdk(args) {
 	// emsdk 환경을 올린 셸에서 scons
 	const line = `${PY} -m SCons ${args.join(" ")} -j${jobs}`;
-	return WIN ? run("cmd", ["/c", `call "${join(EMSDK, "emsdk_env.bat")}" >nul && ${line}`], { shell: false, windowsVerbatimArguments: true })
+	// Git Bash 에서 실행하면 MSYSTEM 때문에 emsdk 가 PATH 를 /c/... 로 적어 emcc 를 못 찾음 → 비움
+	return WIN ? run("cmd", ["/c", `set "MSYSTEM=" & call "${join(EMSDK, "emsdk_env.bat")}" >nul && ${line}`], { shell: false, windowsVerbatimArguments: true })
 		: run("bash", ["-c", `source '${join(EMSDK, "emsdk_env.sh")}' >/dev/null && ${line}`]);
 }
 function editorPath(mono) {

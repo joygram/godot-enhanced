@@ -1,4 +1,4 @@
-# GDX for Godot Enhanced 1.0.0
+# GDX for Godot Enhanced 1.0.1
 
 [Home](README.md) · [Play](#play) · [Design](#design) · [Agents](#agents) · [한국어 실습](#한국어-실습)
 

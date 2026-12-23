@@ -5,7 +5,8 @@
 # 결과: $JOB_DIR/web-memory.json, web-memory.png
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
-root=$(pwd)
+# Windows Git Bash 는 /d/... 로 답해 편집기가 템플릿을 못 찾음 → D:/... 로
+root=$(pwd -W 2>/dev/null || pwd)
 editor=$(ls -t bin/godot.*editor* 2>/dev/null | grep -v '\.\(zip\|o\|a\)$' | head -1 || true)
 template=$(ls -t bin/godot.web.template_release.wasm32.nothreads.zip 2>/dev/null | head -1 || true)
 [ -n "$editor" ] || { echo "✘ 에디터 없음 (target=editor 먼저 빌드)"; exit 1; }

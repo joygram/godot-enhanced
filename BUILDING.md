@@ -55,8 +55,8 @@ npm run build          # 이 PC 용 편집기 (환경 확인 → 빠진 도구 �
 
 - 빌드 도구 = SCons. `scons platform=<windows|linuxbsd|macos|web> target=<editor|template_release|template_debug>`
 - 편집기 플래그: `accesskit=no debug_symbols=no` + macOS `vulkan=no angle=no`, Windows `d3d12=no`
-- 버전 = `version.py`(Godot 4.8) + `ENHANCED_VERSION` → `4.8.stable.enhanced-1.0.0`
-- 편집기는 자기 버전 폴더에서만 템플릿 찾음 → `export_templates/4.8.stable.enhanced-1.0.0/`
+- 버전 = `version.py`(Godot 4.8) + `ENHANCED_VERSION` → `4.8.stable.enhanced-1.0.1`
+- 편집기는 자기 버전 폴더에서만 템플릿 찾음 → `export_templates/4.8.stable.enhanced-1.0.1/`
 - 버전 올린 뒤 이전 버전이 박히면 → `bin/obj` 지우고 다시 빌드
 
 웹 템플릿 4종:
