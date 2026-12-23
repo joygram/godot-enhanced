@@ -1,22 +1,31 @@
-# Godot Enhanced
+<p align="center">
+  <img src="enhanced/deuki.png" width="108" alt="Deuki · 득이">
+  &nbsp;&nbsp;&nbsp;
+  <img src="misc/logo/icon.svg" width="108" alt="Godot Engine">
+</p>
 
-**Play a running Godot game from the terminal. Turn HTML designs into native Godot scenes.**
+<h1 align="center">Godot Enhanced</h1>
 
-[한국어 안내](#한국어-안내) · [GDX manual](GDX.md) · [Build from source](BUILDING.md) · [한글 입력 패치](#한글-입력-패치) · [Downloads](https://github.com/joygram/godot-enhanced/releases) · [Performance](PERFORMANCE-1.0.0.md) · [Release history](ENHANCED_HISTORY.md)
+<p align="center"><b>Build native Godot UI from HTML. Playtest the running game from your terminal.</b><br>
+HTML 시안을 Godot 씬으로 만들고, 터미널에서 실제 게임을 조작해 보세요.</p>
+
+<p align="center"><a href="#why-godot-enhanced">English</a> · <a href="#한국어-안내">한국어</a> · <a href="GDX.md">GDX manual</a> · <a href="#install">Install</a> · <a href="BUILDING.md">Build from source</a> · <a href="ENHANCED_HISTORY.md">Release history</a></p>
+
+## Why Godot Enhanced?
+
+A quest button looks right in the mockup, but tapping it in the game does nothing. With **GDX**, you can inspect the live Godot controls, replay the tap and capture what changed. Developers, Claude Code and Codex can all repeat the same steps.
+
+| Start with | What Enhanced adds |
+| --- | --- |
+| [A screen design](#from-a-screen-design-to-a-playable-test) | Compare layouts at phone sizes and import editable Godot controls. |
+| [A playable game](#first-session) | Inspect the scene tree, send input and save screenshots from one CLI session. |
+| [A web release](#export-a-web-game) | Choose from four WebAssembly templates, including static builds with SQLite. |
+| [A slow startup](#performance-on-one-rpg2d-project) | Precompile eligible GDScript at export and keep the loading window responsive. |
+
+**RPG2D median startup time** fell **11.8% on Windows** and **4.7% in Chrome** from Enhanced 0.3.10 to 1.0.0. The [benchmark](PERFORMANCE-1.0.0.md) also spans a Godot upgrade from 4.7.2 to 4.8.
 
 > **Enhanced 1.0.0 · Godot 4.8 stable**
 > [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0)
-
-## Export a web game
-
-Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes SQLite.
-
-| Web preset | Threads on | Threads off |
-| --- | --- | --- |
-| Built-in modules | `wasm32.zip` | `wasm32.nothreads.zip` |
-| GDExtension support | `wasm32.dlink.zip` | `wasm32.nothreads.dlink.zip` |
-
-The table shows the end of each filename. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
 ## What can you build with GDX?
 
@@ -34,7 +43,14 @@ The table shows the end of each filename. Use the single-threaded option when th
 3. Generate a native scene with `gdx ui import`. Preview scrolling, presses and transitions with `gdx ui play`.
 4. Connect game logic and repeat the player journey with `gdx tap`, `wait` and `shot`. [Follow the UI walkthrough](GDX.md#screen-workflow).
 
-**Agent setup** — The editor installer exposes `play-godot-game` and `make-godot-ui` to detected Claude Code and Codex installations. [Check locations and manual setup](GDX.md#agents).
+## GDX skills for Claude Code and Codex
+
+The editor installer registers two skills for detected agents. Run `gdx skill list` to check availability. [Registration paths and manual setup](GDX.md#agents)
+
+| Skill | Example request |
+| --- | --- |
+| `play-godot-game` | “Open the quest log, tap Accept and capture the screen and errors if the log stays open.” |
+| `make-godot-ui` | “Compare this HTML quest panel at two phone widths, import it as a scene and check scrolling.” |
 
 ## First session
 
@@ -67,10 +83,10 @@ For web exports, use `npm run local` to build and install the editor with all fo
 
 ## Performance on one RPG2D project
 
-| Median startup | Enhanced 0.3.10 | Enhanced 1.0.0 |
-| --- | ---: | ---: |
-| Local Chrome web build | 7.230 s | 6.893 s |
-| Windows editor running the game | 22.284 s | 19.652 s |
+| Median startup | Enhanced 0.3.10 | Enhanced 1.0.0 | Change |
+| --- | ---: | ---: | ---: |
+| Local Chrome web build | 7.230 s | 6.893 s | **−4.7%** |
+| Windows editor running the game | 22.284 s | 19.652 s | **−11.8%** |
 
 Each version ran three times per target. Windows rendering held near 32 FPS. The headless script test varied by platform, including a 2.5% increase in update time on Linux x64. [See the workload, raw startup samples and limitations](PERFORMANCE-1.0.0.md).
 
@@ -87,9 +103,33 @@ Each version ran three times per target. Windows rendering held near 32 FPS. The
 
 **Release scope** — The 1.0.0 editor and GDScript web templates ship separately from the .NET kits. Historical measurements apply to the versions listed in the archive.
 
+## Export a web game
+
+Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes SQLite.
+
+| Web preset | Threads on | Threads off |
+| --- | --- | --- |
+| Built-in modules | `wasm32.zip` | `wasm32.nothreads.zip` |
+| GDExtension support | `wasm32.dlink.zip` | `wasm32.nothreads.dlink.zip` |
+
+The table shows the end of each filename. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
+
 ## 한국어 안내
 
-**GDX로 실행 중인 게임을 조작하고, HTML 시안을 Godot 씬으로 변환할 수 있어요.**
+**왜 Godot Enhanced를 쓰나요?** 퀘스트 수락 버튼이 시안대로 보이는데 눌러도 반응이 없다면, GDX로 실행 중인 게임의 버튼 위치를 찾고 탭 전후의 화면과 오류를 비교할 수 있어요. 개발자와 에이전트가 같은 명령으로 문제를 재현할 수 있어요.
+
+### RPG2D에서 측정한 시작 시간
+
+| 실행 환경 | Enhanced 0.3.10 | Enhanced 1.0.0 | 단축률 |
+| --- | ---: | ---: | ---: |
+| Windows 편집기에서 게임 실행 | 22.284초 | 19.652초 | **11.8%** |
+| 로컬 Chrome 웹 빌드 | 7.230초 | 6.893초 | **4.7%** |
+
+한 프로젝트에서 환경별로 세 번씩 실행한 중앙값이에요. Godot도 4.7.2에서 4.8로 바뀌어 GDX만의 효과는 분리할 수 없어요. Windows 렌더링은 약 32 FPS로 비슷했고 Linux x64 헤드리스 테스트의 스크립트 업데이트 시간은 2.5% 늘었어요. [측정 조건과 원본 기록](PERFORMANCE-1.0.0.md)
+
+### 엔진 기능과 GDX 활용
+
+내보낼 때 지원되는 GDScript를 미리 컴파일하고, 로딩 중에도 창이 입력에 반응하도록 해요. UI에는 `StyleBoxLayered`로 채움과 그림자를 겹치고, 캐릭터에는 내장 Spine 모듈로 뼈대 애니메이션을 적용할 수 있어요. [한글 입력 패치](#한글-입력-패치)도 포함돼요.
 
 [한글 실습 매뉴얼](GDX.md#한국어-실습) · [플랫폼별 성능 비교](PERFORMANCE-1.0.0.md) · [소스 빌드](BUILDING.md) · [기존 설치법과 변경 이력](ENHANCED_HISTORY.md#한국어-안내)
 
@@ -108,6 +148,10 @@ Each version ran three times per target. Windows rendering held near 32 FPS. The
 - **make-godot-ui** — HTML 시안 제작, 해상도별 비교, Godot 씬 생성, 실제 조작 검수
 
 [버튼 하나로 배우는 UI 제작 과정](GDX.md#ui-제작-과정)에서 화면 설계부터 게임 연결까지 따라 할 수 있어요.
+
+### 첫 실행
+
+Node.js 22 이상과 [GDX 포함 편집기](#install)를 설치하고 메인 씬이 있는 프로젝트 폴더에서 [첫 실행 예제](#first-session)를 따라 하세요. 데스크톱 디버그 빌드에서 게임을 조작할 수 있고, HTML 변환에는 Chrome이나 Edge가 필요해요.
 
 ### 한글 입력 패치
 
