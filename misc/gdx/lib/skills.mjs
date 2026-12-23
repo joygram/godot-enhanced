@@ -27,8 +27,16 @@ function repositoryRoot(from) {
 	return from;
 }
 
-// options: user = 이 컴퓨터의 모든 프로젝트, agents = ["claude", "codex"]. 쓴 파일 목록을 돌려준다.
+export function foundAgents() {
+	const homes = { claude: [".claude"], codex: [".codex", ".agents"] };
+	return Object.keys(AGENTS).filter((agent) => homes[agent].some((dir) => existsSync(join(homedir(), dir))));
+}
+
+// options: user = 이 컴퓨터의 모든 프로젝트, agents = ["claude", "codex"], command = gdx.mjs 의 실제 경로.
+// 쓴 파일 목록을 돌려준다.
 export function installSkills(project, options = {}) {
+	// 새 명령은 이미 켜진 터미널의 PATH 에 없다. 저장소에 올라가는 파일에는 이 컴퓨터의 경로를 적지 않는다.
+	const fallback = options.command ? `If the \`gdx\` command is not found, use \`node "${options.command.replaceAll("\\", "/")}"\` in its place.\n` : "";
 	const root = options.user ? homedir() : repositoryRoot(project);
 	const files = [];
 	for (const agent of options.agents ?? Object.keys(AGENTS)) {
@@ -38,7 +46,7 @@ export function installSkills(project, options = {}) {
 			if (existsSync(file) && !readFileSync(file, "utf8").includes(MARK)) {
 				throw new GdxError("failed", `not written by gdx, left as it is: ${file}`);
 			}
-			files.push({ file, text: `---\nname: ${name}\ndescription: ${description}\n---\n\n${MARK}\n\nRun \`gdx skill show ${name}\` and follow its output. It always matches the installed engine.\n` });
+			files.push({ file, text: `---\nname: ${name}\ndescription: ${description}\n---\n\n${MARK}\n\nRun \`gdx skill show ${name}\` and follow its output. It always matches the installed engine.\n${fallback}` });
 		}
 	}
 	// 전부 확인한 뒤에 쓴다. 중간에 막혀 반만 설치되는 일이 없다.

@@ -64,7 +64,11 @@ install_editor() {
 	if [ "$os" = macos ]; then exe="$dir/Godot.app/Contents/MacOS/Godot"; else exe="$dir/godot.linuxbsd.editor.$arch"; fi
 	chmod +x "$exe"
 	link "$exe"
-	if [ -f "$dir/gdx/gdx.mjs" ]; then chmod +x "$dir/gdx/gdx.mjs"; ln -sf "$dir/gdx/gdx.mjs" "$BIN/gdx"; fi # needs Node 18+
+	# gdx command + skills for Claude Code and Codex
+	if [ -f "$dir/gdx/gdx.mjs" ]; then
+		if command -v node >/dev/null; then node "$dir/gdx/gdx.mjs" setup --bin "$BIN" || say "gdx setup failed"
+		else say "gdx needs Node 18+. Install it, then run this installer again."; fi
+	fi
 	# Web export templates (GDScript): threads / nothreads × static / dlink
 	local wtag; wtag=$(latest web-template- "godot.web.template_release.wasm32.zip")
 	local tdir; tdir=$(template_dir "$exe")

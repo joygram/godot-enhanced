@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
-import { dirname, join, relative } from "node:path";
+import { delimiter, dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, sessionDir, start, stop } from "../lib/session.mjs";
 
@@ -113,6 +113,22 @@ const tests = {
 		assert.equal(gdx("install").status, 1);
 		assert.equal(readFileSync(own, "utf8"), "mine");
 		assert.equal(gdx("install", "--agent", "codex").status, 0);
+	},
+	async "setup exposes gdx to the agents of this computer"() {
+		// 진짜 홈 폴더를 건드리지 않도록 가짜 홈에서 확인.
+		const home = join(sessionDir(project, name), "home");
+		const bin = join(home, "bin");
+		mkdirSync(join(home, ".codex"), { recursive: true });
+		const env = { ...process.env, USERPROFILE: home, HOME: home };
+		const done = spawnSync(process.execPath, [join(here, "..", "gdx.mjs"), "setup", "--bin", bin], { env, encoding: "utf8" });
+		assert.equal(done.status, 0, done.stderr);
+		assert.ok(!existsSync(join(home, ".claude"))); // 없는 에이전트의 폴더는 만들지 않는다.
+		const stub = readFileSync(join(home, ".agents", "skills", "play-godot-game", "SKILL.md"), "utf8");
+		const [, script] = /node "(.+?)"/.exec(stub);
+		assert.match(spawnSync(process.execPath, [script, "skill", "show", "play-godot-game"], { encoding: "utf8" }).stdout, /## Work order/);
+		const [shell, args] = process.platform === "win32" ? ["cmd", ["/c", "gdx", "--help"]] : ["sh", ["-c", "gdx --help"]];
+		const PATH = `${bin}${delimiter}${process.env.PATH}`;
+		assert.match(spawnSync(shell, args, { env: { ...env, PATH, Path: PATH }, encoding: "utf8" }).stdout, /AI agents/);
 	},
 	async "command line"() {
 		assert.match(cli("tree", "--controls").stdout, /Add \[Button\] id:add/);

@@ -563,6 +563,9 @@ void Main::print_help(const char *p_binary) {
 
 	print_help_title("Usage");
 	OS::get_singleton()->print("  %s \u001b[96m[options] [path to \"project.godot\" file]\u001b[0m\n", p_binary);
+#ifdef MODULE_GDX_ENABLED
+	OS::get_singleton()->print("  \u001b[96mgdx --help\u001b[0m  Run a game, take pictures, press buttons and read values (people and AI agents).\n");
+#endif
 
 #if defined(TOOLS_ENABLED)
 	print_help_title("Option legend (this build = editor)");
