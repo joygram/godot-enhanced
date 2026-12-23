@@ -7,6 +7,21 @@ description: Migrate existing Godot scenes to GDX UI, audit themes and layouts, 
 
 Use the project’s Godot Enhanced build and Node 22+. HTML design workflows also need Chrome or Edge.
 
+## Default theme structure for every UI task
+
+Apply this structure automatically when creating, migrating or changing UI. Start by mapping the project's existing owners. For new work, establish missing responsibilities in the project's own theme and test files as needed. Reuse equivalents and keep unrelated screens untouched.
+
+| Owner | What belongs there |
+| --- | --- |
+| Design tokens | Shared colors, font families and sizes, spacing and dimensions, including locale-specific values |
+| Component roles | Map each component and its normal, focused, hovered, pressed and disabled states to tokens, artwork and motion |
+| Frames | Source texture, region, stretch bands, repeat modes, tint, outsets and content margins |
+| Motion | Reusable press curves and scene-owned transitions, with cancellation, restoration and existing animation ownership |
+| Scene integration | Theme creation and refresh, dynamic controls, local overrides, layout, data bindings, focus and input |
+| Validation | Representative states, reference captures, locales, viewport sizes, required image IDs and touch rules |
+
+Keep a single owner for each value. For a new theme, define shared roles before composing individual screens. For an existing game, preserve its appearance and behavior unless a redesign was requested. Never apply a sample kit globally or resize all controls to silence warnings. Finish every workflow with **Verify in game**.
+
 ## Choose the source before editing
 
 - Existing Godot scenes, theme integration, or a request to "convert to GDX UI" → **Migrate an existing game**. Preserve the current appearance by default. If regressions already exist, use the last accepted revision and inspect the Git diff.
@@ -18,7 +33,7 @@ Use the project’s Godot Enhanced build and Node 22+. HTML design workflows als
 1. Inventory the theme owner, resource registry, scene-local themes, overrides, CanvasLayers, embedded Windows, and dynamically created controls. Keep authored scenes, data bindings, signals, animation tracks and input regions. Never regenerate an existing game scene from an HTML sample.
 2. Capture the accepted UI before editing. Record viewport, scale, locale, data, focus, scroll and animation state. Include narrow layouts, long translations, pressed/disabled controls and populated popups before and after expansion. Keep the same fixtures for verification.
 3. Run `gdx ui frames ui/frames.gd` once in an existing project directory. If the project already has a helper, compare it with the current bundle and merge updates in place, preserving project edits. With `const Frames := preload("res://ui/frames.gd")`, assign `host.theme = Frames.compose(original, null)` where the original theme is constructed or refreshed. Always start from the original. Use `Frames.texture(box)` for image inspection. Rebind cached surfaces after a switch. Inspect independent theme owners separately.
-4. Keep one source for each design decision. Reuse the project’s existing files and conventions. Keep colors, typography, spacing and sizes in shared tokens. Map component roles and states to those tokens, image frames and optional motion. Keep scene geometry and content in the scene. Keep locale and input checks in test rules. Avoid a second set of hardcoded defaults.
+4. Reapply the theme twice and switch back to the original. Check cached surfaces, dynamically added buttons and popup owners for stale resources or duplicate motion bindings.
 5. Inspect `Frames.audit(original, host.theme)`. Report preserved native states separately. Compare rendered frame pixels at actual sizes, including small and partially tiled cases. For differences, correct the converter and rerun. Never substitute sample art, silently drop unsupported states or force a global minimum size.
 6. Run **Verify in game**. Compare screenshots of complete scenes with the baseline, including glyph size, baseline, icon alignment, cropping, spacing and popup visibility. Exercise taps, focus, scrolling, dismissal and theme switching. Report frame coverage, visual differences and unresolved issues separately. A frame count alone cannot establish visual equivalence.
 

@@ -105,6 +105,8 @@ const tests = {
 			const stub = readFileSync(join(repo, folder, "skills", "play-godot-game", "SKILL.md"), "utf8");
 			assert.match(stub, /^---\nname: play-godot-game\ndescription: .+\n---\n/);
 			assert.match(stub, /gdx skill show play-godot-game/);
+			const ui = readFileSync(join(repo, folder, "skills", "make-godot-ui", "SKILL.md"), "utf8");
+			assert.match(ui, /gdx skill show make-godot-ui/);
 		}
 		assert.match(gdx("show", "play-godot-game").stdout, /## Work order/);
 		assert.equal(gdx("show", "../lib").status, 2);
@@ -126,6 +128,16 @@ const tests = {
 		const stub = readFileSync(join(home, ".agents", "skills", "play-godot-game", "SKILL.md"), "utf8");
 		const [, script] = /node "(.+?)"/.exec(stub);
 		assert.match(spawnSync(process.execPath, [script, "skill", "show", "play-godot-game"], { encoding: "utf8" }).stdout, /## Work order/);
+		const ui = readFileSync(join(home, ".agents", "skills", "make-godot-ui", "SKILL.md"), "utf8");
+		assert.match(ui, /gdx skill show make-godot-ui/);
+		const [, uiScript] = /node "(.+?)"/.exec(ui);
+		const guide = spawnSync(process.execPath, [uiScript, "skill", "show", "make-godot-ui"], { encoding: "utf8" });
+		assert.equal(guide.status, 0, guide.stderr);
+		const defaults = guide.stdout.split("## Choose the source before editing")[0];
+		for (const owner of ["Design tokens", "Component roles", "Frames", "Motion", "Scene integration", "Validation"]) {
+			assert.ok(defaults.includes("| " + owner + " |"), owner);
+		}
+		assert.match(guide.stdout, /Frames\.audit\(original, host\.theme\)/);
 		const [shell, args] = process.platform === "win32" ? ["cmd", ["/c", "gdx", "--help"]] : ["sh", ["-c", "gdx --help"]];
 		const PATH = `${bin}${delimiter}${process.env.PATH}`;
 		assert.match(spawnSync(shell, args, { env: { ...env, PATH, Path: PATH }, encoding: "utf8" }).stdout, /AI agents/);
