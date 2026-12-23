@@ -102,7 +102,7 @@ const scons = (args) => run(PY, ["-m", "SCons", `platform=${plat}`, ...args.list
 function inEmsdk(args) {
 	// emsdk 환경을 올린 셸에서 scons
 	const line = `${PY} -m SCons ${args.join(" ")} -j${jobs}`;
-	return WIN ? run("cmd", ["/c", `call "${join(EMSDK, "emsdk_env.bat")}" >nul && ${line}`])
+	return WIN ? run("cmd", ["/c", `call "${join(EMSDK, "emsdk_env.bat")}" >nul && ${line}`], { shell: false, windowsVerbatimArguments: true })
 		: run("bash", ["-c", `source '${join(EMSDK, "emsdk_env.sh")}' >/dev/null && ${line}`]);
 }
 function editorPath(mono) {
@@ -163,7 +163,7 @@ function installLocal(mono) {
 	const v = sh(installed, ["--headless", "--version"]).stdout.trim().split(/\r?\n/).pop();
 	const data = WIN ? join(process.env.APPDATA, "Godot") : MAC ? join(homedir(), "Library", "Application Support", "Godot")
 		: join(process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"), "godot");
-	const tdir = join(data, "export_templates", v.slice(0, v.lastIndexOf(".")));
+	const tdir = join(data, "export_templates", v.split("enhanced-")[0] + "enhanced-" + enhanced);
 	mkdirSync(tdir, { recursive: true });
 	const names = mono
 		? { "template_release.wasm32.mono.zip": "web_release.zip", "template_release.wasm32.nothreads.mono.zip": "web_nothreads_release.zip",
