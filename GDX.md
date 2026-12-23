@@ -1,6 +1,6 @@
 # GDX for Godot Enhanced 1.0.1
 
-[Home](README.md) · [Play](#play) · [Design](#design) · [Agents](#agents) · [한국어 실습](#한국어-실습)
+[Home](README.md) · [Reward demo](#try-the-reward-screen) · [보상 창 실습](#보상-창-직접-실행하기) · [Play](#play) · [Design](#design) · [Agents](#agents) · [한국어 실습](#한국어-실습)
 
 Use Node.js 22+ and the [Enhanced editor built from this source](BUILDING.md). Run commands beside `project.godot` or pass `--project DIR`. Set `GDX_ENGINE` to the editor executable if you have multiple builds. Gameplay control requires a desktop debug build.
 
@@ -124,3 +124,209 @@ Give the agent an observable goal. For example, ask it to open the bag, drag the
 4. [변환 명령](#design)에서 입력 파일을 실제 시안으로 바꾸세요. `place`는 위치 차이, `covered`는 다른 요소에 가려짐, `small button`은 터치 영역 부족을 뜻해요.
 5. 생성된 씬을 게임에 넣고 별도 컨트롤러에서 장착 처리를 연결하세요. 자동 생성 씬을 직접 고치면 다음 수입이 중단될 수 있어요.
 6. 실제 가방을 연 뒤 `gdx tap id:bag.equip`으로 누르고 장착 전후 상태와 화면을 비교하세요. 배치 검사와 장착 동작 검증을 각각 기록하세요.
+
+## Try the reward screen
+
+1. Install Node.js 22+ and Chrome or Edge, then [Enhanced with GDX](ENHANCED_HISTORY.md#installers). Check `gdx --help` in a new terminal.
+2. Download and extract the [sample source](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.0.1.zip). Open a terminal at the repository root.
+
+```sh
+cd misc/gdx/test/project
+gdx ui check ui/reward.html --size 360x640,412x915
+```
+
+Look for `"elements": 19` and `"defects": []`. Open the paths in `pictures` to compare both sizes. From the same directory, [run the scene and tap Take all](#from-html-id-to-live-input).
+
+### How an irregular frame adapts to its content
+
+1. **Separate the artwork.** [GDX](misc/gdx/ui/art.js) isolates parts on a transparent or solid background. It clears matching background pixels connected to the outside, preserving enclosed details.
+2. **Trace the silhouette.** GDX compares neighboring scanlines along both axes. It measures how far the opaque edges move separately from texture variation. A small crack can remain in a band. A sloping edge stays fixed.
+3. **Find the repeat bands.** The 678 × 381 window texture below has four horizontal bands and one vertical band. GDX blends the seams and measures the continuous interior surface to derive text padding.
+
+<p align="center"><img src="enhanced/stone-window.png" width="678" alt="Stone frame · 석재 창틀"><br><img src="enhanced/stone-bands.svg" width="678" alt="X 155–173, 201–215, 463–477, 505–523"></p>
+
+**Mint** marks the repeating columns. The vertical repeat spans Y = 166–275. Coordinates refer to the processed texture, in pixels.
+
+4. **Distribute the available space.** [SurfaceFrame](enhanced/modules/ui_surface/surface_frame.cpp) reserves the fixed pieces, then distributes the remaining width in proportion to the four band widths, **18 ∶ 14 ∶ 14 ∶ 18**. An extra 320 pixels gives them 90, 70, 70 and 90 pixels. The center ornament stays centered.
+5. **Render at the target size.** Tiled bands use whole repeats where possible. A band shorter than one tile shows its leading portion. If even the fixed pieces cannot fit, they shrink together. The [browser preview](misc/gdx/ui/patch.js) and the engine use the same band coordinates.
+
+### From art direction to a reusable theme
+
+`gdx ui prompt` writes the image brief. `concept` uses a signed-in Codex installation to draw a screen or a sheet of parts. Use `--ref` for visual direction, `parts` to separate a sheet and `zoom` or `part` to inspect and extract individual pieces.
+
+Choose one command. Supply your project font. The first generates artwork with Codex, the second uses an existing sheet. [Theme output](misc/gdx/lib/theme.mjs) includes parts, `kit.css`, `patch.js`, a sample screen, a scene and a Godot theme.
+
+```sh
+gdx ui theme "Dark slate, worn brass, ruby inlays" --out ui/slate --font ui/title.ttf
+gdx ui theme --from ui/parts.png --out ui/brass --font ui/title.ttf
+```
+
+### Native layout and motion
+
+Flex rows, columns and grids become Godot containers. `StyleBoxLayered` draws gradients and inset shadows. Stagger entrances with `animation-delay` and use `:active`, `transition` and `linear(...)` easing for spring feedback. Motion import supports `opacity` and `transform`. The [reward scene](misc/gdx/test/project/ui/reward.tscn) uses `AnimationPlayer` for entrance and press effects.
+
+### Run the bundled example
+
+The repository includes a separate [reward panel](misc/gdx/test/project/ui/reward.html) for testing. Run these commands in `misc/gdx/test/project`. `check` compares browser and engine renders. `import` saves a scene when checks pass. `play` opens an interactive preview.
+
+```sh
+gdx ui check ui/reward.html --size 360x640,412x915
+gdx ui import ui/reward.html --out res://ui/reward_preview.tscn
+gdx ui play ui/reward.html
+```
+
+Edit the HTML source. Import stops if the generated scene was edited by hand.
+
+## GDX CLI
+
+### From HTML ID to live input
+
+```sh
+gdx ui import ui/reward.html --out res://ui/readme_demo.tscn --size 360x640,412x915
+gdx run --scene res://ui/readme_demo.tscn --size 360x640
+gdx wait id:reward.take --timeout 5
+gdx inspect id:reward.take text
+gdx tap id:reward.take
+gdx stop
+```
+
+**Verified on the reward panel** · The importer checked 19 elements at two sizes and reported zero defects. `inspect` found the native **Take all** button by its original `reward.take` ID. The tap succeeded. This checks input delivery. Game rules require a separate check.
+
+### Diagnose blocked input
+
+```console
+$ gdx run
+$ gdx tap text:Covered
+gdx: the control does not receive the tap
+{
+  "message": "the control does not receive the tap",
+  "covered_by": "/root/Main/Cover"
+}
+$ gdx stop
+```
+
+The [test scene](misc/gdx/test/project/main.tscn) deliberately covers the button. The error identifies the exact `ColorRect` blocking it. Inspect the overlay, adjust its input settings and replay the same command.
+
+### Verify game state
+
+```sh
+gdx run --size 412x915
+gdx state count.set value=7
+gdx tap id:add
+gdx probe count
+gdx events
+gdx stop
+```
+
+**7 → 8** · The [sample](misc/gdx/test/project/main.gd) sets the counter to 7, receives a real button press and returns 8. `events` records both values. Your game can register equivalent probes for inventory, quest progress or saves.
+
+| Task | Commands and behavior |
+| --- | --- |
+| Reproduce a device or locale | `run` with `--size`, `--lang` or `--scene`. Use `--session` for parallel runs and `list`, `status`, `stop` to manage them. |
+| Locate a control | `tree` lists visible controls. `inspect` reads properties. `shot` captures the viewport or a target. |
+| Play | `tap`, `drag`, `key`, `action` and `type` send input. `open` loads a scene. |
+| Catch a failure | `wait` watches for a control to appear or disappear. `events --since` returns new events and errors. |
+| Verify game rules | `offers` lists the game's registered interface. Set up with `state`, invoke a `command` and read a value with `probe`. |
+
+## 보상 창 직접 실행하기
+
+1. Node.js 22 이상과 Chrome 또는 Edge를 먼저 설치하세요. [GDX 포함 편집기](ENHANCED_HISTORY.md#installers)를 설치한 뒤 새 터미널에서 `gdx --help`를 확인하세요.
+2. [예제 포함 소스](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.0.1.zip)를 풀고 저장소 루트에서 터미널을 여세요.
+
+```sh
+cd misc/gdx/test/project
+gdx ui check ui/reward.html --size 360x640,412x915
+```
+
+예상 결과는 `"elements": 19`와 `"defects": []`예요. `pictures`에 나온 파일을 열면 두 해상도에서 시안과 실행 화면을 비교할 수 있어요. 같은 폴더에서 [씬을 실행하고 Take all 버튼을 눌러 보세요](#html의-id로-실행-중인-게임-조작).
+
+### 비정형 프레임이 화면 크기에 맞춰지는 원리
+
+1. **부품 분리** · [GDX](misc/gdx/ui/art.js)가 투명하거나 단색인 배경에서 부품을 분리해요. 같은 색이라도 바깥과 이어진 배경만 지워서 안쪽 무늬를 보존해요.
+2. **윤곽 분석** · 두 축을 따라 주변 픽셀 줄을 비교해요. 불투명한 경계가 움직인 거리와 재질의 색 차이를 따로 계산해요. 돌에 난 잔금은 허용하되 경사진 윤곽은 고정 영역으로 남겨요.
+3. **반복 구간과 여백 계산** · 아래 678 × 381 창틀 텍스처에서는 가로 네 곳과 세로 한 곳을 찾았어요. 반복 경계가 자연스럽게 이어지도록 처리하고, 안쪽 바탕이 끊기지 않는 범위를 측정해 글자 여백을 정해요.
+
+<p align="center"><img src="enhanced/stone-window.png" width="678" alt="Stone frame · 석재 창틀"><br><img src="enhanced/stone-bands.svg" width="678" alt="X 155–173, 201–215, 463–477, 505–523"></p>
+
+<strong>민트색</strong>이 가로 반복 구간이에요. 세로 반복 구간은 Y = 166–275예요. 좌표는 가공된 텍스처의 픽셀 기준이에요.
+
+4. **남는 공간 배분** · [SurfaceFrame](enhanced/modules/ui_surface/surface_frame.cpp)이 고정 영역을 확보한 뒤 네 구간의 원래 너비인 **18 ∶ 14 ∶ 14 ∶ 18** 비율로 남은 폭을 나눠요. 창을 320픽셀 넓히면 각각 90, 70, 70, 90픽셀씩 늘어나 중앙 장식이 한쪽으로 밀리지 않아요.
+5. **실제 크기로 렌더링** · 무늬를 온전한 단위로 반복하고 한 단위도 들어가지 않는 좁은 구간은 앞부분만 표시해요. 고정 장식까지 겹칠 만큼 좁아지면 함께 축소해요. [브라우저 미리보기](misc/gdx/ui/patch.js)와 엔진은 같은 구간 좌표를 사용해요.
+
+### 한 문장에서 공용 테마까지
+
+`gdx ui prompt`로 이미지 생성용 프롬프트를 만들고 `concept`으로 로그인된 Codex에서 시안이나 부품 시트를 그려요. `--ref`로 참조 이미지를 지정하고 `parts`로 시트를 분리해요. 개별 부품은 `zoom`과 `part`로 확대하거나 추출해요.
+
+프로젝트의 글꼴 경로를 지정하고 두 명령 중 하나를 실행하세요. 첫 번째는 Codex로 원화를 생성하고 두 번째는 기존 시트를 사용해요. [생성 결과](misc/gdx/lib/theme.mjs)에는 부품, `kit.css`, `patch.js`, 견본 화면, 씬과 Godot 테마가 포함돼요.
+
+```sh
+gdx ui theme "Dark slate, worn brass, ruby inlays" --out ui/slate --font ui/title.ttf
+gdx ui theme --from ui/parts.png --out ui/brass --font ui/title.ttf
+```
+
+### 네이티브 레이아웃과 모션
+
+가로·세로 배치와 격자는 Godot 컨테이너로 변환하고 `StyleBoxLayered`로 그라데이션과 안쪽 그림자를 그려요. `animation-delay`로 등장 시점을 나누고 `:active`, `transition`, `linear(...)`로 버튼이 눌렸다 튀어 오르는 움직임을 만들어요. 모션 변환 대상은 `opacity`와 `transform`이에요. [보상 창 씬](misc/gdx/test/project/ui/reward.tscn)은 `AnimationPlayer`로 등장과 누름 효과를 재생해요.
+
+### 기본 예제 실행
+
+저장소에는 실습용 [보상 창](misc/gdx/test/project/ui/reward.html)이 별도로 들어 있어요. `misc/gdx/test/project` 폴더에서 실행하세요. `check`는 브라우저와 엔진 화면을 비교하고 `import`는 검사를 통과한 씬을 저장해요. `play`로 미리보기에서 직접 조작할 수 있어요.
+
+```sh
+gdx ui check ui/reward.html --size 360x640,412x915
+gdx ui import ui/reward.html --out res://ui/reward_preview.tscn
+gdx ui play ui/reward.html
+```
+
+수정은 HTML 원본에서 해요. 생성된 씬을 직접 수정하면 덮어쓰기를 막기 위해 가져오기가 중단돼요.
+
+## 플레이 검증
+
+### HTML의 ID로 실행 중인 게임 조작
+
+```sh
+gdx ui import ui/reward.html --out res://ui/readme_demo.tscn --size 360x640,412x915
+gdx run --scene res://ui/readme_demo.tscn --size 360x640
+gdx wait id:reward.take --timeout 5
+gdx inspect id:reward.take text
+gdx tap id:reward.take
+gdx stop
+```
+
+**보상 창 실측 결과** · 두 해상도에서 요소 19개를 검사했고 가져오기 오류는 없었어요. `inspect`로 원본의 `reward.take` ID를 조회해 **Take all** 버튼을 찾았고 탭 입력도 성공했어요. 실제 지급 결과는 별도로 검증해요.
+
+### 입력을 가로챈 노드 추적
+
+```console
+$ gdx run
+$ gdx tap text:Covered
+gdx: the control does not receive the tap
+{
+  "message": "the control does not receive the tap",
+  "covered_by": "/root/Main/Cover"
+}
+$ gdx stop
+```
+
+[테스트 씬](misc/gdx/test/project/main.tscn)은 버튼을 가려 놓은 상태예요. 오류 메시지에 입력을 가로챈 `ColorRect`의 경로가 나와요. 해당 노드의 입력 설정을 수정한 뒤 같은 명령으로 재검증할 수 있어요.
+
+### 게임 데이터 검증
+
+```sh
+gdx run --size 412x915
+gdx state count.set value=7
+gdx tap id:add
+gdx probe count
+gdx events
+gdx stop
+```
+
+**7 → 8** · [예제](misc/gdx/test/project/main.gd)에서 카운터를 7로 설정하고 실제 버튼을 누르자 조회값이 8로 바뀌었어요. 두 값 모두 `events`에 기록됐어요. 같은 방식으로 인벤토리 수량, 퀘스트 진행도, 저장 결과를 조회하는 함수를 등록할 수 있어요.
+
+| 작업 | GDX CLI |
+| --- | --- |
+| 기기와 언어 재현 | `run --size`, `--lang`, `--scene`으로 실행 조건을 정하고 `--session`으로 여러 실행을 분리해요. |
+| 컨트롤 탐색 | `tree`로 대상을 찾고 `inspect`로 속성을 읽고 `shot`으로 화면을 캡처해요. |
+| 조작 | `tap`, `drag`, `key`, `action`, `type`으로 입력하고 `open`으로 씬을 열어요. |
+| 실패 추적 | `wait`로 화면 변화를 기다리고 `events --since`로 이후의 이벤트와 오류를 수집해요. |
+| 게임 규칙 검증 | `offers`로 등록된 기능을 확인하고 `state`로 상황을 설정해요. `command`로 동작을 실행하고 `probe`로 결과를 읽어요. |
