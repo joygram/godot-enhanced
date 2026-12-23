@@ -18,6 +18,17 @@ func _test() -> void:
 	assert(converted.get_minimum_size() == source.get_minimum_size())
 	assert(converted.tint == Color.BROWN and converted.vertical == RenderingServer.NINE_PATCH_TILE)
 	assert(converted.frame.columns[0] == 5)
+	var original := Theme.new()
+	original.set_stylebox("normal", "Button", source)
+	original.set_stylebox("disabled", "Button", StyleBoxTexture.new())
+	var active: Theme = frames.compose(original, null)
+	var report: Dictionary = frames.audit(original, active)
+	assert(report.converted == 1 and report.preserved == ["Button.disabled"] and report.issues.is_empty())
+	active.get_stylebox("normal", "Button").content_margin_left = 9
+	assert(frames.audit(original, active).issues == ["Button.normal content margin changed"])
+	active.clear_stylebox("normal", "Button")
+	assert(frames.audit(original, active).issues == ["Button.normal missing"])
+	assert(original.get_stylebox("normal", "Button") == source and source.content_margin_left == 12)
 	root.gui_embed_subwindows = true
 	var layer := Window.new()
 	layer.name = "Results"

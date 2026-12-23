@@ -1,15 +1,28 @@
 ---
 name: make-godot-ui
-description: Make a Godot UI theme or game screen from a sentence, a picture or an HTML design
+description: Migrate existing Godot scenes to GDX UI, audit themes and layouts, or create screens from HTML, pictures or prompts
 ---
 
 # gdx ui
 
-- Needs a godot-enhanced editor build, Node 22 or later, and Chrome or Edge
-- One HTML file per screen = the only source. The scene is made from it, never edited by hand
-- The design file must be inside the Godot project
+Use the project’s Godot Enhanced build and Node 22+. HTML design workflows also need Chrome or Edge.
 
-## Which way
+## Choose the source before editing
+
+- Existing Godot scenes, theme integration, or a request to "convert to GDX UI" → **Migrate an existing game**. Preserve the current appearance by default. If regressions already exist, use the last accepted revision and inspect the Git diff.
+- New HTML-authored screen → **Screen**. Only for this workflow, keep one project-local HTML source per screen and regenerate the scene from it.
+- Intentional redesign → **Theme** and then **Switch a theme**. Keep migration and visual changes independently reviewable.
+
+## Migrate an existing game
+
+1. Inventory the theme owner, resource registry, scene-local themes, overrides, CanvasLayers, embedded Windows, and dynamically created controls. Keep authored scenes, data bindings, signals, animation tracks and input regions. Never regenerate an existing game scene from an HTML sample.
+2. Capture the accepted UI before editing. Record viewport, scale, locale, data, focus, scroll and animation state. Include narrow layouts, long translations, pressed/disabled controls and populated popups before and after expansion. Keep the same fixtures for verification.
+3. Run `gdx ui frames ui/frames.gd` once in an existing project directory. If the project already has a helper, compare it with the current bundle and merge updates in place, preserving project edits. With `const Frames := preload("res://ui/frames.gd")`, assign `host.theme = Frames.compose(original, null)` where the original theme is constructed or refreshed. Always start from the original. Use `Frames.texture(box)` for image inspection. Rebind cached surfaces after a switch. Inspect independent theme owners separately.
+4. Keep one source for each design decision. Reuse the project’s existing files and conventions. Keep colors, typography, spacing and sizes in shared tokens. Map component roles and states to those tokens, image frames and optional motion. Keep scene geometry and content in the scene. Keep locale and input checks in test rules. Avoid a second set of hardcoded defaults.
+5. Inspect `Frames.audit(original, host.theme)`. Report preserved native states separately. Compare rendered frame pixels at actual sizes, including small and partially tiled cases. For differences, correct the converter and rerun. Never substitute sample art, silently drop unsupported states or force a global minimum size.
+6. Run **Verify in game**. Compare screenshots of complete scenes with the baseline, including glyph size, baseline, icon alignment, cropping, spacing and popup visibility. Exercise taps, focus, scrolling, dismissal and theme switching. Report frame coverage, visual differences and unresolved issues separately. A frame count alone cannot establish visual equivalence.
+
+## New design inputs
 
 - "Make a stone RPG UI theme" = Theme
 - A theme like this picture = Theme with `--ref PICTURE`
@@ -57,7 +70,7 @@ description: Make a Godot UI theme or game screen from a sentence, a picture or 
 - No `border` on a part, the part is the border
 - A part without bands in one direction keeps that size. The notes of `ui theme` name them
 
-## Layout
+## HTML layout
 
 - Rows and columns (`flex`), grids with a fixed number of columns
 - `position: absolute` = overlays only
@@ -102,10 +115,12 @@ description: Make a Godot UI theme or game screen from a sentence, a picture or 
 - Open the screen in the real game and press it = skill `play-godot-game`
 - Passing the check is not an art approval. Show the user the window or the pictures
 
-## Before switching an existing theme
+## Switch a theme
 
-- Run `gdx ui check DESIGN.html --fit visible --session NAME`. Inspect missing roles and lost image frames before applying a design.
-- For an existing design, install `gdx ui frames ui/frames.gd` and use `Frames.compose(original_theme, null)` at the theme owner. Compare the converted count in `gdx_frames` with source texture states. Check pixel output before changing geometry. Preserve local overrides. Use `Frames.texture(box)` for artwork inspection.
+- With a proposed HTML design, run `gdx ui check DESIGN.html --fit visible --session NAME`. Map roles and states explicitly. Preview missing roles, unsupported frames and changed measurements before applying the requested changes. Keep the original theme available for switching back.
+- For opt-in motion install `gdx ui motion ui/theme_motion.gd`. Pass the motion theme as the second argument to `Frames.compose` to copy press metadata. Bind matching buttons with `bind(button, host.theme)` once, including new instances. Test cancellation and existing AnimationPlayer ownership. Window transitions need their own implementation.
+
+## Verify in game
+
 - Capture visible embedded windows too. Assign stable gdx_id metadata to required icons and list the IDs in the rules file under `requiredImages`. Verify their artwork separately.
 - Install `gdx ui metrics tests/layout_probe.gd` once. In the test scene call `preload("res://tests/layout_probe.gd").install(get_tree(), locale, touch_min)`. Capture `gdx ui audit --session NAME --out base.json`, then repeat the same state and viewport in the other language with `--compare base.json --out next.json`. Inspect issues even on nonzero exit. Review variations, unmatched paths, font widths, padding and sibling gaps alongside screenshots. Do not resize all controls to fix one locale.
-- For opt-in press motion use `gdx ui motion ui/theme_motion.gd` and call its static `bind(button, imported_theme)` for existing buttons.

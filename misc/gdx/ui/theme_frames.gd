@@ -69,3 +69,31 @@ static func texture(box: StyleBox) -> Texture2D:
 	if box is StyleBoxTexture: return box.texture
 	if (box is GdxFrame or box is StyleBoxLayered) and box.frame != null: return box.frame.texture
 	return null
+
+
+# Check the actual attached Theme. Pixel and scene comparisons are separate tests.
+static func audit(original: Theme, active: Theme) -> Dictionary:
+	var converted := 0
+	var preserved: Array[String] = []
+	var issues: Array[String] = []
+	for role in original.get_type_list():
+		for state in original.get_stylebox_list(role):
+			var source := original.get_stylebox(state, role) as StyleBoxTexture
+			if source == null: continue
+			var key := "%s.%s" % [role, state]
+			if not active.has_stylebox(state, role):
+				issues.append(key + " missing")
+				continue
+			var box := active.get_stylebox(state, role)
+			if box == source:
+				preserved.append(key)
+				continue
+			if not box is GdxFrame or texture(box) != source.texture:
+				issues.append(key + " frame or texture changed")
+				continue
+			converted += 1
+			for side in 4:
+				if not is_equal_approx(source.get_margin(side), box.get_margin(side)):
+					issues.append(key + " content margin changed")
+					break
+	return {"converted": converted, "preserved": preserved, "issues": issues}
