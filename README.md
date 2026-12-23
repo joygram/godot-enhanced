@@ -2,7 +2,7 @@
 
 **Play a running Godot game from the terminal. Turn HTML designs into native Godot scenes.**
 
-[한국어 안내](#한국어-안내) · [GDX manual](GDX.md) · [Build from source](BUILDING.md) · [Downloads](https://github.com/joygram/godot-enhanced/releases) · [Release history](ENHANCED_HISTORY.md)
+[한국어 안내](#한국어-안내) · [GDX manual](GDX.md) · [Build from source](BUILDING.md) · [한글 입력 패치](#한글-입력-패치) · [Downloads](https://github.com/joygram/godot-enhanced/releases) · [Release history](ENHANCED_HISTORY.md)
 
 > **Godot 4.8 stable · Enhanced 1.0.0 source**
 > The examples use the source build on `main`. Published packages may still use Godot 4.7.2. Check the release tag before choosing a download.
@@ -53,7 +53,7 @@ For web exports, use `npm run local` to build and install the editor with all fo
 | WebAssembly | Choose single-threaded or threaded templates, each available with static linking or GDExtension support. |
 | SQLite | Use the built-in database in static web builds without loading a separate WASM extension. |
 | Rendering | Combine fills and shadows with `StyleBoxLayered`. Use the integrated Spine module for skeletal animation. |
-| Input | See the [patch history](ENHANCED_HISTORY.md#patches) for Korean IME fixes and Japanese input coverage. |
+| Input | [Windows Korean IME fix](patches/windows-ime-queued-key.md) for Hangul caret movement and [Linux Japanese input tests](patches/linux-ime-japanese.md) for Mozc on X11 and Wayland. |
 | C# | Use the dedicated [.NET export instructions](ENHANCED_HISTORY.md#c-net-web-export) for the matching release. |
 
 **Earlier 4.8 migration checks** covered the Windows editor and four GDScript web variants. Verify all 1.0.0 binaries separately before publishing. Historical measurements apply to the versions listed in the archive.
@@ -70,6 +70,12 @@ For web exports, use `npm run local` to build and install the editor with all fo
 | 휴대폰 너비마다 UI 확인하기 | `gdx ui check`로 배치를 검사하고, `gdx ui import`로 씬을 만든 뒤 `gdx ui play`에서 눌러 보세요. |
 | Claude Code와 Codex에서 게임 검사하기 | `gdx skill list`로 플레이와 화면 제작에 쓰는 스킬을 확인하세요. |
 | 웹으로 내보내기 | SQLite가 내장된 정적 템플릿이나 외부 확장을 로드하는 dlink 템플릿을 선택하세요. |
+
+### 한글 입력 패치
+
+Windows에서 Godot 편집기나 게임의 `LineEdit`·`TextEdit`에 한글을 입력할 때, 음절을 확정한 뒤 다음 글자를 쳐도 커서가 움직이지 않나요? [Godot 한글 IME 패치](patches/windows-ime-queued-key.md)에서 이 증상의 원인과 수정 내용을 확인하세요.
+
+Linux에서 일본어 입력을 확인하려면 [Mozc와 fcitx5 검증 안내](patches/linux-ime-japanese.md)를 참고하세요. X11과 Wayland의 검사 방법을 각각 설명해요.
 
 현재 소스는 **Godot 4.8 기반 Enhanced 1.0.0**이에요. 새 GDX 기능을 사용하려면 [소스 설치 순서](#install)를 따르세요. 기존 4.8 이식 시험과 1.0.0 배포용 빌드 검증은 별도로 진행해요.
 
