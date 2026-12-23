@@ -10,7 +10,12 @@ godot=$(python3 -c "import version as v; print(f'{v.major}.{v.minor}.{v.patch}')
 version="$godot-$(tr -d '[:space:]' < ENHANCED_VERSION)"
 tag="dotnet-web-$version"
 repo="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##')"
-py=$(command -v python3 || command -v python)
+# build_assemblies.py = Python 3.10+. macOS 는 시스템 3.9 가 PATH 앞에 올 수 있음 → PATH 전체에서 맞는 버전 고름
+py=""
+while IFS= read -r c; do
+	if "$c" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then py="$c"; break; fi
+done < <(type -ap python3 python || true; [ ! -x "$HOME/.local/bin/mise" ] || "$HOME/.local/bin/mise" which python 2>/dev/null)
+[ -n "$py" ] || { echo "✘ Python 3.10 이상 없음"; exit 1; }
 
 case "$(uname -s)" in
 	MINGW*|MSYS*|CYGWIN*) os=windows ;;
