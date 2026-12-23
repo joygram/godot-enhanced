@@ -2,10 +2,21 @@
 
 **Play a running Godot game from the terminal. Turn HTML designs into native Godot scenes.**
 
-[한국어 안내](#한국어-안내) · [GDX manual](GDX.md) · [Build from source](BUILDING.md) · [한글 입력 패치](#한글-입력-패치) · [Downloads](https://github.com/joygram/godot-enhanced/releases) · [Release history](ENHANCED_HISTORY.md)
+[한국어 안내](#한국어-안내) · [GDX manual](GDX.md) · [Build from source](BUILDING.md) · [한글 입력 패치](#한글-입력-패치) · [Downloads](https://github.com/joygram/godot-enhanced/releases) · [Performance](PERFORMANCE-1.0.0.md) · [Release history](ENHANCED_HISTORY.md)
 
-> **Godot 4.8 stable · Enhanced 1.0.0 source**
-> The examples use the source build on `main`. Published packages may still use Godot 4.7.2. Check the release tag before choosing a download.
+> **Enhanced 1.0.0 · Godot 4.8 stable**
+> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0)
+
+## Export a web game
+
+Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes SQLite.
+
+| Web preset | Threads on | Threads off |
+| --- | --- | --- |
+| Built-in modules | `wasm32.zip` | `wasm32.nothreads.zip` |
+| GDExtension support | `wasm32.dlink.zip` | `wasm32.nothreads.dlink.zip` |
+
+The table shows the end of each filename. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
 ## What can you build with GDX?
 
@@ -54,6 +65,15 @@ If the shell cannot find `gdx`, add the installer’s bin directory to `PATH` an
 
 For web exports, use `npm run local` to build and install the editor with all four web templates. GDX gameplay control runs in desktop debug builds. UI conversion also needs Chrome or Edge.
 
+## Performance on one RPG2D project
+
+| Median startup | Enhanced 0.3.10 | Enhanced 1.0.0 |
+| --- | ---: | ---: |
+| Local Chrome web build | 7.230 s | 6.893 s |
+| Windows editor running the game | 22.284 s | 19.652 s |
+
+Each version ran three times per target. Windows rendering held near 32 FPS. The headless script test varied by platform, including a 2.5% increase in update time on Linux x64. [See the workload, raw startup samples and limitations](PERFORMANCE-1.0.0.md).
+
 ## Engine features
 
 | Area | What changes for your project |
@@ -65,13 +85,13 @@ For web exports, use `npm run local` to build and install the editor with all fo
 | Input | [Windows Korean IME fix](patches/windows-ime-queued-key.md) for Hangul caret movement and [Linux Japanese input tests](patches/linux-ime-japanese.md) for Mozc on X11 and Wayland. |
 | C# | Use the dedicated [.NET export instructions](ENHANCED_HISTORY.md#c-net-web-export) for the matching release. |
 
-**Earlier 4.8 migration checks** covered the Windows editor and four GDScript web variants. Verify all 1.0.0 binaries separately before publishing. Historical measurements apply to the versions listed in the archive.
+**Release scope** — The 1.0.0 editor and GDScript web templates ship separately from the .NET kits. Historical measurements apply to the versions listed in the archive.
 
 ## 한국어 안내
 
 **GDX로 실행 중인 게임을 조작하고, HTML 시안을 Godot 씬으로 변환할 수 있어요.**
 
-[한글 실습 매뉴얼](GDX.md#한국어-실습) · [소스 빌드](BUILDING.md) · [기존 설치법과 변경 이력](ENHANCED_HISTORY.md#한국어-안내)
+[한글 실습 매뉴얼](GDX.md#한국어-실습) · [플랫폼별 성능 비교](PERFORMANCE-1.0.0.md) · [소스 빌드](BUILDING.md) · [기존 설치법과 변경 이력](ENHANCED_HISTORY.md#한국어-안내)
 
 | 하고 싶은 작업 | 시작 방법 |
 | --- | --- |
@@ -95,7 +115,7 @@ Windows에서 Godot 편집기나 게임의 `LineEdit`·`TextEdit`에 한글을 �
 
 Linux에서 일본어 입력을 확인하려면 [Mozc와 fcitx5 검증 안내](patches/linux-ime-japanese.md)를 참고하세요. X11과 Wayland의 검사 방법을 각각 설명해요.
 
-현재 소스는 **Godot 4.8 기반 Enhanced 1.0.0**이에요. 새 GDX 기능을 사용하려면 [소스 설치 순서](#install)를 따르세요. 기존 4.8 이식 시험과 1.0.0 배포용 빌드 검증은 별도로 진행해요.
+**Enhanced 1.0.0**의 [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.0)과 [GDX 포함 편집기](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.0)를 같은 버전으로 사용하세요. 웹 템플릿 선택은 [내보내기 표](#export-a-web-game)를 참고하세요.
 
 ---
 
