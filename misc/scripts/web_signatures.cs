@@ -33,9 +33,14 @@ static string C(Type x)
 }
 
 var sigs = new SortedDictionary<string, (Type ret, Type[] ps, List<string> names)>();
-foreach (var f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+var all = t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => (f.Name, FieldType: f.GetModifiedFieldType())).ToList();
+// 엔진이 C# 콜백에 넘기는 함수 포인터 (ManagedCallbacks 의 인자: TryAddMethodTrampoline 등) 도 C# 에서 부름
+foreach (var f in asm.GetTypes().First(x => x.Name == "ManagedCallbacks").GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+	if (f.FieldType.IsFunctionPointer)
+		all.AddRange(f.GetModifiedFieldType().GetFunctionPointerParameterTypes().Where(p => p.IsFunctionPointer && p.IsUnmanagedFunctionPointer).Select(p => (f.Name + " 인자", p)));
+foreach (var f in all)
 {
-	var ft = f.FieldType;
+	var ft = f.FieldType.UnderlyingSystemType;
 	if (!ft.IsFunctionPointer) continue;
 	var ret = ft.GetFunctionPointerReturnType();
 	var ps = ft.GetFunctionPointerParameterTypes();

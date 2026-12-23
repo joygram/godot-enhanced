@@ -119,6 +119,19 @@ namespace Godot.Bridge
         [UnmanagedCallersOnly]
         internal static unsafe void RaiseEventSignal(IntPtr ownerGCHandlePtr, godot_string_name* eventSignalName, godot_variant** args, int argCount, godot_bool* outOwnerIsNull) { }
 
+        // Managed function pointers (the *TrampolineDelegate aliases in GodotSharp) are plain pointers here.
+        [UnmanagedCallersOnly]
+        internal static unsafe void RaiseEventSignalViaTrampoline(void* raiseSignalTrampoline, IntPtr ownerGCHandlePtr, godot_variant** args, int argCount, godot_variant_call_error* refCallError, godot_bool* outOwnerIsNull) { }
+
+        [UnmanagedCallersOnly]
+        internal static unsafe void UpdateScriptTrampolines(IntPtr scriptPtr, godot_bool* outShouldFallbackToLegacyTrampolines, void* tryAddMethodTrampoline, void* tryAddPropertyTrampoline, void* tryAddRaiseSignalTrampoline) { }
+
+        [UnmanagedCallersOnly]
+        internal static unsafe godot_bool CallStaticWithTrampoline(void* methodTrampoline, godot_variant** args, int argCount, godot_variant_call_error* refCallError, godot_variant* outRet)
+        {
+            throw null!;
+        }
+
         [UnmanagedCallersOnly]
         internal static godot_bool ScriptIsOrInherits(IntPtr scriptPtr, IntPtr scriptPtrMaybeBase)
         {
@@ -181,6 +194,24 @@ namespace Godot.Bridge
 
         [UnmanagedCallersOnly]
         internal static unsafe godot_bool Get(IntPtr godotObjectGCHandle, godot_string_name* name, godot_variant* outRet)
+        {
+            throw null!;
+        }
+
+        [UnmanagedCallersOnly]
+        internal static unsafe godot_bool CallViaTrampoline(void* methodTrampoline, IntPtr godotObjectGCHandle, godot_variant** args, int argCount, godot_variant_call_error* refCallError, godot_variant* outRet)
+        {
+            throw null!;
+        }
+
+        [UnmanagedCallersOnly]
+        internal static unsafe godot_bool SetViaTrampoline(void* setterTrampoline, IntPtr godotObjectGCHandle, godot_variant* value)
+        {
+            throw null!;
+        }
+
+        [UnmanagedCallersOnly]
+        internal static unsafe godot_bool GetViaTrampoline(void* getterTrampoline, IntPtr godotObjectGCHandle, godot_variant* outRet)
         {
             throw null!;
         }

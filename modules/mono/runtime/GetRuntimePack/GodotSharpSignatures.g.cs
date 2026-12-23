@@ -72,9 +72,10 @@ internal static unsafe class GodotSharpSignatures
 	[DllImport("godotsharp_signatures")] internal static extern void s57(nint a0); // VI: godotsharp_stack_info_vector_destroy
 	[DllImport("godotsharp_signatures")] internal static extern void s58(nint a0, nint a1); // VII: godotsharp_internal_object_disposed
 	[DllImport("godotsharp_signatures")] internal static extern void s59(nint a0, nint a1, System.Byte a2); // VIII: godotsharp_internal_refcounted_disposed
-	[DllImport("godotsharp_signatures")] internal static extern void s60(nint a0, nint a1, nint a2, System.Byte a3); // VIIII: godotsharp_internal_tie_native_managed_to_unmanaged
-	[DllImport("godotsharp_signatures")] internal static extern void s61(nint a0, System.Int32 a1, System.Int32 a2, System.Int32 a3, System.Byte a4, nint a5); // VIIIIII: godotsharp_array_slice
-	[DllImport("godotsharp_signatures")] internal static extern void s62(nint a0, nint a1, System.Int32 a2, nint a3, nint a4, System.Int32 a5, nint a6); // VIIIIIII: godotsharp_internal_script_debugger_send_error
-	[DllImport("godotsharp_signatures")] internal static extern void s63(nint a0, System.Int64 a1, System.Int32 a2, nint a3); // VILII: godotsharp_packed_byte_array_decompress
-	[DllImport("godotsharp_signatures")] internal static extern void s64(System.UInt64 a0); // VL: godotsharp_seed
+	[DllImport("godotsharp_signatures")] internal static extern void s60(nint a0, nint a1, nint a2, nint a3); // VIIII: godotsharp_initialize_marshaling_information
+	[DllImport("godotsharp_signatures")] internal static extern void s61(nint a0, nint a1, System.Int32 a2, nint a3, System.Byte a4); // VIIIII: ScriptManagerBridge_UpdateScriptTrampolines 인자
+	[DllImport("godotsharp_signatures")] internal static extern void s62(nint a0, System.Int32 a1, System.Int32 a2, System.Int32 a3, System.Byte a4, nint a5); // VIIIIII: godotsharp_array_slice
+	[DllImport("godotsharp_signatures")] internal static extern void s63(nint a0, nint a1, System.Int32 a2, nint a3, nint a4, System.Int32 a5, nint a6); // VIIIIIII: godotsharp_internal_script_debugger_send_error
+	[DllImport("godotsharp_signatures")] internal static extern void s64(nint a0, System.Int64 a1, System.Int32 a2, nint a3); // VILII: godotsharp_packed_byte_array_decompress
+	[DllImport("godotsharp_signatures")] internal static extern void s65(System.UInt64 a0); // VL: godotsharp_seed
 }

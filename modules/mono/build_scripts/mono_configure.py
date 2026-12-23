@@ -17,6 +17,30 @@ def module_supports_tools_on(platform):
     return is_desktop(platform)
 
 
+def check_web_managed_callbacks(module_dir, get_runtime_pack_project_path):
+    """
+    GodotSharp callbacks missing from GetRuntimePack/ManagedCallbacks.cs get no wasm entry function: the template
+    builds, then every C# game stops at startup ("Managed callback for '...' is null"). Fail the build instead.
+    """
+    with open(
+        os.path.join(module_dir, "glue", "GodotSharp", "GodotSharp", "Core", "Bridge", "ManagedCallbacks.cs"),
+        encoding="utf-8",
+    ) as f:
+        expected = set(re.findall(r"=\s*&(\w+)\.(\w+)\s*,", f.read()))
+    with open(os.path.join(get_runtime_pack_project_path, "ManagedCallbacks.cs"), encoding="utf-8") as f:
+        source = f.read()
+    declared = set()
+    for part in re.split(r"\bclass\s+", source)[1:]:
+        class_name = re.match(r"\w+", part).group()
+        declared |= {(class_name, m) for m in re.findall(r"\[UnmanagedCallersOnly\]\s+internal static [^(]*?(\w+)\(", part)}
+    missing = sorted(".".join(m) for m in expected - declared)
+    if not expected or missing:
+        raise RuntimeError(
+            "Web: add these GodotSharp callbacks to modules/mono/runtime/GetRuntimePack/ManagedCallbacks.cs: "
+            + (", ".join(missing) or "(could not read the GodotSharp list)")
+        )
+
+
 def configure(env, env_mono):
     if env.editor_build:
         if not module_supports_tools_on(env["platform"]):
@@ -29,6 +53,8 @@ def configure(env, env_mono):
         this_script_dir = os.path.dirname(os.path.realpath(__file__))
         module_dir = os.path.abspath(os.path.join(this_script_dir, os.pardir))
         get_runtime_pack_project_path = os.path.join(module_dir, "runtime", "GetRuntimePack")
+
+        check_web_managed_callbacks(module_dir, get_runtime_pack_project_path)
 
         mono_runtime_copy_path = os.path.join(get_runtime_pack_project_path, "bin", "mono_runtime")
         try:
