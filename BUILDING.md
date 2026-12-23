@@ -1,6 +1,6 @@
 # godot-enhanced 소스 빌드
 
-- 바로 설치(빌드 없이) = [README 맨 위](README.md#-install--update--one-command)
+- 바로 설치(빌드 없이) = [설치 안내](README.md#install)
 - 이 문서 = 소스에서 엔진 빌드: 원클릭 명령, 수동 단계, 원리
 
 ## 1. 원클릭
@@ -47,8 +47,8 @@ npm run build          # 이 PC 용 편집기 (환경 확인 → 빠진 도구 �
 
 - 빌드 도구 = SCons. `scons platform=<windows|linuxbsd|macos|web> target=<editor|template_release|template_debug>`
 - 편집기 플래그: `accesskit=no debug_symbols=no` + macOS `vulkan=no angle=no`, Windows `d3d12=no`
-- 버전 = `version.py`(Godot 4.8) + `ENHANCED_VERSION` → `4.8.stable.enhanced-<버전>`
-- 편집기는 자기 버전 폴더에서만 템플릿 찾음 → `export_templates/4.8.stable.enhanced-<버전>/`
+- 버전 = `version.py`(Godot 4.8) + `ENHANCED_VERSION` → `4.8.stable.enhanced-1.0.0`
+- 편집기는 자기 버전 폴더에서만 템플릿 찾음 → `export_templates/4.8.stable.enhanced-1.0.0/`
 - 버전 올린 뒤 이전 버전이 박히면 → `bin/obj` 지우고 다시 빌드
 
 웹 템플릿 4종:
@@ -94,7 +94,7 @@ Linux arm64:
 - C#: `npm run build:csharp && npm run install:local:csharp`
 - 로컬 설치 ↔ 릴리스 설치 = 같은 명령 `godot-enhanced`, 마지막 실행한 쪽이 연결됨
 
-### 4.8 로컬 검증 및 원격 빌드 준비
+### Godot 4.8 · Enhanced 1.0.0 로컬 검증 및 원격 빌드 준비
 
 1. `npm run local`로 편집기와 웹 템플릿 4종을 빌드합니다. `godot-enhanced --version`과 템플릿 폴더의 Enhanced 버전이 같아야 합니다. Git 해시가 없는 소스 빌드도 마지막 버전 숫자를 유지합니다.
 2. 로컬 편집기 경로를 `GDX_ENGINE`으로 지정하고 `node misc/gdx/test/run.mjs`로 데스크톱 명령을 검사합니다.
