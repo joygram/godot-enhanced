@@ -9,6 +9,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symli
 import { cpus, homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUNDLE } from "../gdx/lib/paths.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WIN = process.platform === "win32", MAC = process.platform === "darwin";
@@ -145,7 +146,7 @@ function installLocal(mono) {
 	const base = basename(exe).replace(/\.exe$/, "");
 	for (const f of readdirSync(join(root, "bin"))) if (f.startsWith(base) && (mono || !f.includes(".mono")) && !/\.(lib|exp|pdb)$/.test(f)) cpSync(join(root, "bin", f), join(dir, f));
 	if (mono && existsSync(join(root, "bin", "GodotSharp"))) cpSync(join(root, "bin", "GodotSharp"), join(dir, "GodotSharp"), { recursive: true });
-	for (const f of ["gdx.mjs", "lib", "skills"]) cpSync(join(root, "misc", "gdx", f), join(dir, "gdx", f), { recursive: true });
+	for (const f of BUNDLE) cpSync(join(root, "misc", "gdx", f), join(dir, "gdx", f), { recursive: true });
 	const installed = join(dir, basename(exe));
 	const bin = WIN ? join(home, "bin") : process.env.GODOT_ENHANCED_BIN || join(homedir(), ".local", "bin");
 	mkdirSync(bin, { recursive: true });

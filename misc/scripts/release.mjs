@@ -13,6 +13,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { BUNDLE } from "../gdx/lib/paths.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // 저장소를 못박는다 — 업스트림 원격이 있으면 gh 가 godotengine/godot 로 보낸다.
@@ -84,7 +85,7 @@ if (kind === "editor") {
 		const parts = readdirSync(dirname(f)).filter((n) => n.startsWith(`godot.${m[1]}.editor.${m[2]}`) && !/\.(lib|exp|pdb|zip)$/.test(n)
 			&& /\.mono/.test(n) === /\.mono/.test(f)); // C# 편집기(.mono)가 같은 폴더에 있어도 일반 편집기 zip 에 섞지 않음
 		if (!existsSync(zip) || statSync(zip).mtimeMs < statSync(f).mtimeMs) run("tar", ["-a", "-c", "-f", zip, "-C", dirname(f), ...parts,
-			"-C", join(root, "misc"), "gdx/gdx.mjs", "gdx/lib", "gdx/skills"]);
+			"-C", join(root, "misc"), ...BUNDLE.map((part) => `gdx/${part}`)]);
 		return zip;
 	}).filter((z, i, a) => z && a.indexOf(z) === i);
 }

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>List</title>
+<meta name="gdx-font" content="Inter=res://ui/Inter_Bold.woff2">
+<style>
+@font-face { font-family: Inter; src: url(Inter_Bold.woff2); }
+* { box-sizing: border-box; margin: 0; }
+body { font: 14px Inter; color: #eee; }
+button { font: inherit; color: inherit; border: 0; }
+.screen { width: 100vw; height: 100vh; display: flex; flex-direction: column; background: #151a24; }
+.title { padding: 14px 16px; font-size: 18px; }
+.rows { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px 16px; }
+.row { flex-shrink: 0; height: 64px; text-align: center; border-radius: 8px; background: #2a344b; transition: transform 120ms ease-out; }
+.row:active { transform: scale(0.96); }
+</style>
+</head>
+<body>
+<main class="screen" id="list">
+	<h1 class="title">Rooms</h1>
+	<div class="rows" id="list.rows">
+		<button class="row" id="list.1">Gate</button>
+		<button class="row" id="list.2">Stairs</button>
+		<button class="row" id="list.3">Well</button>
+		<button class="row" id="list.4">Armory</button>
+		<button class="row" id="list.5">Chapel</button>
+		<button class="row" id="list.6">Kitchen</button>
+		<button class="row" id="list.7">Cellar</button>
+		<button class="row" id="list.8">Garden</button>
+		<button class="row" id="list.9">Library</button>
+		<button class="row" id="list.10">Throne</button>
+		<button class="row" id="list.11">Tower</button>
+		<button class="row" id="list.12">Roof</button>
+		<button class="row" id="list.13">Bridge</button>
+		<button class="row" id="list.14">Vault</button>
+	</div>
+</main>
+</body>
+</html>

@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { findProject, GdxError, list, request, start, stop } from "./lib/session.mjs";
 import { setup } from "./lib/setup.mjs";
 import { installSkills, listSkills, readSkill } from "./lib/skills.mjs";
+import { importUi, playUi } from "./lib/ui.mjs";
 
 const HELP = `gdx <command> [options]
 
@@ -32,7 +33,13 @@ Act
   state NAME [ARG=VALUE...]
   command NAME [ARG=VALUE...]
 
-AI agents: start with "gdx skill show play-godot-game"
+Make UI
+  ui import DESIGN.html     design to Godot scene: layout, surfaces, text, motion. Saves only without defects
+      --out res://x.tscn  --size 360x640,412x915
+  ui check DESIGN.html      the same without saving
+  ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
+
+AI agents: start with "gdx skill show play-godot-game", for screens "gdx skill show make-godot-ui"
   skill list | skill show NAME
   skill install             into this repository. --user = all projects  --agent claude|codex
   setup --bin DIR           make the gdx command and tell Claude Code and Codex about it.
@@ -120,6 +127,12 @@ async function main() {
 	const frames = options.frames === undefined ? {} : { frames: number(options.frames, "--frames") };
 
 	switch (cmd) {
+		case "ui":
+			if (!["import", "check", "play"].includes(rest[0]) || !rest[1]) usage("ui needs import, check or play, and a design file");
+			if (rest[0] === "play") return show(playUi(project, rest.slice(1), { engine: options.engine, size: options.size }));
+			return show(await importUi(project, rest[1], {
+				check: rest[0] === "check", out: options.out, engine: options.engine, sizes: options.size?.split(","),
+			}));
 		case "run":
 			return show(await start(project, {
 				name, engine: options.engine, scene: options.scene, size: options.size, lang: options.lang, visible: options.visible,
