@@ -9,6 +9,7 @@ const root = resolve(dirname(here), "..", "..");
 const source = readFileSync(join(root, "version.py"), "utf8");
 const pick = (key) => source.match(new RegExp(`^${key}\\s*=\\s*(\\d+)`, "m"))[1];
 const enhanced = readFileSync(join(root, "ENHANCED_VERSION"), "utf8").trim();
+export const releaseVersion = ["major", "minor", "patch"].map(pick).join(".") + "-" + enhanced;
 const godot = [pick("major"), pick("minor"), ...(pick("patch") === "0" ? [] : [pick("patch")])].join(".");
 const INSTALL = "https://github.com/joygram/godot-enhanced#install";
 

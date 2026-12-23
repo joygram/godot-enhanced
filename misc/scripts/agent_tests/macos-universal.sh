@@ -12,15 +12,23 @@ flags="target=editor vulkan=no angle=no accesskit=no debug_symbols=no"
 for arch in x86_64 arm64; do
 	[ -x bin/godot.macos.editor.$arch ] || scons platform=macos arch=$arch $flags -j"$(sysctl -n hw.ncpu)"
 done
-work="$(mktemp -d)"
+work="$(mktemp -d "${JOB_DIR:-$PWD/bin}/mac-universal.XXXXXX")"
 cp -R misc/dist/macos_tools.app "$work/Godot.app"
 mkdir -p "$work/Godot.app/Contents/MacOS"
 lipo -create bin/godot.macos.editor.x86_64 bin/godot.macos.editor.arm64 -output "$work/Godot.app/Contents/MacOS/Godot"
 chmod +x "$work/Godot.app/Contents/MacOS/Godot"
 codesign --force --deep -s - "$work/Godot.app"
-"$work/Godot.app/Contents/MacOS/Godot" --headless --version
+lipo -verify_arch arm64 x86_64 "$work/Godot.app/Contents/MacOS/Godot"
+actual=$("$work/Godot.app/Contents/MacOS/Godot" --headless --version)
+echo "$actual"
+[[ "$actual." == *".enhanced-${version#*-}."* ]] || exit 1
 zip="godot-$version-enhanced.macos.editor.universal.zip"
 (cd "$work" && ditto -c -k --keepParent Godot.app "$zip")
 bash misc/scripts/zip_gdx.sh "$work/$zip"
+if [[ -n "${JOB_DIR:-}" ]]; then
+	mv "$work/$zip" "$JOB_DIR/$zip"
+	echo "✔ 패키지 반환: $zip"
+	exit 0
+fi
 gh release upload "$tag" -R "$repo" "$work/$zip" --clobber
 echo "✔ 올림: $tag/$zip"

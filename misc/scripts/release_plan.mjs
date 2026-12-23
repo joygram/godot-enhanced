@@ -5,6 +5,7 @@ export const products = { editor: "editor", web: "web-template", csharp: "dotnet
 
 export function affected(path) {
 	if (/^(?:misc\/gdx\/test\/|tests\/|doc\/|\.github\/|ENHANCED_VERSION$|(?:README|BUILDING|GDX|ENHANCED_HISTORY|PROJECT_RULE)\.md$|patches\/[^/]+\.md$)/.test(path)) return [];
+	if (["misc/scripts/build_editors.mjs", "misc/scripts/agent_tests/macos-universal.sh", "misc/scripts/zip_gdx.sh"].includes(path)) return ["editor"];
 	if (path.startsWith("misc/gdx/")) return ["editor"];
 	if (/^(?:modules\/mono\/|patches\/dotnet-web-kit\/|misc\/scripts\/(?:web_signatures\.cs|dotnet_kit\.sh)$)/.test(path)) return ["csharp"];
 	if (path.startsWith("editor/")) return ["editor", "csharp"];
