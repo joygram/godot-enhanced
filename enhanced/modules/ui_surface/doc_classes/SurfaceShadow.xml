@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SurfaceShadow" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../doc/class.xsd">
+	<brief_description>
+		One shadow or glow of a [StyleBoxLayered].
+	</brief_description>
+	<description>
+		A blurred copy of the box shape, outside of the box or inside of it. A bright color makes it a glow.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="blur" type="float" setter="set_blur" getter="get_blur" default="8.0">
+			Width of the soft edge in pixels. [code]0[/code] gives a hard edge.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(0, 0, 0, 0.5)">
+			The shadow color.
+		</member>
+		<member name="inset" type="bool" setter="set_inset" getter="is_inset" default="false">
+			If [code]true[/code], the shadow falls inside of the box.
+		</member>
+		<member name="offset" type="Vector2" setter="set_offset" getter="get_offset" default="Vector2(0, 0)">
+			Moves the shadow, in pixels.
+		</member>
+		<member name="spread" type="float" setter="set_spread" getter="get_spread" default="0.0">
+			Grows the shadow before it is blurred, in pixels. Negative values shrink it.
+		</member>
+	</members>
+</class>

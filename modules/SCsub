@@ -34,7 +34,7 @@ for name, path in env.module_list.items():
     env.modules_sources = []
 
     # Name for built-in modules, (absolute) path for custom ones.
-    base_path = path if os.path.isabs(path) else os.path.relpath(path, "modules").replace("\\", "/")
+    base_path = path if os.path.isabs(path) else "../" + path
     SConscript(base_path + "/SCsub")
 
     if env.modules_sources:

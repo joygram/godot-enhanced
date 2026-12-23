@@ -1,0 +1,1292 @@
+[gd_scene format=3]
+
+[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="1_w6h7b"]
+
+[sub_resource type="SurfaceFill" id="fill_1"]
+color = Color(0.0824, 0.102, 0.1412, 1)
+
+[sub_resource type="StyleBoxLayered" id="surface_2"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+fills = Array[SurfaceFill]([SubResource("fill_1")])
+
+[sub_resource type="StyleBoxEmpty" id="surface_3"]
+content_margin_left = 16.0
+content_margin_top = 13.0
+content_margin_right = 16.0
+content_margin_bottom = 13.0
+
+[sub_resource type="StyleBoxEmpty" id="surface_4"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="StyleBoxEmpty" id="surface_5"]
+content_margin_left = 16.0
+content_margin_top = 8.0
+content_margin_right = 16.0
+content_margin_bottom = 8.0
+
+[sub_resource type="SurfaceFill" id="fill_6"]
+color = Color(0.1647, 0.2039, 0.2941, 1)
+
+[sub_resource type="StyleBoxLayered" id="surface_7"]
+content_margin_left = 6.0
+content_margin_top = 0.0
+content_margin_right = 6.0
+content_margin_bottom = 1.0
+fills = Array[SurfaceFill]([SubResource("fill_6")])
+corner_radius_top_left = 8.0
+corner_radius_top_right = 8.0
+corner_radius_bottom_right = 8.0
+corner_radius_bottom_left = 8.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_85pkn"]
+
+[sub_resource type="Animation" id="motion_9"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_10"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_8"]
+_data = {
+&"down": SubResource("motion_9"),
+&"up": SubResource("motion_10")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bm4yo"]
+
+[sub_resource type="Animation" id="motion_12"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_13"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_11"]
+_data = {
+&"down": SubResource("motion_12"),
+&"up": SubResource("motion_13")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_jv8k1"]
+
+[sub_resource type="Animation" id="motion_15"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_16"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_14"]
+_data = {
+&"down": SubResource("motion_15"),
+&"up": SubResource("motion_16")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_1l8m2"]
+
+[sub_resource type="Animation" id="motion_18"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_19"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_17"]
+_data = {
+&"down": SubResource("motion_18"),
+&"up": SubResource("motion_19")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_56e3t"]
+
+[sub_resource type="Animation" id="motion_21"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_22"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_20"]
+_data = {
+&"down": SubResource("motion_21"),
+&"up": SubResource("motion_22")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_fw0qq"]
+
+[sub_resource type="Animation" id="motion_24"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_25"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_23"]
+_data = {
+&"down": SubResource("motion_24"),
+&"up": SubResource("motion_25")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_cda4v"]
+
+[sub_resource type="Animation" id="motion_27"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_28"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_26"]
+_data = {
+&"down": SubResource("motion_27"),
+&"up": SubResource("motion_28")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_g78w0"]
+
+[sub_resource type="Animation" id="motion_30"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_31"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_29"]
+_data = {
+&"down": SubResource("motion_30"),
+&"up": SubResource("motion_31")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_5ykbg"]
+
+[sub_resource type="Animation" id="motion_33"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_34"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_32"]
+_data = {
+&"down": SubResource("motion_33"),
+&"up": SubResource("motion_34")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_p4dmp"]
+
+[sub_resource type="Animation" id="motion_36"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_37"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_35"]
+_data = {
+&"down": SubResource("motion_36"),
+&"up": SubResource("motion_37")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_nq6gm"]
+
+[sub_resource type="Animation" id="motion_39"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_40"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_38"]
+_data = {
+&"down": SubResource("motion_39"),
+&"up": SubResource("motion_40")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_bggm7"]
+
+[sub_resource type="Animation" id="motion_42"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_43"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_41"]
+_data = {
+&"down": SubResource("motion_42"),
+&"up": SubResource("motion_43")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_qsfuy"]
+
+[sub_resource type="Animation" id="motion_45"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_46"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_44"]
+_data = {
+&"down": SubResource("motion_45"),
+&"up": SubResource("motion_46")
+}
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_oghle"]
+
+[sub_resource type="Animation" id="motion_48"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_49"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_47"]
+_data = {
+&"down": SubResource("motion_48"),
+&"up": SubResource("motion_49")
+}
+
+[node name="List" type="PanelContainer" unique_id=1]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_2")
+metadata/gdx_id = "list"
+metadata/gdx_ui = {
+"hash": "e69616031e0ad8320b70de55fba4d315faf2422476227aa2f3cc0233deb3d748",
+"source": "res://ui/list.html"
+}
+
+[node name="List2" type="VBoxContainer" parent="." unique_id=2]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+
+[node name="Title" type="Label" parent="List2" unique_id=3]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_constants/line_spacing = -2
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 18
+theme_override_styles/normal = SubResource("surface_3")
+text = "Rooms"
+autowrap_mode = 3
+
+[node name="ListRows" type="PanelContainer" parent="List2" unique_id=4]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_4")
+metadata/gdx_id = "list.rows"
+
+[node name="ListRowsScroll" type="ScrollContainer" parent="List2/ListRows" unique_id=5]
+layout_mode = 2
+horizontal_scroll_mode = 0
+vertical_scroll_mode = 3
+scroll_deadzone = 8
+
+[node name="ListRowsPad" type="PanelContainer" parent="List2/ListRows/ListRowsScroll" unique_id=6]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_5")
+
+[node name="ListRows2" type="VBoxContainer" parent="List2/ListRows/ListRowsScroll/ListRowsPad" unique_id=7]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="List1" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=8]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_85pkn")
+text = "Gate"
+metadata/gdx_id = "list.1"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1" unique_id=9]
+libraries/ = SubResource("motions_8")
+
+[node name="List22" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=10]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_bm4yo")
+text = "Stairs"
+metadata/gdx_id = "list.2"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List22" unique_id=11]
+libraries/ = SubResource("motions_11")
+
+[node name="List3" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=12]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_jv8k1")
+text = "Well"
+metadata/gdx_id = "list.3"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List3" unique_id=13]
+libraries/ = SubResource("motions_14")
+
+[node name="List4" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=14]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_1l8m2")
+text = "Armory"
+metadata/gdx_id = "list.4"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List4" unique_id=15]
+libraries/ = SubResource("motions_17")
+
+[node name="List5" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=16]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_56e3t")
+text = "Chapel"
+metadata/gdx_id = "list.5"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List5" unique_id=17]
+libraries/ = SubResource("motions_20")
+
+[node name="List6" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=18]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_fw0qq")
+text = "Kitchen"
+metadata/gdx_id = "list.6"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List6" unique_id=19]
+libraries/ = SubResource("motions_23")
+
+[node name="List7" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=20]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_cda4v")
+text = "Cellar"
+metadata/gdx_id = "list.7"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List7" unique_id=21]
+libraries/ = SubResource("motions_26")
+
+[node name="List8" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=22]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_g78w0")
+text = "Garden"
+metadata/gdx_id = "list.8"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List8" unique_id=23]
+libraries/ = SubResource("motions_29")
+
+[node name="List9" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=24]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_5ykbg")
+text = "Library"
+metadata/gdx_id = "list.9"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List9" unique_id=25]
+libraries/ = SubResource("motions_32")
+
+[node name="List10" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=26]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_p4dmp")
+text = "Throne"
+metadata/gdx_id = "list.10"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List10" unique_id=27]
+libraries/ = SubResource("motions_35")
+
+[node name="List11" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=28]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_nq6gm")
+text = "Tower"
+metadata/gdx_id = "list.11"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List11" unique_id=29]
+libraries/ = SubResource("motions_38")
+
+[node name="List12" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=30]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_bggm7")
+text = "Roof"
+metadata/gdx_id = "list.12"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List12" unique_id=31]
+libraries/ = SubResource("motions_41")
+
+[node name="List13" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=32]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_qsfuy")
+text = "Bridge"
+metadata/gdx_id = "list.13"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List13" unique_id=33]
+libraries/ = SubResource("motions_44")
+
+[node name="List14" type="Button" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2" unique_id=34]
+custom_minimum_size = Vector2(0, 64)
+layout_mode = 2
+offset_transform_enabled = true
+mouse_filter = 1
+theme_override_colors/font_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_focus_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_colors/font_disabled_color = Color(0.9333, 0.9333, 0.9333, 1)
+theme_override_fonts/font = ExtResource("1_w6h7b")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_7")
+theme_override_styles/pressed = SubResource("surface_7")
+theme_override_styles/hover = SubResource("surface_7")
+theme_override_styles/hover_pressed = SubResource("surface_7")
+theme_override_styles/disabled = SubResource("surface_7")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_oghle")
+text = "Vault"
+metadata/gdx_id = "list.14"
+
+[node name="Press" type="AnimationPlayer" parent="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List14" unique_id=35]
+libraries/ = SubResource("motions_47")
+
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List1/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List22" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List22/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List22" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List22/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List3" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List3/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List3" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List3/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List4" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List4/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List4" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List4/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List5" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List5/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List5" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List5/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List6" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List6/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List6" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List6/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List7" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List7/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List7" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List7/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List8" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List8/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List8" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List8/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List9" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List9/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List9" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List9/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List10" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List10/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List10" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List10/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List11" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List11/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List11" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List11/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List12" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List12/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List12" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List12/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List13" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List13/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List13" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List13/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List14" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List14/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List14" to="List2/ListRows/ListRowsScroll/ListRowsPad/ListRows2/List14/Press" method="play" binds= [&"up"]]

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="SurfaceFill" inherits="Resource" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../../doc/class.xsd">
+	<brief_description>
+		One paint of a [StyleBoxLayered]: a color or a gradient.
+	</brief_description>
+	<description>
+		A color, or a gradient placed relative to the box it fills. Used for the fills and the border of a [StyleBoxLayered].
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="angle" type="float" setter="set_angle" getter="get_angle" default="180.0">
+			Direction of a linear gradient in degrees, clockwise. [code]0[/code] points up, [code]180[/code] points down.
+		</member>
+		<member name="center" type="Vector2" setter="set_center" getter="get_center" default="Vector2(0.5, 0.5)">
+			Center of a radial gradient, as a ratio of the box size.
+		</member>
+		<member name="color" type="Color" setter="set_color" getter="get_color" default="Color(1, 1, 1, 1)">
+			The color, used with [constant TYPE_COLOR].
+		</member>
+		<member name="gradient" type="Gradient" setter="set_gradient" getter="get_gradient">
+			The gradient, used with [constant TYPE_LINEAR] and [constant TYPE_RADIAL].
+		</member>
+		<member name="radius" type="Vector2" setter="set_radius" getter="get_radius" default="Vector2(0.5, 0.5)">
+			Radius of a radial gradient, as a ratio of the box size.
+		</member>
+		<member name="type" type="int" setter="set_type" getter="get_type" enum="SurfaceFill.Type" default="0">
+			What is painted.
+		</member>
+	</members>
+	<constants>
+		<constant name="TYPE_COLOR" value="0" enum="Type">
+			One color.
+		</constant>
+		<constant name="TYPE_LINEAR" value="1" enum="Type">
+			A straight gradient, see [member angle].
+		</constant>
+		<constant name="TYPE_RADIAL" value="2" enum="Type">
+			An elliptic gradient, see [member center] and [member radius].
+		</constant>
+	</constants>
+</class>

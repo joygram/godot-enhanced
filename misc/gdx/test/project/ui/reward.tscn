@@ -1,0 +1,905 @@
+[gd_scene format=3]
+
+[ext_resource type="FontFile" path="res://ui/Inter_Bold.woff2" id="1_ol12t"]
+
+[sub_resource type="Gradient" id="gradient_2"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(0.1686, 0.2078, 0.3137, 1, 0.0784, 0.102, 0.1569, 1, 0.0314, 0.0392, 0.0627, 1)
+
+[sub_resource type="SurfaceFill" id="fill_1"]
+type = 2
+gradient = SubResource("gradient_2")
+center = Vector2(0.5, 0.2)
+radius = Vector2(0.9, 0.7)
+
+[sub_resource type="StyleBoxLayered" id="surface_3"]
+content_margin_left = 16.0
+content_margin_top = 16.0
+content_margin_right = 16.0
+content_margin_bottom = 16.0
+fills = Array[SurfaceFill]([SubResource("fill_1")])
+
+[sub_resource type="Gradient" id="gradient_11"]
+offsets = PackedFloat32Array(0, 0.45, 1)
+colors = PackedColorArray(0.9647, 0.851, 0.5961, 1, 0.5412, 0.3922, 0.1922, 1, 0.2392, 0.1725, 0.0941, 1)
+
+[sub_resource type="SurfaceFill" id="fill_10"]
+type = 1
+gradient = SubResource("gradient_11")
+
+[sub_resource type="Gradient" id="gradient_5"]
+colors = PackedColorArray(0.1373, 0.1725, 0.251, 1, 0.0863, 0.1098, 0.1647, 1)
+
+[sub_resource type="SurfaceFill" id="fill_4"]
+type = 1
+gradient = SubResource("gradient_5")
+
+[sub_resource type="SurfaceShadow" id="shadow_6"]
+color = Color(0, 0, 0, 0.6)
+offset = Vector2(0, 2)
+blur = 6.0
+
+[sub_resource type="SurfaceShadow" id="shadow_7"]
+color = Color(0, 0, 0, 0.55)
+offset = Vector2(0, 18)
+blur = 40.0
+
+[sub_resource type="SurfaceShadow" id="shadow_8"]
+color = Color(0, 0, 0, 0.35)
+offset = Vector2(0, -18)
+blur = 28.0
+inset = true
+
+[sub_resource type="SurfaceShadow" id="shadow_9"]
+color = Color(1, 1, 1, 0.14)
+offset = Vector2(0, 1)
+blur = 0.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_12"]
+content_margin_left = 18.0
+content_margin_top = 24.0
+content_margin_right = 18.0
+content_margin_bottom = 18.0
+fills = Array[SurfaceFill]([SubResource("fill_4")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_6"), SubResource("shadow_7"), SubResource("shadow_8"), SubResource("shadow_9")])
+border = SubResource("fill_10")
+border_width_left = 2.0
+border_width_top = 2.0
+border_width_right = 2.0
+border_width_bottom = 2.0
+corner_radius_top_left = 14.0
+corner_radius_top_right = 14.0
+corner_radius_bottom_right = 14.0
+corner_radius_bottom_left = 14.0
+
+[sub_resource type="StyleBoxEmpty" id="surface_13"]
+content_margin_left = 0.0
+content_margin_top = 0.0
+content_margin_right = 0.0
+content_margin_bottom = 0.0
+
+[sub_resource type="SurfaceFill" id="fill_14"]
+color = Color(0.051, 0.0667, 0.098, 1)
+
+[sub_resource type="SurfaceShadow" id="shadow_15"]
+color = Color(0, 0, 0, 0.8)
+offset = Vector2(0, 2)
+blur = 4.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_16"]
+content_margin_left = 10.0
+content_margin_top = 3.0
+content_margin_right = 10.0
+content_margin_bottom = 4.0
+fills = Array[SurfaceFill]([SubResource("fill_14")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_15")])
+corner_radius_top_left = 8.0
+corner_radius_top_right = 8.0
+corner_radius_bottom_right = 8.0
+corner_radius_bottom_left = 8.0
+
+[sub_resource type="StyleBoxEmpty" id="surface_17"]
+content_margin_left = 0.0
+content_margin_top = 1.0
+content_margin_right = 0.0
+content_margin_bottom = 2.0
+
+[sub_resource type="SurfaceFill" id="fill_21"]
+color = Color(0.2745, 0.3137, 0.4157, 1)
+
+[sub_resource type="Gradient" id="gradient_19"]
+colors = PackedColorArray(0.1059, 0.1333, 0.2, 1, 0.0471, 0.0627, 0.0941, 1)
+
+[sub_resource type="SurfaceFill" id="fill_18"]
+type = 1
+gradient = SubResource("gradient_19")
+angle = 160.0
+
+[sub_resource type="SurfaceShadow" id="shadow_20"]
+color = Color(0, 0, 0, 0.7)
+offset = Vector2(0, 2)
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_22"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+fills = Array[SurfaceFill]([SubResource("fill_18")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_20")])
+border = SubResource("fill_21")
+border_width_left = 1.0
+border_width_top = 1.0
+border_width_right = 1.0
+border_width_bottom = 1.0
+corner_radius_top_left = 8.0
+corner_radius_top_right = 8.0
+corner_radius_bottom_right = 8.0
+corner_radius_bottom_left = 8.0
+
+[sub_resource type="SurfaceFill" id="fill_27"]
+color = Color(0.7216, 0.549, 1, 1)
+
+[sub_resource type="Gradient" id="gradient_24"]
+colors = PackedColorArray(0.1059, 0.1333, 0.2, 1, 0.0471, 0.0627, 0.0941, 1)
+
+[sub_resource type="SurfaceFill" id="fill_23"]
+type = 1
+gradient = SubResource("gradient_24")
+angle = 160.0
+
+[sub_resource type="SurfaceShadow" id="shadow_25"]
+color = Color(0.5882, 0.3529, 1, 0.45)
+blur = 10.0
+
+[sub_resource type="SurfaceShadow" id="shadow_26"]
+color = Color(0.5882, 0.3529, 1, 0.55)
+blur = 12.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_28"]
+content_margin_left = 6.0
+content_margin_top = 6.0
+content_margin_right = 6.0
+content_margin_bottom = 6.0
+fills = Array[SurfaceFill]([SubResource("fill_23")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_25"), SubResource("shadow_26")])
+border = SubResource("fill_27")
+border_width_left = 1.0
+border_width_top = 1.0
+border_width_right = 1.0
+border_width_bottom = 1.0
+corner_radius_top_left = 8.0
+corner_radius_top_right = 8.0
+corner_radius_bottom_right = 8.0
+corner_radius_bottom_left = 8.0
+
+[sub_resource type="SurfaceFill" id="fill_30"]
+color = Color(0.3333, 0.3804, 0.4941, 1)
+
+[sub_resource type="SurfaceFill" id="fill_29"]
+color = Color(0.1647, 0.2039, 0.2941, 1)
+
+[sub_resource type="StyleBoxLayered" id="surface_31"]
+content_margin_left = 7.0
+content_margin_top = 2.0
+content_margin_right = 7.0
+content_margin_bottom = 2.0
+fills = Array[SurfaceFill]([SubResource("fill_29")])
+border = SubResource("fill_30")
+border_width_left = 1.0
+border_width_top = 1.0
+border_width_right = 1.0
+border_width_bottom = 1.0
+corner_radius_top_left = 10.0
+corner_radius_top_right = 10.0
+corner_radius_bottom_right = 10.0
+corner_radius_bottom_left = 10.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_tunbp"]
+
+[sub_resource type="Animation" id="motion_52"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_53"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_scale:x")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:y")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_51"]
+_data = {
+&"down": SubResource("motion_52"),
+&"up": SubResource("motion_53")
+}
+
+[sub_resource type="Gradient" id="gradient_33"]
+offsets = PackedFloat32Array(0, 0.55, 1)
+colors = PackedColorArray(1, 0.8784, 0.6039, 1, 0.8627, 0.6353, 0.2902, 1, 0.6588, 0.4196, 0.149, 1)
+
+[sub_resource type="SurfaceFill" id="fill_32"]
+type = 1
+gradient = SubResource("gradient_33")
+
+[sub_resource type="SurfaceShadow" id="shadow_34"]
+offset = Vector2(0, 5)
+blur = 12.0
+
+[sub_resource type="SurfaceShadow" id="shadow_35"]
+color = Color(0.3529, 0.1961, 0.0392, 0.45)
+offset = Vector2(0, -3)
+blur = 0.0
+inset = true
+
+[sub_resource type="SurfaceShadow" id="shadow_36"]
+color = Color(1, 1, 1, 0.65)
+offset = Vector2(0, 1)
+blur = 0.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_37"]
+content_margin_left = 6.0
+content_margin_top = 1.0
+content_margin_right = 6.0
+content_margin_bottom = 1.0
+fills = Array[SurfaceFill]([SubResource("fill_32")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_34"), SubResource("shadow_35"), SubResource("shadow_36")])
+corner_radius_top_left = 10.0
+corner_radius_top_right = 10.0
+corner_radius_bottom_right = 10.0
+corner_radius_bottom_left = 10.0
+
+[sub_resource type="Gradient" id="gradient_39"]
+colors = PackedColorArray(0.851, 0.6039, 0.2667, 1, 0.6588, 0.4196, 0.149, 1)
+
+[sub_resource type="SurfaceFill" id="fill_38"]
+type = 1
+gradient = SubResource("gradient_39")
+
+[sub_resource type="SurfaceShadow" id="shadow_40"]
+offset = Vector2(0, 5)
+blur = 12.0
+
+[sub_resource type="SurfaceShadow" id="shadow_41"]
+color = Color(0.3529, 0.1961, 0.0392, 0.45)
+offset = Vector2(0, -3)
+blur = 0.0
+inset = true
+
+[sub_resource type="SurfaceShadow" id="shadow_42"]
+color = Color(1, 1, 1, 0.65)
+offset = Vector2(0, 1)
+blur = 0.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_43"]
+content_margin_left = 6.0
+content_margin_top = 1.0
+content_margin_right = 6.0
+content_margin_bottom = 1.0
+fills = Array[SurfaceFill]([SubResource("fill_38")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_40"), SubResource("shadow_41"), SubResource("shadow_42")])
+corner_radius_top_left = 10.0
+corner_radius_top_right = 10.0
+corner_radius_bottom_right = 10.0
+corner_radius_bottom_left = 10.0
+
+[sub_resource type="SurfaceFill" id="fill_44"]
+color = Color(0.2, 0.2275, 0.2824, 1)
+
+[sub_resource type="StyleBoxLayered" id="surface_45"]
+content_margin_left = 6.0
+content_margin_top = 1.0
+content_margin_right = 6.0
+content_margin_bottom = 1.0
+fills = Array[SurfaceFill]([SubResource("fill_44")])
+corner_radius_top_left = 10.0
+corner_radius_top_right = 10.0
+corner_radius_bottom_right = 10.0
+corner_radius_bottom_left = 10.0
+
+[sub_resource type="StyleBoxEmpty" id="StyleBoxEmpty_re3cr"]
+
+[sub_resource type="Animation" id="motion_55"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_position:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0, 0, 0, 0.00025, 0.2, 2, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:x")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/2/type = "bezier"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:offset_transform_scale:y")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(1, 0, 0, 0.00025, -0.004, 0.96, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="Animation" id="motion_56"]
+length = 0.001
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath(".:offset_transform_position:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(2, 0, 0, 0.00025, -0.2, 0, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath(".:offset_transform_scale:x")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+tracks/2/type = "bezier"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath(".:offset_transform_scale:y")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.00025, 0.004, 1, -0.00075, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.001)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_54"]
+_data = {
+&"down": SubResource("motion_55"),
+&"up": SubResource("motion_56")
+}
+
+[sub_resource type="Gradient" id="gradient_47"]
+offsets = PackedFloat32Array(0, 0.6, 1)
+colors = PackedColorArray(1, 0.902, 0.6588, 1, 0.851, 0.6275, 0.2784, 1, 0.7255, 0.4784, 0.1725, 1)
+
+[sub_resource type="SurfaceFill" id="fill_46"]
+type = 1
+gradient = SubResource("gradient_47")
+
+[sub_resource type="SurfaceShadow" id="shadow_48"]
+offset = Vector2(0, 4)
+blur = 10.0
+
+[sub_resource type="SurfaceShadow" id="shadow_49"]
+color = Color(1, 1, 1, 0.6)
+offset = Vector2(0, 1)
+blur = 0.0
+inset = true
+
+[sub_resource type="StyleBoxLayered" id="surface_50"]
+content_margin_left = 18.0
+content_margin_top = 6.0
+content_margin_right = 18.0
+content_margin_bottom = 7.0
+fills = Array[SurfaceFill]([SubResource("fill_46")])
+shadows = Array[SurfaceShadow]([SubResource("shadow_48"), SubResource("shadow_49")])
+corner_radius_top_left = 17.0
+corner_radius_top_right = 17.0
+corner_radius_bottom_right = 17.0
+corner_radius_bottom_left = 17.0
+
+[sub_resource type="Animation" id="motion_58"]
+length = 0.54
+tracks/0/type = "bezier"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Reward2/RewardWindow:offset_transform_position:y")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(26, 0, 0, 0.0672, -26, 0, -0.294, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.42)
+}
+tracks/1/type = "bezier"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Reward2/RewardWindow:offset_transform_scale:x")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.0672, 0.04, 1, -0.294, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.42)
+}
+tracks/2/type = "bezier"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Reward2/RewardWindow:offset_transform_scale:y")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0.96, 0, 0, 0.0672, 0.04, 1, -0.294, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.42)
+}
+tracks/3/type = "bezier"
+tracks/3/imported = false
+tracks/3/enabled = true
+tracks/3/path = NodePath("Reward2/RewardWindow:modulate:a")
+tracks/3/interp = 1
+tracks/3/loop_wrap = true
+tracks/3/keys = {
+"handle_modes": PackedInt32Array(0, 0),
+"points": PackedFloat32Array(0, 0, 0, 0.0672, 1, 1, -0.294, 0, 0, 0),
+"times": PackedFloat32Array(0, 0.42)
+}
+tracks/4/type = "bezier"
+tracks/4/imported = false
+tracks/4/enabled = true
+tracks/4/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot:offset_transform_scale:x")
+tracks/4/interp = 1
+tracks/4/loop_wrap = true
+tracks/4/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0.014400001, 0.047999997, 0.744, -0.014400001, -0.047999997, 0.019200003, 0.06666666, 0.944, -0.019200003, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.0432, 0.10080001, 0.1512, 0.20160002, 0.2592, 0.36)
+}
+tracks/5/type = "bezier"
+tracks/5/imported = false
+tracks/5/enabled = true
+tracks/5/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot:offset_transform_scale:y")
+tracks/5/interp = 1
+tracks/5/loop_wrap = true
+tracks/5/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0.014400001, 0.047999997, 0.744, -0.014400001, -0.047999997, 0.019200003, 0.06666666, 0.944, -0.019200003, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.0432, 0.10080001, 0.1512, 0.20160002, 0.2592, 0.36)
+}
+tracks/6/type = "bezier"
+tracks/6/imported = false
+tracks/6/enabled = true
+tracks/6/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot:modulate:a")
+tracks/6/interp = 1
+tracks/6/loop_wrap = true
+tracks/6/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0, 0, 0, 0.014400001, 0.120000005, 0.36, -0.014400001, -0.120000005, 0.019200003, 0.16666667, 0.86, -0.019200003, -0.16666667, 0.016799996, 0.073333345, 1.08, -0.016799996, -0.073333345, 0.016800007, -0.0100000305, 1.05, -0.016800007, 0.0100000305, 0.019199997, -0.01999998, 0.99, -0.019199997, 0.01999998, 0.033600003, 0.0033333302, 1, -0.033600003, -0.0033333302, 0, 0),
+"times": PackedFloat32Array(0, 0.0432, 0.10080001, 0.1512, 0.20160002, 0.2592, 0.36)
+}
+tracks/7/type = "bezier"
+tracks/7/imported = false
+tracks/7/enabled = true
+tracks/7/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot3:offset_transform_scale:x")
+tracks/7/interp = 1
+tracks/7/loop_wrap = true
+tracks/7/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0, 0, 0.6, 0, 0, 0.014400002, 0.047999997, 0.744, -0.014400002, -0.047999997, 0.019200003, 0.06666666, 0.944, -0.019200003, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.06, 0.1032, 0.16080001, 0.2112, 0.26160002, 0.3192, 0.42000002)
+}
+tracks/8/type = "bezier"
+tracks/8/imported = false
+tracks/8/enabled = true
+tracks/8/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot3:offset_transform_scale:y")
+tracks/8/interp = 1
+tracks/8/loop_wrap = true
+tracks/8/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0, 0, 0.6, 0, 0, 0.014400002, 0.047999997, 0.744, -0.014400002, -0.047999997, 0.019200003, 0.06666666, 0.944, -0.019200003, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.06, 0.1032, 0.16080001, 0.2112, 0.26160002, 0.3192, 0.42000002)
+}
+tracks/9/type = "bezier"
+tracks/9/imported = false
+tracks/9/enabled = true
+tracks/9/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot3:modulate:a")
+tracks/9/interp = 1
+tracks/9/loop_wrap = true
+tracks/9/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.014400002, 0.120000005, 0.36, -0.014400002, -0.120000005, 0.019200003, 0.16666667, 0.86, -0.019200003, -0.16666667, 0.016799996, 0.073333345, 1.08, -0.016799996, -0.073333345, 0.016800007, -0.0100000305, 1.05, -0.016800007, 0.0100000305, 0.019199997, -0.01999998, 0.99, -0.019199997, 0.01999998, 0.033600003, 0.0033333302, 1, -0.033600003, -0.0033333302, 0, 0),
+"times": PackedFloat32Array(0, 0.06, 0.1032, 0.16080001, 0.2112, 0.26160002, 0.3192, 0.42000002)
+}
+tracks/10/type = "bezier"
+tracks/10/imported = false
+tracks/10/enabled = true
+tracks/10/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot5:offset_transform_scale:x")
+tracks/10/interp = 1
+tracks/10/loop_wrap = true
+tracks/10/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0, 0, 0.6, 0, 0, 0.014399998, 0.047999997, 0.744, -0.014399998, -0.047999997, 0.019200006, 0.06666666, 0.944, -0.019200006, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.12, 0.16319999, 0.22080001, 0.2712, 0.32160002, 0.3792, 0.48000002)
+}
+tracks/11/type = "bezier"
+tracks/11/imported = false
+tracks/11/enabled = true
+tracks/11/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot5:offset_transform_scale:y")
+tracks/11/interp = 1
+tracks/11/loop_wrap = true
+tracks/11/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0, 0, 0.6, 0, 0, 0.014399998, 0.047999997, 0.744, -0.014399998, -0.047999997, 0.019200006, 0.06666666, 0.944, -0.019200006, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.12, 0.16319999, 0.22080001, 0.2712, 0.32160002, 0.3792, 0.48000002)
+}
+tracks/12/type = "bezier"
+tracks/12/imported = false
+tracks/12/enabled = true
+tracks/12/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot5:modulate:a")
+tracks/12/interp = 1
+tracks/12/loop_wrap = true
+tracks/12/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.014399998, 0.120000005, 0.36, -0.014399998, -0.120000005, 0.019200006, 0.16666667, 0.86, -0.019200006, -0.16666667, 0.016799996, 0.073333345, 1.08, -0.016799996, -0.073333345, 0.016800007, -0.0100000305, 1.05, -0.016800007, 0.0100000305, 0.019199997, -0.01999998, 0.99, -0.019199997, 0.01999998, 0.033600003, 0.0033333302, 1, -0.033600003, -0.0033333302, 0, 0),
+"times": PackedFloat32Array(0, 0.12, 0.16319999, 0.22080001, 0.2712, 0.32160002, 0.3792, 0.48000002)
+}
+tracks/13/type = "bezier"
+tracks/13/imported = false
+tracks/13/enabled = true
+tracks/13/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot7:offset_transform_scale:x")
+tracks/13/interp = 1
+tracks/13/loop_wrap = true
+tracks/13/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0, 0, 0.6, 0, 0, 0.014400001, 0.047999997, 0.744, -0.014400001, -0.047999997, 0.019200003, 0.06666666, 0.944, -0.019200003, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.18, 0.22320001, 0.2808, 0.3312, 0.38160002, 0.4392, 0.54)
+}
+tracks/14/type = "bezier"
+tracks/14/imported = false
+tracks/14/enabled = true
+tracks/14/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot7:offset_transform_scale:y")
+tracks/14/interp = 1
+tracks/14/loop_wrap = true
+tracks/14/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0.6, 0, 0, 0, 0, 0.6, 0, 0, 0.014400001, 0.047999997, 0.744, -0.014400001, -0.047999997, 0.019200003, 0.06666666, 0.944, -0.019200003, -0.06666666, 0.016799996, 0.029333353, 1.0320001, -0.016799996, -0.029333353, 0.016800007, -0.004000028, 1.02, -0.016800007, 0.004000028, 0.019199997, -0.007999976, 0.99600005, -0.019199997, 0.007999976, 0.033600003, 0.0013333162, 1, -0.033600003, -0.0013333162, 0, 0),
+"times": PackedFloat32Array(0, 0.18, 0.22320001, 0.2808, 0.3312, 0.38160002, 0.4392, 0.54)
+}
+tracks/15/type = "bezier"
+tracks/15/imported = false
+tracks/15/enabled = true
+tracks/15/path = NodePath("Reward2/RewardWindow/RewardWindow2/Grid/Slot7:modulate:a")
+tracks/15/interp = 1
+tracks/15/loop_wrap = true
+tracks/15/keys = {
+"handle_modes": PackedInt32Array(0, 0, 0, 0, 0, 0, 0, 0),
+"points": PackedFloat32Array(0, 0, 0, 0, 0, 0, 0, 0, 0.014400001, 0.120000005, 0.36, -0.014400001, -0.120000005, 0.019200003, 0.16666667, 0.86, -0.019200003, -0.16666667, 0.016799996, 0.073333345, 1.08, -0.016799996, -0.073333345, 0.016800007, -0.0100000305, 1.05, -0.016800007, 0.0100000305, 0.019199997, -0.01999998, 0.99, -0.019199997, 0.01999998, 0.033600003, 0.0033333302, 1, -0.033600003, -0.0033333302, 0, 0),
+"times": PackedFloat32Array(0, 0.18, 0.22320001, 0.2808, 0.3312, 0.38160002, 0.4392, 0.54)
+}
+
+[sub_resource type="AnimationLibrary" id="motions_57"]
+_data = {
+&"enter": SubResource("motion_58")
+}
+
+[node name="Reward" type="PanelContainer" unique_id=1]
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_3")
+metadata/gdx_id = "reward"
+metadata/gdx_ui = {
+"hash": "03394ca0929247a294969d03192c072d9f8d3dcf6e999ae84df57b782360b55d",
+"source": "res://ui/reward.html"
+}
+
+[node name="Reward2" type="VBoxContainer" parent="." unique_id=2]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 1
+
+[node name="RewardWindow" type="PanelContainer" parent="Reward2" unique_id=3]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+offset_transform_enabled = true
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_12")
+metadata/gdx_id = "reward.window"
+
+[node name="RewardWindow2" type="VBoxContainer" parent="Reward2/RewardWindow" unique_id=4]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Head" type="HBoxContainer" parent="Reward2/RewardWindow/RewardWindow2" unique_id=5]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Reward2/RewardWindow/RewardWindow2/Head" unique_id=6]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_constants/line_spacing = -1
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 20
+theme_override_styles/normal = SubResource("surface_13")
+text = "Old mine cleared"
+autowrap_mode = 3
+
+[node name="Rank" type="Label" parent="Reward2/RewardWindow/RewardWindow2/Head" unique_id=7]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8863, 0.7216, 0.4, 1)
+theme_override_constants/line_spacing = -1
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("surface_16")
+text = "Rank A"
+
+[node name="RewardNote" type="Label" parent="Reward2/RewardWindow/RewardWindow2" unique_id=8]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.6549, 0.6235, 0.5529, 1)
+theme_override_constants/line_spacing = 3
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 13
+theme_override_styles/normal = SubResource("surface_17")
+text = "The lamps are lit again and the miners can go back down. Take what you found on the way."
+autowrap_mode = 3
+metadata/gdx_id = "reward.note"
+
+[node name="Grid" type="GridContainer" parent="Reward2/RewardWindow/RewardWindow2" unique_id=9]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
+columns = 4
+
+[node name="Slot" type="PanelContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid" unique_id=10]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+offset_transform_enabled = true
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_22")
+
+[node name="Slot2" type="VBoxContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot" unique_id=11]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 2
+
+[node name="Count" type="Label" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot/Slot2" unique_id=12]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_constants/line_spacing = 0
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("surface_13")
+text = "12"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="Slot3" type="PanelContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid" unique_id=13]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+offset_transform_enabled = true
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_28")
+
+[node name="Slot4" type="VBoxContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot3" unique_id=14]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 2
+
+[node name="Count2" type="Label" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot3/Slot4" unique_id=15]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_constants/line_spacing = 0
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("surface_13")
+text = "1"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="Slot5" type="PanelContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid" unique_id=16]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+offset_transform_enabled = true
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_22")
+
+[node name="Slot6" type="VBoxContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot5" unique_id=17]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 2
+
+[node name="Count3" type="Label" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot5/Slot6" unique_id=18]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_constants/line_spacing = 0
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("surface_13")
+text = "3"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="Slot7" type="PanelContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid" unique_id=19]
+custom_minimum_size = Vector2(0, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+offset_transform_enabled = true
+mouse_filter = 2
+theme_override_styles/panel = SubResource("surface_22")
+
+[node name="Slot8" type="VBoxContainer" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot7" unique_id=20]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 0
+alignment = 2
+
+[node name="Count4" type="Label" parent="Reward2/RewardWindow/RewardWindow2/Grid/Slot7/Slot8" unique_id=21]
+layout_mode = 2
+size_flags_vertical = 1
+theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_constants/line_spacing = 0
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 12
+theme_override_styles/normal = SubResource("surface_13")
+text = "250"
+horizontal_alignment = 2
+autowrap_mode = 3
+
+[node name="Actions" type="HBoxContainer" parent="Reward2/RewardWindow/RewardWindow2" unique_id=22]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 10
+
+[node name="RewardNext" type="Button" parent="Reward2/RewardWindow/RewardWindow2/Actions" unique_id=23]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+offset_transform_enabled = true
+theme_override_colors/font_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_colors/font_focus_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_colors/font_pressed_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_colors/font_hover_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_colors/font_disabled_color = Color(0.9529, 0.9176, 0.8392, 1)
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("surface_31")
+theme_override_styles/pressed = SubResource("surface_31")
+theme_override_styles/hover = SubResource("surface_31")
+theme_override_styles/hover_pressed = SubResource("surface_31")
+theme_override_styles/disabled = SubResource("surface_31")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_tunbp")
+text = "Next floor"
+metadata/gdx_id = "reward.next"
+
+[node name="Press" type="AnimationPlayer" parent="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext" unique_id=24]
+libraries/ = SubResource("motions_51")
+
+[node name="RewardTake" type="Button" parent="Reward2/RewardWindow/RewardWindow2/Actions" unique_id=25]
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 0
+offset_transform_enabled = true
+theme_override_colors/font_color = Color(0.1647, 0.102, 0.0235, 1)
+theme_override_colors/font_focus_color = Color(0.1647, 0.102, 0.0235, 1)
+theme_override_colors/font_pressed_color = Color(0.1647, 0.102, 0.0235, 1)
+theme_override_colors/font_hover_color = Color(0.1647, 0.102, 0.0235, 1)
+theme_override_colors/font_hover_pressed_color = Color(0.1647, 0.102, 0.0235, 1)
+theme_override_colors/font_disabled_color = Color(0.4667, 0.4667, 0.4667, 1)
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 16
+theme_override_styles/normal = SubResource("surface_37")
+theme_override_styles/pressed = SubResource("surface_43")
+theme_override_styles/hover = SubResource("surface_37")
+theme_override_styles/hover_pressed = SubResource("surface_43")
+theme_override_styles/disabled = SubResource("surface_45")
+theme_override_styles/focus = SubResource("StyleBoxEmpty_re3cr")
+text = "Take all"
+metadata/gdx_id = "reward.take"
+
+[node name="Press" type="AnimationPlayer" parent="Reward2/RewardWindow/RewardWindow2/Actions/RewardTake" unique_id=26]
+libraries/ = SubResource("motions_54")
+
+[node name="RewardWindowOver" type="Control" parent="Reward2/RewardWindow" unique_id=27]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Ribbon" type="Label" parent="Reward2/RewardWindow/RewardWindowOver" unique_id=28]
+layout_mode = 0
+anchor_left = 0.5
+anchor_right = 0.5
+offset_top = -40.0
+offset_bottom = -40.0
+grow_horizontal = 2
+theme_override_colors/font_color = Color(0.1647, 0.102, 0.0235, 1)
+theme_override_constants/line_spacing = -1
+theme_override_fonts/font = ExtResource("1_ol12t")
+theme_override_font_sizes/font_size = 14
+theme_override_styles/normal = SubResource("surface_50")
+text = "First clear"
+
+[node name="Enter" type="AnimationPlayer" parent="." unique_id=29]
+libraries/ = SubResource("motions_57")
+autoplay = &"enter"
+
+[connection signal="button_down" from="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext" to="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext" to="Reward2/RewardWindow/RewardWindow2/Actions/RewardNext/Press" method="play" binds= [&"up"]]
+[connection signal="button_down" from="Reward2/RewardWindow/RewardWindow2/Actions/RewardTake" to="Reward2/RewardWindow/RewardWindow2/Actions/RewardTake/Press" method="play" binds= [&"down"]]
+[connection signal="button_up" from="Reward2/RewardWindow/RewardWindow2/Actions/RewardTake" to="Reward2/RewardWindow/RewardWindow2/Actions/RewardTake/Press" method="play" binds= [&"up"]]

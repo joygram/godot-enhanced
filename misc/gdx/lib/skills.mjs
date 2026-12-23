@@ -1,11 +1,10 @@
 // 엔진에 든 에이전트 스킬. 원본은 ../skills 하나, 에이전트 폴더에는 원본을 불러오는 연결 파일만 둔다.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { portable, SKILLS as SOURCE } from "./paths.mjs";
 import { GdxError } from "./session.mjs";
 
-const SOURCE = resolve(dirname(fileURLToPath(import.meta.url)), "..", "skills");
 const MARK = "<!-- written by: gdx skill install -->";
 // 에이전트가 스킬을 찾는 폴더. 저장소와 사용자 홈에서 같은 이름을 쓴다.
 const AGENTS = { claude: join(".claude", "skills"), codex: join(".agents", "skills") };
@@ -36,7 +35,7 @@ export function foundAgents() {
 // 쓴 파일 목록을 돌려준다.
 export function installSkills(project, options = {}) {
 	// 새 명령은 이미 켜진 터미널의 PATH 에 없다. 저장소에 올라가는 파일에는 이 컴퓨터의 경로를 적지 않는다.
-	const fallback = options.command ? `If the \`gdx\` command is not found, use \`node "${options.command.replaceAll("\\", "/")}"\` in its place.\n` : "";
+	const fallback = options.command ? `If the \`gdx\` command is not found, use \`node "${portable(options.command)}"\` in its place.\n` : "";
 	const root = options.user ? homedir() : repositoryRoot(project);
 	const files = [];
 	for (const agent of options.agents ?? Object.keys(AGENTS)) {

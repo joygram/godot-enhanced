@@ -4,11 +4,10 @@ import { randomBytes } from "node:crypto";
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { GDX, sessionsDir } from "./paths.mjs";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
 // 엔진이 user:// 의 뿌리를 정할 때 읽는 운영체제 변수. 세션마다 바꿔 실제 저장 파일과 나눈다.
-const DATA_HOME = { win32: "APPDATA", darwin: "HOME" }[process.platform] ?? "XDG_DATA_HOME";
+export const DATA_HOME = { win32: "APPDATA", darwin: "HOME" }[process.platform] ?? "XDG_DATA_HOME";
 const sleep =(ms) => new Promise((done) => setTimeout(done, ms));
 
 // code: failed = 게임이 거절, usage = 잘못된 사용, no_session = 켜진 게임 없음, timeout = 제한 시간 초과
@@ -39,13 +38,11 @@ export function findEngine(given) {
 		throw new GdxError("usage", `engine not found: ${wanted}`);
 	}
 	// 저장소의 bin 먼저, 다음은 설치 폴더 (gdx 폴더 옆).
-	for (const dir of [resolve(HERE, "..", "..", "..", "bin"), resolve(HERE, "..", "..")]) {
+	for (const dir of [resolve(GDX, "..", "..", "bin"), dirname(GDX)]) {
 		for (const name of names) if (existsSync(join(dir, name))) return join(dir, name);
 	}
 	throw new GdxError("usage", "engine not found. Use --engine or GDX_ENGINE.");
 }
-
-const sessionsDir = (project) => join(project, ".godot", "gdx");
 
 export function sessionDir(project, name = "main") {
 	if (!/^[\w-]+$/.test(name)) throw new GdxError("usage", `bad session name: ${name}`);
@@ -90,6 +87,17 @@ export function request(project, name, cmd, args = {}, timeoutMs = 60000) {
 
 const logTail = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim().split(/\r?\n/).slice(-15).join("\n") : "");
 
+// 한 번도 열지 않은 프로젝트이거나, 쓸 파일(files) 가운데 아직 가져오지 않은 것이 있을 때만 가져온다.
+export function importProject(project, engine, files = []) {
+	const ready = (file) => /\.(res|tres|tscn|scn)$/.test(file) || existsSync(`${file}.import`);
+	if (existsSync(join(project, ".godot", "uid_cache.bin")) && files.every(ready)) return;
+	const load = () => spawnSync(engine, ["--headless", "--path", project, "--import"], { encoding: "utf8", windowsHide: true });
+	let imported = load();
+	// 편집기가 첫 가져오기를 마치고 종료하다 죽는 경우가 있다. 결과는 남으므로 한 번 더 돌려 판정한다.
+	if (imported.status !== 0) imported = load();
+	if (imported.status !== 0) throw new GdxError("failed", `import failed\n${imported.stdout}\n${imported.stderr}`);
+}
+
 // options: name, engine, scene, size "360x640", lang, visible, sound, headless, keepUser, env, args, timeout(초)
 export async function start(project, options = {}) {
 	const name = options.name ?? "main";
@@ -104,13 +112,7 @@ export async function start(project, options = {}) {
 	if (options.size && !/^\d+x\d+$/.test(options.size)) throw new GdxError("usage", `bad size: ${options.size}. Example: 360x640`);
 
 	const engine = findEngine(options.engine);
-	if (!existsSync(join(project, ".godot", "uid_cache.bin"))) {
-		const load = () => spawnSync(engine, ["--headless", "--path", project, "--import"], { encoding: "utf8", windowsHide: true });
-		let imported = load();
-		// 편집기가 첫 가져오기를 마치고 종료하다 죽는 경우가 있다. 결과는 남으므로 한 번 더 돌려 판정한다.
-		if (imported.status !== 0) imported = load();
-		if (imported.status !== 0) throw new GdxError("failed", `import failed\n${imported.stdout}\n${imported.stderr}`);
-	}
+	importProject(project, engine);
 
 	const user = join(dir, "user");
 	const portFile = join(dir, "port");
