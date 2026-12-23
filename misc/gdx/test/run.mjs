@@ -1,7 +1,7 @@
 // gdx 검사: 검사용 게임을 한 번 띄워 전 기능을 확인. 사용 = node misc/gdx/test/run.mjs
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,6 +91,28 @@ const tests = {
 		await ask("open", { scene: "res://main.tscn" });
 		assert.equal(await count(), 0);
 		await assert.rejects(ask("open", { scene: "res://none.tscn" }), /scene not found/);
+	},
+	async "skills reach Claude and Codex"() {
+		const repo = join(sessionDir(project, name), "repo");
+		const game = join(repo, "game");
+		mkdirSync(join(repo, ".git"), { recursive: true });
+		mkdirSync(game);
+		writeFileSync(join(game, "project.godot"), "");
+		const gdx = (...args) => spawnSync(process.execPath, [join(here, "..", "gdx.mjs"), "skill", ...args], { cwd: game, encoding: "utf8" });
+		assert.equal(gdx("install").status, 0);
+		assert.equal(gdx("install").status, 0);
+		for (const folder of [".claude", ".agents"]) {
+			const stub = readFileSync(join(repo, folder, "skills", "play-godot-game", "SKILL.md"), "utf8");
+			assert.match(stub, /^---\nname: play-godot-game\ndescription: .+\n---\n/);
+			assert.match(stub, /gdx skill show play-godot-game/);
+		}
+		assert.match(gdx("show", "play-godot-game").stdout, /## Work order/);
+		assert.equal(gdx("show", "../lib").status, 2);
+		const own = join(repo, ".claude", "skills", "play-godot-game", "SKILL.md");
+		writeFileSync(own, "mine");
+		assert.equal(gdx("install").status, 1);
+		assert.equal(readFileSync(own, "utf8"), "mine");
+		assert.equal(gdx("install", "--agent", "codex").status, 0);
 	},
 	async "command line"() {
 		assert.match(cli("tree", "--controls").stdout, /Add \[Button\] id:add/);

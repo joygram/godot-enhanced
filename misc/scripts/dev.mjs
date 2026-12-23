@@ -145,7 +145,7 @@ function installLocal(mono) {
 	const base = basename(exe).replace(/\.exe$/, "");
 	for (const f of readdirSync(join(root, "bin"))) if (f.startsWith(base) && (mono || !f.includes(".mono")) && !/\.(lib|exp|pdb)$/.test(f)) cpSync(join(root, "bin", f), join(dir, f));
 	if (mono && existsSync(join(root, "bin", "GodotSharp"))) cpSync(join(root, "bin", "GodotSharp"), join(dir, "GodotSharp"), { recursive: true });
-	for (const f of ["gdx.mjs", "lib", "SKILL.md"]) cpSync(join(root, "misc", "gdx", f), join(dir, "gdx", f), { recursive: true });
+	for (const f of ["gdx.mjs", "lib", "skills"]) cpSync(join(root, "misc", "gdx", f), join(dir, "gdx", f), { recursive: true });
 	const installed = join(dir, basename(exe)), gdx = join(dir, "gdx", "gdx.mjs");
 	// 명령 godot-enhanced, gdx
 	if (WIN) {

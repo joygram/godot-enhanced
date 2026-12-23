@@ -1,5 +1,5 @@
 ---
-name: gdx
+name: play-godot-game
 description: Run a Godot game, take pictures, press buttons and read values from the command line
 ---
 
