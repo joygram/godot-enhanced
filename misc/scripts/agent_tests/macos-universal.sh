@@ -18,7 +18,7 @@ mkdir -p "$work/Godot.app/Contents/MacOS"
 lipo -create bin/godot.macos.editor.x86_64 bin/godot.macos.editor.arm64 -output "$work/Godot.app/Contents/MacOS/Godot"
 chmod +x "$work/Godot.app/Contents/MacOS/Godot"
 codesign --force --deep -s - "$work/Godot.app"
-lipo -verify_arch arm64 x86_64 "$work/Godot.app/Contents/MacOS/Godot"
+lipo "$work/Godot.app/Contents/MacOS/Godot" -verify_arch arm64 x86_64
 actual=$("$work/Godot.app/Contents/MacOS/Godot" --headless --version)
 echo "$actual"
 [[ "$actual." == *".enhanced-${version#*-}."* ]] || exit 1
