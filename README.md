@@ -8,8 +8,11 @@
 
 <h1 align="center">Godot Enhanced</h1>
 
-<p align="center"><strong>Give your coding agent a controller.</strong><br>
-코드를 쓰는 AI에게 컨트롤러를.</p>
+<p align="center"><strong>Keep your C#. Make the engine yours.</strong><br>
+<strong>C#은 그대로, 엔진은 내 게임에 맞게.</strong></p>
+
+<p align="center"><a href="#c-games-in-the-browser"><b>YangVil · Unity WebGL 21.8 MB → Godot Enhanced 12.2 MB</b></a><br>
+44% less data transferred for the same game · <a href="#c-게임을-브라우저로">같은 게임의 웹 전송량 44% 감소</a></p>
 
 <p align="center"><a href="https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1">Editor + GDX</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1">Web templates</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1">C# Web (experimental)</a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install</a> · <a href="GDX.md">GDX manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Release history</a> · <a href="#왜-godot-enhanced인가">한국어</a></p>
@@ -18,11 +21,11 @@
 
 ## Why Godot Enhanced?
 
-**An AI agent that changes your game should be able to play it and show you what changed.** If it fixes a duplicate reward, you want to see the inventory count before and after reloading the save. A screenshot of the reward screen can’t tell you that.
+**How much of a Unity game can you keep when you change engines?** When we ported [YangVil](https://github.com/joygram/yangvil-godot-csharp), we kept **693 of 702 lines of C# game rules**, every image and every data table. We rebuilt the interface with Godot nodes. The browser build transferred 44% less data, though Unity reached the first screen sooner. [Compare the builds](#c-games-in-the-browser)
 
-Godot Enhanced builds that feedback into Godot 4.8. With GDX, Codex and Claude Code can send player input, read values your game exposes and trace errors to the script that raised them. You can replay the same steps in your terminal. Even after a UI redesign, a control can keep its original test ID.
+**The engine is part of your project.** Godot Enhanced gives you the [Godot 4.8 source](BUILDING.md) to change and rebuild, from the loading screen to the WebAssembly exporter. We used that freedom to add GDScript caching, precompressed web builds and experimental C# web export.
 
-**Why change the engine itself?** The engine controls what happens before the first scene opens and what ships in the final build. Enhanced lets you reuse compiled GDScript during development, animate startup while the game loads and export C# games to the browser through an experimental .NET 11 toolchain.
+**Your AI agent can test the game it changes.** GDX lets Codex and Claude Code play a desktop build, inspect values the game exposes and trace failures to a script line. You can repeat the same steps in a terminal.
 
 | Goal | What Enhanced adds |
 | --- | --- |
@@ -156,11 +159,11 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ## 왜 Godot Enhanced인가?
 
-**게임을 고친 AI 에이전트가 직접 플레이하고, 무엇이 달라졌는지 보여줄 수 있어야 해요.** 퀘스트 보상 중복 지급 버그를 예로 들어 볼게요. 보상을 받고 저장한 뒤 게임을 다시 불러와 같은 보상을 요청해요. 두 번째 시도에서 인벤토리 수량이 늘지 않았다는 기록이 수정의 근거가 돼요.
+**Unity에서 만든 게임을 옮길 때, 얼마나 다시 짜야 할까요?** [YangVil](https://github.com/joygram/yangvil-godot-csharp)은 C# 게임 규칙 702줄 중 **693줄**과 이미지·데이터 테이블 전부를 그대로 가져왔어요. UI는 Godot 노드로 다시 만들었어요. 웹 전송량은 44% 줄었고, 첫 화면은 Unity가 더 빨랐어요. [두 빌드의 측정 결과 보기](#c-게임을-브라우저로)
 
-Godot Enhanced는 이 검증 과정을 Godot 4.8 엔진에 담았어요. Codex와 Claude Code는 GDX로 플레이어 입력을 보내고, 게임이 공개한 값을 읽고, 오류가 난 코드까지 추적해요. 개발자도 같은 명령으로 재현할 수 있고, UI를 다시 디자인해도 버튼 ID를 유지하면 기존 테스트를 그대로 쓸 수 있어요.
+**게임에 맞춰 엔진까지 바꿀 수 있어요.** 로딩 화면부터 WebAssembly 내보내기까지 [Godot 4.8 기반 엔진 소스](BUILDING.md)를 직접 수정하고 빌드할 수 있어요. Enhanced도 이 자유를 활용해 GDScript 캐시와 웹 사전 압축, 실험용 C# 웹 내보내기를 추가했어요.
 
-**왜 엔진까지 바꿨을까요?** 개발 중에는 컴파일한 GDScript를 재사용해 재실행 시간을 줄이고, 플레이어에게는 메인 씬이 열리기 전부터 진행률과 애니메이션을 보여줄 수 있어요. C# 게임을 웹으로 내보내는 실험용 .NET 11 도구도 제공해요.
+**기능을 만든 AI 에이전트가 게임 안에서 결과를 확인해요.** Codex와 Claude Code는 GDX로 데스크톱 빌드를 플레이하고, 게임이 공개한 값을 읽고, 오류가 발생한 코드까지 추적해요. 개발자도 같은 명령을 터미널에서 실행해 재현할 수 있어요.
 
 | 하고 싶은 일 | Enhanced가 제공하는 기능 |
 | --- | --- |
