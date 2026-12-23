@@ -8,6 +8,9 @@
 
 <h1 align="center">Godot Enhanced</h1>
 
+<p align="center"><strong>Give your coding agent a controller.</strong><br>
+코드를 쓰는 AI에게 컨트롤러를.</p>
+
 <p align="center"><a href="https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1">Editor + GDX</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1">Web templates</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1">C# Web (experimental)</a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install</a> · <a href="GDX.md">GDX manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Release history</a> · <a href="#왜-godot-enhanced인가">한국어</a></p>
 
