@@ -1,4 +1,4 @@
-<p align="center"><strong><a href="#한국어-안내">한국어</a></strong>　·　<a href="#english">English</a></p>
+<p align="center"><strong><a href="#왜-godot-enhanced인가">한국어</a></strong>　·　<a href="#why-godot-enhanced">English</a></p>
 
 <p align="center">
   <img src="enhanced/deuki.png" width="96" alt="Deuki · 득이">
@@ -6,17 +6,23 @@
   <img src="misc/logo/icon.svg" width="96" alt="Godot Engine">
 </p>
 
-<h1 align="center">Godot Enhanced</h1>
+<h1 align="center">Godot Enhanced · A Game Engine for Developers and AI Agents</h1>
 
-<p align="center"><b>Build, playtest and ship games with AI agents on Godot 4.8</b><br>
-<b>AI 에이전트와 함께 기능을 만들고, 직접 플레이해 검증하고, 웹까지 배포하는 Godot 4.8</b></p>
+<p align="center"><b>개발자와 AI 에이전트가 함께 게임을 만들고 플레이하며 검증하는 엔진</b><br>
+Godot 4.8 · GDX · GDScript · C# · WebAssembly</p>
 
 <p align="center"><a href="https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1">Editor + GDX</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1">Web templates</a> · <a href="https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1">C# Web (experimental)</a></p>
-<p align="center"><a href="ENHANCED_HISTORY.md#installers">Install</a> · <a href="GDX.md">GDX manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Release history</a> · <a href="#한국어-안내">한국어</a></p>
+<p align="center"><a href="ENHANCED_HISTORY.md#installers">Install</a> · <a href="GDX.md">GDX manual</a> · <a href="BUILDING.md">Build</a> · <a href="ENHANCED_HISTORY.md">Release history</a> · <a href="#왜-godot-enhanced인가">한국어</a></p>
 
-## English
+<a id="english"></a>
 
-**Godot Enhanced is a Godot 4.8 engine fork for building, testing and shipping games with AI agents.** Developers and agents share a way to play a build and inspect its rules. Engine changes also reach players, from the first loading frame to the size of a web download.
+## Why Godot Enhanced?
+
+**An AI agent that changes your game should be able to play it and show you what changed.** If it fixes a duplicate reward, you want to see the inventory count before and after reloading the save. A screenshot of the reward screen can’t tell you that.
+
+Godot Enhanced builds that feedback into Godot 4.8. With GDX, Codex and Claude Code can send player input, read values your game exposes and trace errors to the script that raised them. You can replay the same steps in your terminal. Even after a UI redesign, a control can keep its original test ID.
+
+**Why change the engine itself?** The engine controls what happens before the first scene opens and what ships in the final build. Enhanced lets you reuse compiled GDScript during development, animate startup while the game loads and export C# games to the browser through an experimental .NET 11 toolchain.
 
 | Goal | What Enhanced adds |
 | --- | --- |
@@ -146,9 +152,15 @@ Install the matching editor and web templates, add a Web preset, then choose the
 
 Release labels describe each variant. The table shows the downloaded filename suffixes. Use the single-threaded option when the host cannot provide cross-origin isolation. Re-export the game pack with the matching editor when changing versions.
 
-## 한국어 안내
+<a id="한국어-안내"></a>
 
-**Godot Enhanced는 게임 기능을 만드는 과정부터 플레이어가 첫 화면을 보기까지를 개선하는 Godot 4.8 기반 엔진이에요.** 개발자와 AI 에이전트가 같은 게임을 실행하고, 같은 입력으로 버그를 재현하고, 게임 데이터로 수정 결과를 확인해요. 엔진 자체도 손봐서 반복 실행과 로딩, 웹 배포에 드는 비용을 줄여요.
+## 왜 Godot Enhanced인가?
+
+**게임을 고친 AI 에이전트가 직접 플레이하고, 무엇이 달라졌는지 보여줄 수 있어야 해요.** 퀘스트 보상 중복 지급 버그를 예로 들어 볼게요. 보상을 받고 저장한 뒤 게임을 다시 불러와 같은 보상을 요청해요. 두 번째 시도에서 인벤토리 수량이 늘지 않았다는 기록이 수정의 근거가 돼요.
+
+Godot Enhanced는 이 검증 과정을 Godot 4.8 엔진에 담았어요. Codex와 Claude Code는 GDX로 플레이어 입력을 보내고, 게임이 공개한 값을 읽고, 오류가 난 코드까지 추적해요. 개발자도 같은 명령으로 재현할 수 있고, UI를 다시 디자인해도 버튼 ID를 유지하면 기존 테스트를 그대로 쓸 수 있어요.
+
+**왜 엔진까지 바꿨을까요?** 개발 중에는 컴파일한 GDScript를 재사용해 재실행 시간을 줄이고, 플레이어에게는 메인 씬이 열리기 전부터 진행률과 애니메이션을 보여줄 수 있어요. C# 게임을 웹으로 내보내는 실험용 .NET 11 도구도 제공해요.
 
 | 하고 싶은 일 | Enhanced가 제공하는 기능 |
 | --- | --- |
