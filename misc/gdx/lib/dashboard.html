@@ -191,11 +191,11 @@
 		}
 	</style>
 	<header>
-		<b>GDX</b> Runtime Board <span id="project"></span><button id="refresh" class="primary">화면 갱신</button>
+		<b>GDX</b> Runtime Board <span id="project"></span><button id="refresh" class="primary">트리 갱신</button>
 	</header>
 	<main>
 		<section>
-			<h2>런타임 노드</h2>
+			<h2>컴포넌트 트리</h2>
 			<input id="search" type="search" placeholder="노드 · 클래스 · 문구 검색" aria-label="노드 검색" />
 			<div id="issues"></div>
 			<small id="count"></small>
@@ -203,16 +203,36 @@
 		</section>
 		<section>
 			<div class="row">
-				<h2>게임 화면</h2>
-				<button id="compare" disabled>이전 캡처</button>
+				<h2>컴포넌트 속성</h2>
+				<button id="compare" disabled>비교 기준 저장</button>
 			</div>
 			<small id="stats"></small>
 			<div id="actions" class="row"></div>
-			<div id="stage"><img id="screen" alt="게임 캡처" /><i id="box" hidden></i></div>
-			<small>이미지에서 대상을 선택하세요. 갱신할 때만 게임에 연결해요.</small>
+			<p id="summary">트리에서 컴포넌트를 선택하세요.</p>
+			<div class="row"><button id="locate">게임에서 강조</button><button id="fade">페이드 재생</button></div>
+			<div class="row">
+				<input
+					type="number"
+					min="6"
+					max="128"
+					value="20"
+					id="font"
+					aria-label="글자 크기"
+					style="width: 78px"
+				/><button id="apply">글자 크기 3초 미리보기</button>
+			</div>
+			<small
+				>실행 중에만 적용해요. 게임에서 대상 위에 마우스를 놓고 Ctrl+Shift+F11을 누르면 여기서 선택돼요.</small
+			>
+			<pre id="props"></pre>
+			<h2>기준 대비 변경</h2>
+			<pre id="diff">비교 기준을 저장하고 트리를 갱신하세요.</pre>
+			<button id="image">현재 화면도 가져오기</button>
+			<div id="stage" hidden><img id="screen" alt="게임 캡처" /><i id="box" hidden></i></div>
+			<small>화면은 참고용이에요. 요청 파일을 만들면 최신 화면을 함께 저장해요.</small>
 		</section>
 		<section>
-			<h2>선택한 노드</h2>
+			<h2>선택한 컴포넌트</h2>
 			<pre id="detail">화면이나 목록에서 노드를 선택하세요.</pre>
 			<hr />
 			<h2>에이전트 요청</h2>
@@ -227,7 +247,7 @@
 				<button id="prepare">요청 파일 만들기</button><button id="copy" disabled>복사</button>
 			</div>
 			<pre id="preview" hidden></pre>
-			<small>프로젝트에 화면 전체와 선택한 노드 정보를 저장해요.</small>
+			<small>프로젝트에 화면 전체와 선택한 컴포넌트 정보를 저장해요.</small>
 			<hr />
 			<div class="row"><strong>Paseo</strong><button id="agents">대화 조회</button></div>
 			<select id="agent" aria-label="Paseo 대화">
@@ -244,16 +264,18 @@
 		const $ = (id) => document.getElementById(id),
 			token = location.hash.slice(1);
 		let live,
-			previous,
+			baseline,
 			selected,
 			draft,
-			comparing = false,
+			serial = 0,
 			busy = false;
 		function sync() {
-			$("send").disabled = busy || !draft || !$("agent").value || comparing;
+			$("send").disabled = busy || !draft || !$("agent").value;
 			$("copy").disabled = !draft;
-			$("prepare").disabled = busy || !selected || comparing;
-			$("compare").disabled = !previous || busy;
+			$("prepare").disabled = busy || !selected;
+			$("compare").disabled = !live || busy;
+			for (const id of ["apply", "fade", "locate"]) $(id).disabled = busy || !selected?.instance;
+			$("image").disabled = busy;
 			$("refresh").disabled = $("agents").disabled = busy;
 		}
 		async function task(fn) {
@@ -270,7 +292,9 @@
 				sync();
 			}
 		}
+		let pendingPoll;
 		async function post(path, data = {}) {
+			if (pendingPoll) await pendingPoll.catch(() => {});
 			const res = await fetch("/" + path, {
 				method: "POST",
 				headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
@@ -292,11 +316,49 @@
 			b.onclick = action;
 			return b;
 		}
-		function pick(n) {
-			if (comparing || busy) return;
+		function fields(n) {
+			const out = {};
+			function walk(key, v) {
+				if (v && typeof v === "object" && !Array.isArray(v)) {
+					for (const [k, value] of Object.entries(v)) walk(key ? key + "." + k : k, value);
+				} else out[key] = JSON.stringify(v);
+			}
+			walk("", { rect: n.rect, min: n.min, text: n.text, ...n.look });
+			return out;
+		}
+		function compare() {
+			if (!baseline || !live) return;
+			const lines = [];
+			const current = new Map(live.nodes.map((n) => [n.path, n]));
+			for (const [path, n] of current) {
+				const old = baseline.get(path);
+				if (!old) {
+					lines.push("+ " + path);
+					continue;
+				}
+				const a = fields(old),
+					b = fields(n);
+				const changes = [];
+				for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+					if (a[key] !== b[key]) changes.push(key + "  " + (a[key] ?? "—") + " → " + (b[key] ?? "—"));
+				}
+				if (changes.length) lines.push(path + "\n" + changes.join("\n"));
+			}
+			for (const path of baseline.keys()) if (!current.has(path)) lines.push("− " + path);
+			$("diff").textContent = lines.join("\n\n") || "변경 없음";
+		}
+		function pick(n, highlight = true) {
+			if (busy && highlight) return;
 			selected = n;
 			reset();
-			$("detail").textContent = JSON.stringify(n, null, 2);
+			$("summary").textContent = n.path.split("/").pop() + " · " + n.class;
+			$("detail").textContent = [n.scene, n.path, n.script, n.instance && "ID " + n.instance]
+				.filter(Boolean)
+				.join("\n");
+			$("props").textContent = Object.entries(fields(n))
+				.map(([k, v]) => k + "  " + v)
+				.join("\n");
+			if (highlight && n.instance) component("highlight");
 			const r = n.visibleRect || n.rect;
 			$("box").hidden = !r;
 			if (r) {
@@ -307,18 +369,31 @@
 			}
 			for (const b of $("nodes").children) b.classList.toggle("on", b.title === n.path);
 		}
+		const folded = new Set();
 		function list() {
 			if (!live) return;
 			const term = $("search").value.toLowerCase();
-			const rows = live.nodes.filter((n) =>
-				[n.path, n.class, n.role, n.text].join(" ").toLowerCase().includes(term),
-			);
-			$("count").textContent =
-				rows.length + "개 일치 · 최대 500개 표시" + (live.truncated ? " · 트리 일부만 조회됨" : "");
+			const rows = live.nodes
+				.filter((n) => term || ![...folded].some((path) => n.path.startsWith(path + "/")))
+				.filter((n) => [n.path, n.class, n.role, n.text].join(" ").toLowerCase().includes(term));
+			$("count").textContent = rows.length + "개 일치" + (live.truncated ? " · 트리 일부만 조회됨" : "");
 			$("nodes").replaceChildren(
-				...rows.slice(0, 500).map((n) => {
+				...rows.map((n, index) => {
 					const b = button(n.path.split("/").pop(), () => pick(n));
 					b.title = n.path;
+					b.style.paddingLeft = 8 + 12 * (n.depth ?? 0) + "px";
+					if (!term && (folded.has(n.path) || rows[index + 1]?.path.startsWith(n.path + "/"))) {
+						const arrow = document.createElement("span");
+						arrow.textContent = folded.has(n.path) ? "▶  " : "▼  ";
+						arrow.onclick = (e) => {
+							e.stopPropagation();
+							if (folded.has(n.path)) folded.delete(n.path);
+							else folded.add(n.path);
+							list();
+						};
+						b.prepend(arrow);
+					}
+					b.classList.toggle("on", selected?.path === n.path);
 					const hint = document.createElement("small");
 					hint.textContent = [n.role || n.class, n.text?.slice(0, 42)].filter(Boolean).join(" · ");
 					b.append(hint);
@@ -326,32 +401,41 @@
 				}),
 			);
 		}
-		function display() {
-			const s = comparing ? previous : live;
-			$("screen").src = s.image;
-			$("compare").textContent = comparing ? "현재 캡처" : "이전 캡처";
-			$("stats").textContent =
-				s.size.join(" × ") +
-				" · " +
-				(s.locale || "") +
-				" · " +
-				new Date(s.created).toLocaleTimeString() +
-				" · " +
-				(s.measured ? s.measured + "개 실측 / " + s.issues.length + "건 확인" : "레이아웃 프로브 없음");
-			$("box").hidden = true;
-			$("nodes").inert = $("issues").inert = comparing;
-			$("detail").textContent = comparing
-				? "이전 화면을 보고 있어요. 현재 캡처로 돌아가서 선택하세요."
-				: "화면이나 목록에서 노드를 선택하세요.";
-			selected = null;
-			reset();
-		}
-		function refresh(action) {
+		function component(op) {
 			task(async () => {
-				const s = await post("capture", { action });
-				previous = live;
+				const n = selected;
+				const result = await post("component", {
+					id: live.id,
+					path: n.path,
+					op,
+					size: Number($("font").value),
+				});
+				const { depth } = n;
+				Object.assign(n, result, { depth });
+				pick(n, false);
+				compare();
+				if (op === "font" || op === "fade")
+					setTimeout(
+						() => {
+							if (!busy && selected === n) component("read");
+						},
+						op === "font" ? 3200 : 900,
+					);
+			});
+		}
+		function refresh(action, image = false, path = selected?.path) {
+			return task(async () => {
+				const s = await post(image ? "capture" : "components", { action });
 				live = s;
-				comparing = false;
+				$("stats").textContent =
+					s.size.join(" × ") + " · " + (s.locale || "") + " · " + s.issues.length + "건 확인";
+				$("stage").hidden = !s.image;
+				if (s.image) $("screen").src = s.image;
+				$("box").hidden = true;
+				selected = null;
+				reset();
+				$("detail").textContent = $("props").textContent = "";
+				$("summary").textContent = "트리에서 컴포넌트를 선택하세요.";
 				$("project").textContent = s.project + " / " + s.session + " · PID " + s.pid;
 				$("actions").replaceChildren(...s.actions.map((a) => button(a.slice(11), () => refresh(a))));
 				$("issues").replaceChildren(
@@ -362,12 +446,14 @@
 						}),
 					),
 				);
-				display();
 				list();
+				const found = s.nodes.find((n) => n.path === path);
+				if (found) pick(found, false);
+				compare();
 			});
 		}
 		$("screen").onclick = (e) => {
-			if (!live || comparing) return;
+			if (!live) return;
 			const r = e.target.getBoundingClientRect(),
 				x = ((e.clientX - r.left) * live.size[0]) / r.width,
 				y = ((e.clientY - r.top) * live.size[1]) / r.height;
@@ -381,9 +467,35 @@
 		$("search").oninput = list;
 		$("refresh").onclick = () => refresh();
 		$("compare").onclick = () => {
-			comparing = !comparing;
-			display();
+			baseline = new Map(live.nodes.map((n) => [n.path, structuredClone(n)]));
+			$("compare").textContent = "기준 다시 저장";
+			compare();
 		};
+		$("image").onclick = () => refresh(undefined, true);
+		$("locate").onclick = () => component("highlight");
+		$("fade").onclick = () => component("fade");
+		$("apply").onclick = () => component("font");
+		let polling = false;
+		const timer = setInterval(async () => {
+			if (busy || polling || document.hidden || !live?.nodes.some((n) => n.instance)) return;
+			polling = true;
+			try {
+				pendingPoll = post("component", { id: live.id, op: "selection" });
+				const result = await pendingPoll;
+				if (!busy && result.serial > serial) {
+					serial = result.serial;
+					folded.clear();
+					$("search").value = "";
+					await refresh(undefined, false, result.path);
+					$("nodes").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+				}
+			} catch (e) {
+				if (!busy) $("msg").textContent = e.message;
+			} finally {
+				pendingPoll = null;
+				polling = false;
+			}
+		}, 850);
 		$("prompt").oninput = reset;
 		$("agent").onchange = sync;
 		$("prepare").onclick = () =>

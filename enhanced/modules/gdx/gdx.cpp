@@ -1,4 +1,5 @@
 #include "gdx.h"
+#include "servers/rendering/rendering_server.h"
 
 #include "core/config/engine.h"
 #include "core/config/project_settings.h"
@@ -160,6 +161,10 @@ void Gdx::start_if_requested() {
 
 void Gdx::stop() {
 	if (singleton) {
+		singleton->_clear_preview();
+		if (singleton->highlight.is_valid()) {
+			RS::get_singleton()->free_rid(singleton->highlight);
+		}
 		if (!singleton->auto_manifest.is_empty()) {
 			DirAccess::remove_absolute(singleton->auto_manifest);
 			// Preserve any screenshots captured during the session.
@@ -226,13 +231,105 @@ void Gdx::_open_dashboard() {
 	ERR_PRINT("GDX dashboard needs Node.js on PATH.");
 }
 
+void Gdx::_clear_preview() {
+	Control *c = ObjectDB::get_instance<Control>(preview_id);
+	if (c && preview_font && c->has_theme_font_size_override("font_size") && c->get_theme_font_size("font_size") == preview_font) {
+		if (old_font < 0) {
+			c->remove_theme_font_size_override("font_size");
+		} else {
+			c->add_theme_font_size_override("font_size", old_font);
+		}
+	}
+	if (c && !preview_font && c->get_modulate().a == preview_alpha) {
+		Color color = c->get_modulate();
+		color.a = old_alpha;
+		c->set_modulate(color);
+	}
+	preview_id = ObjectID();
+}
+
+void Gdx::_component(uint64_t p_client, const Dictionary &p_args) {
+	const String op = p_args.get("op", "read");
+	if (op == "selection") {
+		Dictionary result;
+		result["path"] = picked_path;
+		result["serial"] = pick_serial;
+		_ok(p_client, result);
+		return;
+	}
+	Variant error;
+	Control *c = Object::cast_to<Control>(_locate(p_args.get("target", Dictionary()), error));
+	if (!c || String(p_args.get("instance", "")) != itos(int64_t(c->get_instance_id()))) {
+		_fail(p_client, "Component changed. Refresh the tree.");
+		return;
+	}
+	if (op == "highlight") {
+		RenderingServer *rs = RS::get_singleton();
+		if (highlight.is_valid()) {
+			rs->free_rid(highlight);
+		}
+		highlight = rs->canvas_item_create();
+		rs->canvas_item_set_parent(highlight, c->get_canvas_item());
+		rs->canvas_item_set_draw_index(highlight, 1000000);
+		rs->canvas_item_add_rect(highlight, Rect2(Point2(), c->get_size()), Color(0.1, 0.85, 1, 0.35));
+		highlight_until = OS::get_singleton()->get_ticks_msec() + 850;
+	} else if (op == "font" || op == "fade") {
+		const int size = p_args.get("size", 0);
+		if (op == "font" && (size < 6 || size > 128 || !c->has_theme_font_size("font_size"))) {
+			_fail(p_client, "Unsupported font size");
+			return;
+		}
+		_clear_preview();
+		preview_id = c->get_instance_id();
+		preview_start = OS::get_singleton()->get_ticks_msec();
+		preview_font = op == "font" ? size : 0;
+		if (preview_font) {
+			old_font = c->has_theme_font_size_override("font_size") ? c->get_theme_font_size("font_size") : -1;
+			c->add_theme_font_size_override("font_size", preview_font);
+		} else {
+			old_alpha = preview_alpha = c->get_modulate().a;
+		}
+	}
+	Dictionary row = _describe(c, 0);
+	row["look"] = _look(c);
+	_ok(p_client, row);
+}
+
 void Gdx::_poll() {
+	const uint64_t now = OS::get_singleton()->get_ticks_msec();
+	if (highlight.is_valid() && now >= highlight_until) {
+		RS::get_singleton()->free_rid(highlight);
+		highlight = RID();
+	}
+	if (preview_id.is_valid()) {
+		Control *c = ObjectDB::get_instance<Control>(preview_id);
+		if (!c || now - preview_start >= (preview_font ? 3000U : 700U)) {
+			_clear_preview();
+		} else if (!preview_font) {
+			Color color = c->get_modulate();
+			if (color.a != preview_alpha) {
+				_clear_preview();
+			} else {
+				preview_alpha = old_alpha * (1.0 - 0.65 * Math::sin(Math::PI * (now - preview_start) / 700.0));
+				color.a = preview_alpha;
+				c->set_modulate(color);
+			}
+		}
+	}
 	Input *input = Input::get_singleton();
 	const bool pressed = input->is_key_pressed(Key::F12) && input->is_key_pressed(Key::CTRL) && input->is_key_pressed(Key::SHIFT);
 	if (pressed && !dashboard_pressed) {
 		_open_dashboard();
 	}
 	dashboard_pressed = pressed;
+	const bool pick = input->is_key_pressed(Key::F11) && input->is_key_pressed(Key::CTRL) && input->is_key_pressed(Key::SHIFT);
+	if (pick && !pick_pressed) {
+		if (Control *hovered = SceneTree::get_singleton()->get_root()->gui_get_hovered_control()) {
+			picked_path = String(hovered->get_path());
+			pick_serial++;
+		}
+	}
+	pick_pressed = pick;
 	while (server->is_connection_available()) {
 		Client client;
 		client.id = ++last_client_id;
@@ -316,6 +413,8 @@ void Gdx::_dispatch(uint64_t p_client, const String &p_cmd, const Dictionary &p_
 		_cmd_status(p_client);
 	} else if (p_cmd == "tree") {
 		_cmd_tree(p_client, p_args);
+	} else if (p_cmd == "component") {
+		_component(p_client, p_args);
 	} else if (p_cmd == "inspect") {
 		_cmd_inspect(p_client, p_args);
 	} else if (p_cmd == "shot") {
@@ -496,6 +595,13 @@ Dictionary Gdx::_describe(Node *p_node, int p_depth) {
 	if (Control *control = Object::cast_to<Control>(p_node)) {
 		const Rect2 rect = _shot_rect(control);
 		row["rect"] = _to_array(rect);
+		row["instance"] = itos(int64_t(control->get_instance_id()));
+		for (Node *owner = control; owner; owner = owner->get_parent()) {
+			if (!owner->get_scene_file_path().is_empty()) {
+				row["scene"] = owner->get_scene_file_path();
+				break;
+			}
+		}
 		if (shown && (rect.size.x < 1.0 || rect.size.y < 1.0)) {
 			row["hidden"] = "zero";
 		}

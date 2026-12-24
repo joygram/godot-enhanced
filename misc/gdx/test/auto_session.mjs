@@ -35,11 +35,22 @@ try {
 	writeFileSync(join(project,"scene.tscn"),'[gd_scene format=3]\n[ext_resource type="Script" path="res://main.gd" id="1"]\n[node name="Game" type="Node"]\nscript = ExtResource("1")\n');
 	writeFileSync(join(project,"main.gd"),`extends Node
 func _ready():
+	var target = Button.new()
+	target.name = "Sample"
+	target.text = "Sample"
+	target.size = Vector2(240, 100)
+	add_child(target)
 	if Engine.has_singleton("Gdx"):
 		Engine.get_singleton("Gdx").register_command("shortcut", _press)
-func _press(_args):
+		Engine.get_singleton("Gdx").register_command("pick", _press.bind(KEY_F11))
+func _press(_args, key=KEY_F12):
+	if key == KEY_F11:
+		var motion = InputEventMouseMotion.new()
+		motion.position = Vector2(40, 40)
+		get_viewport().push_input(motion, true)
+		await get_tree().process_frame
 	for down in [true, false]:
-		for code in [KEY_CTRL, KEY_SHIFT, KEY_F12]:
+		for code in [KEY_CTRL, KEY_SHIFT, key]:
 			var e = InputEventKey.new()
 			e.keycode = code
 			e.pressed = down
@@ -67,6 +78,28 @@ await followGame(board,project,session,Number(flag("--follow")),url=>appendFileS
 	await waitFor(()=>existsSync(log),"first shortcut did not open dashboard");
 	const url=readFileSync(log,"utf8").trim();
 	assert.equal((await fetch(url)).status,200);
+	const { origin, hash } = new URL(url);
+	const post = (route, data) => fetch(origin + "/" + route, {
+		method: "POST", headers: {origin, authorization: "Bearer " + hash.slice(1)}, body: JSON.stringify(data)
+	});
+	const tree = await (await post("components", {})).json();
+	assert.equal(tree.image, null);
+	const sample = tree.nodes.find(n => n.path.endsWith("/Sample"));
+	assert.ok(sample.instance);
+	await request(project,name,"command",{name:"pick",args:{}});
+	const selection = await (await post("component",{id:tree.id,op:"selection"})).json();
+	assert.equal(selection.path,sample.path);
+	const component = (op, size) => post("component", {id:tree.id, path:sample.path, op, size});
+	assert.equal((await component("font", 999)).status,400);
+	assert.equal((await component("set")).status,400);
+	assert.equal((await component("highlight")).status,200);
+	assert.equal((await (await component("font", 37)).json()).look.theme.font_size,37);
+	await delay(3250);
+	assert.equal((await (await component("read")).json()).look.theme.font_size,sample.look.theme.font_size);
+	assert.equal((await component("fade")).status,200);
+	await delay(850);
+	assert.deepEqual((await (await component("read")).json()).look.props.modulate,sample.look.props.modulate);
+	await assert.rejects(request(project,name,"component",{target:{path:sample.path},instance:"stale",op:"fade"}),/Component changed/);
 	await request(project,name,"command",{name:"shortcut",args:{}});
 	await waitFor(()=>readFileSync(log,"utf8").trim().split("\n").length===2,"second shortcut failed");
 	assert.equal(readFileSync(log,"utf8").trim().split("\n")[1],url);

@@ -60,7 +60,16 @@ export async function dashboard(
 	let snap,
 		pending,
 		busy = false;
-	async function capture(action) {
+	async function screenshot() {
+		const { file } = await ask("shot");
+		check(
+			relative(realpathSync(sessionDir(project, session)), realpathSync(file)) === basename(file) &&
+				file.endsWith(".png"),
+			"Invalid screenshot",
+		);
+		return readFileSync(file);
+	}
+	async function capture(action, withImage = true) {
 		const { pid, size, frame, ready } = await ask("status");
 		check(ready, "Game session is not ready");
 		const offers = await ask("offers");
@@ -71,14 +80,8 @@ export async function dashboard(
 			check(actions.includes(action), "Unknown UI preview");
 			await ask("state", { name: action, args: {} });
 		}
-		const { file } = await ask("shot");
-		check(
-			relative(realpathSync(sessionDir(project, session)), realpathSync(file)) === basename(file) &&
-				file.endsWith(".png"),
-			"Invalid screenshot",
-		);
-		const png = readFileSync(file);
-		const tree = await ask("tree", { visible: true, limit: 10000 });
+		const png = withImage ? await screenshot() : null;
+		const tree = await ask("tree", { visible: true, controls: true, look: true, limit: 10000 });
 		const layout = offers.some((o) => o.kind === "probe" && o.name === "ui.layout")
 			? await ask("probe", { name: "ui.layout", args: {} })
 			: null;
@@ -105,10 +108,29 @@ export async function dashboard(
 		};
 		snap = { info, nodes, png };
 		pending = null;
-		return { ...info, nodes: [...nodes.values()], image: "data:image/png;base64," + png.toString("base64") };
+		return { ...info, nodes: [...nodes.values()], image: png && "data:image/png;base64," + png.toString("base64") };
 	}
 
 	async function api(route, d) {
+		if (route === "/components") return capture(d.action, false);
+		if (route === "/component") {
+			check(snap && snap.info.id === d.id, "Refresh the component tree");
+			const node = snap.nodes.get(d.path);
+			check(["read", "highlight", "font", "fade", "selection"].includes(d.op), "Unknown component action");
+			check(d.op === "selection" || node?.instance, "Select a live component");
+			if (d.op === "font") check(Number.isInteger(d.size) && d.size >= 6 && d.size <= 128, "Invalid font size");
+			const result = await ask("component", {
+				op: d.op,
+				target: { path: node?.path },
+				instance: node?.instance,
+				size: d.size,
+			});
+			if (node && d.op !== "selection") {
+				Object.assign(node, result);
+				pending = null;
+			}
+			return result;
+		}
 		if (route === "/capture") return capture(d.action);
 		if (route === "/agents") return agents();
 		if (route === "/prepare") {
@@ -116,6 +138,17 @@ export async function dashboard(
 			const selected = snap.nodes.get(d.path);
 			check(selected, "Select a node");
 			check(typeof d.prompt === "string" && d.prompt.trim() && d.prompt.length <= 6000, "Enter a request");
+			if (selected.instance) {
+				Object.assign(
+					selected,
+					await ask("component", {
+						op: "read",
+						target: { path: selected.path },
+						instance: selected.instance,
+					}),
+				);
+			}
+			if (!snap.png || selected.instance) snap.png = await screenshot();
 			const id = randomUUID(),
 				dir = ".godot/gdx-requests/" + id;
 			const prompt = [
@@ -123,6 +156,7 @@ export async function dashboard(
 				"",
 				"GDX · " + snap.info.project + " · session " + session,
 				"Node: " + selected.path,
+				"Scene: " + (selected.scene || snap.info.project),
 				"Capture: " + dir + "/screen.png",
 				"Context: " + dir + "/context.json",
 				"Inspect the live session before editing. Preserve unrelated UI and verify the result.",
@@ -232,8 +266,11 @@ export async function followGame(board, project, session, pid, open = openBrowse
 }
 
 function openBrowser(url) {
-	const [bin, args] = process.platform === "win32"
-		? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]]
-		: [process.platform === "darwin" ? "open" : "xdg-open", [url]];
-	exec(bin, args, { windowsHide: true }).catch(() => console.error("Cannot open browser. Run gdx dashboard manually."));
+	const [bin, args] =
+		process.platform === "win32"
+			? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]]
+			: [process.platform === "darwin" ? "open" : "xdg-open", [url]];
+	exec(bin, args, { windowsHide: true }).catch(() =>
+		console.error("Cannot open browser. Run gdx dashboard manually."),
+	);
 }

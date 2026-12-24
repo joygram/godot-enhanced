@@ -81,6 +81,19 @@ class Gdx : public Object {
 	String session_dir;
 	String auto_manifest;
 	bool dashboard_pressed = false;
+	bool pick_pressed = false;
+	String picked_path;
+	int64_t pick_serial = 0;
+	RID highlight;
+	uint64_t highlight_until = 0;
+	ObjectID preview_id;
+	uint64_t preview_start = 0;
+	int old_font = -1;
+	int preview_font = 0;
+	float old_alpha = 1;
+	float preview_alpha = 1;
+	void _clear_preview();
+	void _component(uint64_t p_client, const Dictionary &p_args);
 	int64_t dashboard_pid = 0;
 	void _open_dashboard();
 
