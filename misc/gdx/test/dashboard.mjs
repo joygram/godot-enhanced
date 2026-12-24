@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "nod
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { auditLayout } from "../lib/audit.mjs";
-import { dashboard } from "../lib/dashboard.mjs";
+import { dashboard, screenNodes } from "../lib/dashboard.mjs";
 import { sessionDir } from "../lib/session.mjs";
 
 test("loopback capture, preview allowlist, project-scoped Paseo handoff", async (t) => {
@@ -108,4 +108,26 @@ test("layout ignores float32 noise but reports real overflow", () => {
 	assert.equal(auditLayout(snapshot).issues.length, 0);
 	item.room = 376.9;
 	assert.equal(auditLayout(snapshot).issues[0].kind, "text width");
+});
+
+test("screen scope respects clipping, partial intersections and logical viewport scaling", () => {
+	const rows = screenNodes(
+		[
+			{ path: "/scroll", rect: [10, 10, 100, 80], clip: true },
+			{ path: "/scroll/wrap/out", rect: [20, 91, 60, 20] },
+			{ path: "/edge", rect: [440, 0, 30, 40] },
+			{ path: "/off", rect: [450, 0, 20, 40] },
+			{ path: "/zero", rect: [0, 0, 0, 42] },
+			{ path: "/label", rect: [10, 15, 430, 770] },
+		],
+		[450, 800],
+		[{ path: "/label", rect: [8, 12, 344, 616], visibleRect: [8, 12, 344, 616] }],
+		[360, 640],
+	);
+	assert.ok(rows.get("/scroll/wrap/out").outside);
+	assert.deepEqual(rows.get("/edge").visibleRect, [440, 0, 10, 40]);
+	assert.ok(rows.get("/off").outside);
+	assert.ok(rows.get("/zero").outside);
+	assert.deepEqual(rows.get("/label").visibleRect, [10, 15, 430, 770]);
+	assert.deepEqual(rows.get("/label").rect, [10, 15, 430, 770]);
 });

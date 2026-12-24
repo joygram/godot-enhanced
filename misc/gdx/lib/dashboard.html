@@ -343,7 +343,14 @@
 			<h2>컴포넌트 트리</h2>
 			<input id="search" type="search" placeholder="노드 · 클래스 · 문구 검색" aria-label="노드 검색" />
 			<div id="issues"></div>
-			<small id="count"></small>
+			<select id="scope" aria-label="표시 범위">
+				<option value="screen">현재 화면 안</option>
+				<option value="content">화면 안 · 버튼과 문구</option>
+				<option value="outside">화면 밖 · 잘림 · 크기 없음</option>
+				<option value="all">전체 구조 · 숨김 제외</option>
+			</select>
+			<small id="count"></small
+			><small style="display: block">화면과 부모 영역을 기준으로 판정해요. 다른 창에 덮인 요소도 포함돼요.</small>
 			<div id="nodes"></div>
 			<nav id="crumbs" aria-label="상위 컴포넌트"></nav>
 		</section>
@@ -539,6 +546,7 @@
 				return;
 			}
 			if (highlight) {
+				if (!inScope(n)) $("scope").value = n.outside ? "all" : "screen";
 				if (![...$("nodes").children].some((b) => b.title === n.path)) {
 					$("search").value = "";
 					for (const path of folded) if (n.path.startsWith(path + "/")) folded.delete(path);
@@ -619,13 +627,39 @@
 			}, 150);
 		}
 		const folded = new Set();
+		function inScope(n) {
+			switch ($("scope").value) {
+				case "all":
+					return true;
+				case "outside":
+					return !!n.outside || partial(n);
+				case "content":
+					return !n.outside && (n.button || n.text || /Button$|Label$|LineEdit$/.test(n.class));
+				default:
+					return !n.outside;
+			}
+		}
+		function partial(n) {
+			return (
+				!n.outside &&
+				n.visibleRect &&
+				n.rect &&
+				(n.visibleRect[2] + 0.5 < n.rect[2] || n.visibleRect[3] + 0.5 < n.rect[3])
+			);
+		}
 		function list() {
 			if (!live) return;
 			const term = $("search").value.toLowerCase();
 			const rows = live.nodes
+				.filter(inScope)
 				.filter((n) => term || ![...folded].some((path) => n.path.startsWith(path + "/")))
 				.filter((n) => [n.path, n.class, n.role, n.text].join(" ").toLowerCase().includes(term));
-			$("count").textContent = rows.length + "개 일치" + (live.truncated ? " · 트리 일부만 조회됨" : "");
+			$("count").textContent =
+				rows.length +
+				"개 표시 / 전체 " +
+				live.nodes.length +
+				"개" +
+				(live.truncated ? " · 트리 일부만 조회됨" : "");
 			const parents = [];
 			$("nodes").replaceChildren(
 				...rows.map((n, index) => {
@@ -653,7 +687,9 @@
 					} else b.prepend(document.createElement("span"));
 					b.classList.toggle("on", selected?.path === n.path);
 					const hint = document.createElement("small");
-					hint.textContent = n.class || n.role;
+					hint.textContent = [n.class || n.role, n.outside || (partial(n) ? "일부 잘림" : "")]
+						.filter(Boolean)
+						.join(" · ");
 					const text = document.createElement("em");
 					text.textContent = n.text?.slice(0, 60) || "";
 					b.append(hint, text);
@@ -745,7 +781,7 @@
 					),
 				);
 				list();
-				const found = s.nodes.find((n) => n.path === path);
+				const found = s.nodes.find((n) => n.path === path && inScope(n));
 				if (found) {
 					pick(found, false);
 
@@ -759,13 +795,14 @@
 			const r = e.target.getBoundingClientRect(),
 				x = ((e.clientX - r.left) * live.size[0]) / r.width,
 				y = ((e.clientY - r.top) * live.size[1]) / r.height;
-			const hit = live.nodes.filter((n) => {
+			const hit = live.nodes.filter(inScope).filter((n) => {
 				const [l, t, w, h] = n.visibleRect || n.rect || [];
 				return x >= l && x < l + w && y >= t && y < t + h;
 			});
 			hit.sort((a, b) => a.rect[2] * a.rect[3] - b.rect[2] * b.rect[3]);
 			if (hit.length) pick(hit[0]);
 		};
+		$("scope").onchange = list;
 		$("search").oninput = list;
 		$("refresh").onclick = () => refresh();
 		$("compare").onclick = () => {
@@ -806,6 +843,7 @@
 					serial = result.serial;
 					for (const path of folded) if (result.path.startsWith(path + "/")) folded.delete(path);
 					$("search").value = "";
+					if ($("scope").value !== "all") $("scope").value = "screen";
 					await refresh(undefined, false, result.path);
 					if (overlayEnabled && selected?.path === result.path && selected.instance) component("highlight");
 				} else if (!busy && !draft && !hovered && selected?.instance && overlayEnabled) {

@@ -50,6 +50,40 @@ async function paseo(cwd, args) {
 	}
 }
 
+// Tree rectangles are screenshot pixels. Project probes report logical viewport units.
+export function screenNodes(tree, size, items = [], viewport = size) {
+	const nodes = new Map(tree.map((n) => [n.path, { ...n }]));
+	const scale = size.map((v, i) => v / (viewport?.[i] || v));
+	for (const item of items) {
+		const node = nodes.get(item.path);
+		if (!node) continue;
+		const { rect, visibleRect, ...metadata } = item;
+		Object.assign(node, metadata);
+		if (visibleRect) node.probeRect = visibleRect.map((v, i) => v * scale[i % 2]);
+	}
+	function intersect([x, y, w, h], [a, b, c, d]) {
+		const l = Math.max(x, a),
+			t = Math.max(y, b);
+		return [l, t, Math.max(0, Math.min(x + w, a + c) - l), Math.max(0, Math.min(y + h, b + d) - t)];
+	}
+	for (const node of nodes.values()) {
+		const rect = node.rect ?? [0, 0, 0, 0];
+		let visible = intersect(rect, [0, 0, ...size]);
+		const empty = (r) => r[2] < 0.001 || r[3] < 0.001;
+		if (empty(rect)) node.outside = "크기 없음";
+		else if (empty(visible)) node.outside = "화면 밖";
+		for (let i = node.path.lastIndexOf("/"); i > 0; i = node.path.lastIndexOf("/", i - 1)) {
+			const parent = nodes.get(node.path.slice(0, i));
+			if (parent?.clip && parent.rect) visible = intersect(visible, parent.rect);
+		}
+		if (node.probeRect) visible = intersect(visible, node.probeRect);
+		delete node.probeRect;
+		if (empty(visible)) node.outside ??= "영역 밖";
+		node.visibleRect = visible;
+	}
+	return nodes;
+}
+
 export async function dashboard(
 	project,
 	session,
@@ -89,8 +123,7 @@ export async function dashboard(
 			? await ask("probe", { name: "ui.layout", args: {} })
 			: null;
 		const report = layout?.items?.length ? auditLayout(layout, rules) : null;
-		const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
-		for (const n of report?.items ?? []) nodes.set(n.path, { ...nodes.get(n.path), ...n });
+		const nodes = screenNodes(tree.nodes, size, report?.items, layout?.viewport);
 		const end = await ask("status");
 		check(pid === end.pid, "Session changed during capture");
 		const info = {
