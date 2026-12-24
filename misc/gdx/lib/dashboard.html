@@ -39,16 +39,16 @@
 		main {
 			display: grid;
 			grid-template-columns: minmax(260px, 1fr) minmax(290px, 1.2fr) minmax(300px, 1fr);
-			gap: 18px;
-			padding: 18px 3%;
+			gap: 1px;
+			padding: 0;
 			max-width: 1750px;
 			margin: auto;
 		}
 		section {
 			background: #191e27;
 			border: 1px solid var(--line);
-			border-radius: 14px;
-			padding: 16px;
+			border-radius: 0;
+			padding: 12px;
 			min-width: 0;
 		}
 		h2 {
@@ -115,8 +115,108 @@
 			background: #141922;
 			overflow-wrap: anywhere;
 		}
+		#nodes button:hover {
+			background: #203040;
+		}
+		#nodes button.on {
+			background: #15483f;
+			color: #fff;
+			border-color: var(--mint);
+			box-shadow: inset 4px 0 var(--mint);
+		}
+		#nodes button.on small {
+			color: #b3f5e6;
+		}
+		#nodes button {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			height: 25px;
+			padding: 0 5px;
+			font:
+				12px/1.4 Consolas,
+				monospace;
+			white-space: nowrap;
+			margin: 0;
+			background: transparent;
+			border: 0;
+			border-radius: 0;
+			overflow: hidden;
+		}
+		#nodes button.on {
+			background: #224d75;
+			box-shadow: inset 3px 0 #83c6ff;
+		}
+		#nodes button:focus-visible {
+			outline: 1px solid #83c6ff;
+			outline-offset: -1px;
+		}
 		#nodes small {
-			display: block;
+			color: #9cd8ff;
+			font-size: 11px;
+		}
+		#nodes em {
+			color: #efd096;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			font-style: normal;
+		}
+		#nodes b {
+			font-weight: normal;
+			flex-shrink: 0;
+			max-width: 65%;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		#nodes span {
+			flex: 0 0 12px;
+			color: #b2c1cf;
+			font-size: 10px;
+		}
+		#crumbs {
+			display: flex;
+			overflow: auto;
+			border-top: 1px solid var(--line);
+			padding: 5px 0;
+		}
+		#crumbs button {
+			flex: none;
+			border: none;
+			background: none;
+			padding: 3px;
+			font: 12px monospace;
+		}
+		#crumbs button:last-child {
+			color: var(--mint);
+		}
+		#props {
+			max-height: 33vh;
+			overflow: auto;
+			font:
+				12px/1.6 Consolas,
+				monospace;
+			margin: 10px 0;
+		}
+		#props div {
+			display: grid;
+			grid-template-columns: 48% 1fr;
+			gap: 8px;
+			border-bottom: 1px solid #303644;
+			overflow-wrap: anywhere;
+		}
+		#props span {
+			color: #9cd8ff;
+		}
+		#props code {
+			color: #efcf9e;
+		}
+		#geometry {
+			font: 13px monospace;
+			color: #b5e0ff;
+			margin-bottom: 12px;
+		}
+		#summary {
+			overflow-wrap: anywhere;
 		}
 		#issues {
 			max-height: 16vh;
@@ -200,6 +300,7 @@
 			<div id="issues"></div>
 			<small id="count"></small>
 			<div id="nodes"></div>
+			<nav id="crumbs" aria-label="상위 컴포넌트"></nav>
 		</section>
 		<section>
 			<div class="row">
@@ -209,6 +310,7 @@
 			<small id="stats"></small>
 			<div id="actions" class="row"></div>
 			<p id="summary">트리에서 컴포넌트를 선택하세요.</p>
+			<div id="geometry"></div>
 			<div class="row"><button id="locate">게임에서 강조</button><button id="fade">페이드 재생</button></div>
 			<div class="row">
 				<input
@@ -224,7 +326,7 @@
 			<small
 				>실행 중에만 적용해요. 게임에서 대상 위에 마우스를 놓고 Ctrl+Shift+F11을 누르면 여기서 선택돼요.</small
 			>
-			<pre id="props"></pre>
+			<div id="props"></div>
 			<h2>기준 대비 변경</h2>
 			<pre id="diff">비교 기준을 저장하고 트리를 갱신하세요.</pre>
 			<button id="image">현재 화면도 가져오기</button>
@@ -269,6 +371,8 @@
 			draft,
 			serial = 0,
 			busy = false;
+		let queuedPick,
+			highlightUntil = 0;
 		function sync() {
 			$("send").disabled = busy || !draft || !$("agent").value;
 			$("copy").disabled = !draft;
@@ -290,6 +394,9 @@
 			} finally {
 				busy = false;
 				sync();
+				const next = queuedPick;
+				queuedPick = null;
+				if (next && live.nodes.includes(next)) pick(next);
 			}
 		}
 		let pendingPoll;
@@ -348,17 +455,48 @@
 			$("diff").textContent = lines.join("\n\n") || "변경 없음";
 		}
 		function pick(n, highlight = true) {
-			if (busy && highlight) return;
+			if (busy && highlight) {
+				queuedPick = n;
+				return;
+			}
+			if (highlight) {
+				if (![...$("nodes").children].some((b) => b.title === n.path)) {
+					$("search").value = "";
+					for (const path of folded) if (n.path.startsWith(path + "/")) folded.delete(path);
+					list();
+				}
+			}
 			selected = n;
 			reset();
 			$("summary").textContent = n.path.split("/").pop() + " · " + n.class;
 			$("detail").textContent = [n.scene, n.path, n.script, n.instance && "ID " + n.instance]
 				.filter(Boolean)
 				.join("\n");
-			$("props").textContent = Object.entries(fields(n))
-				.map(([k, v]) => k + "  " + v)
-				.join("\n");
-			if (highlight && n.instance) component("highlight");
+			$("crumbs").replaceChildren(
+				...live.nodes
+					.filter((parent) => parent.path === n.path || n.path.startsWith(parent.path + "/"))
+					.map((parent) => button("› " + parent.path.split("/").pop(), () => pick(parent))),
+			);
+			$("crumbs").scrollLeft = $("crumbs").scrollWidth;
+			$("props").replaceChildren(
+				...Object.entries(fields(n))
+					.filter(([, v]) => v !== undefined)
+					.map(([k, v]) => {
+						const row = document.createElement("div"),
+							key = document.createElement("span"),
+							value = document.createElement("code");
+						key.textContent = k;
+						value.textContent = v;
+						row.append(key, value);
+						return row;
+					}),
+			);
+			const [x, y, w, h] = (n.rect || []).map(Math.round);
+			$("geometry").textContent = n.rect ? "X " + x + "   Y " + y + "   ·   " + w + " × " + h + " px" : "";
+			if (highlight && n.instance) {
+				hover(null);
+				component("highlight");
+			}
 			const r = n.visibleRect || n.rect;
 			$("box").hidden = !r;
 			if (r) {
@@ -367,7 +505,31 @@
 					(k, i) => ($("box").style[k] = (100 * r[i]) / (i % 2 ? h : w) + "%"),
 				);
 			}
-			for (const b of $("nodes").children) b.classList.toggle("on", b.title === n.path);
+			for (const b of $("nodes").children) {
+				const active = b.title === n.path;
+				b.classList.toggle("on", active);
+				b.setAttribute("aria-pressed", String(active));
+				if (active && (highlight || !busy)) b.scrollIntoView({ block: "nearest" });
+			}
+		}
+		let hoverTimer, hovered;
+		function hover(n) {
+			clearTimeout(hoverTimer);
+			hovered = n;
+			if (!n?.instance) return;
+			hoverTimer = setTimeout(async () => {
+				if (busy || polling || draft || !live.nodes.includes(n)) return;
+				polling = true;
+				try {
+					pendingPoll = post("component", { id: live.id, path: n.path, op: "highlight" });
+					await pendingPoll;
+				} catch (e) {
+					if (!busy) $("msg").textContent = e.message;
+				} finally {
+					pendingPoll = null;
+					polling = false;
+				}
+			}, 150);
 		}
 		const folded = new Set();
 		function list() {
@@ -377,11 +539,20 @@
 				.filter((n) => term || ![...folded].some((path) => n.path.startsWith(path + "/")))
 				.filter((n) => [n.path, n.class, n.role, n.text].join(" ").toLowerCase().includes(term));
 			$("count").textContent = rows.length + "개 일치" + (live.truncated ? " · 트리 일부만 조회됨" : "");
+			const parents = [];
 			$("nodes").replaceChildren(
 				...rows.map((n, index) => {
-					const b = button(n.path.split("/").pop(), () => pick(n));
+					const b = button("", () => pick(n));
+					b.onmouseenter = () => hover(n);
+					b.onmouseleave = () => hover(null);
+					const label = document.createElement("b");
+					label.textContent = n.path.split("/").pop();
+					b.append(label);
 					b.title = n.path;
-					b.style.paddingLeft = 8 + 12 * (n.depth ?? 0) + "px";
+					while (parents.length && !n.path.startsWith(parents.at(-1) + "/")) parents.pop();
+					b.style.paddingLeft = 10 + (term ? 0 : Math.min(parents.length, 5) * 6) + "px";
+					parents.push(n.path);
+					b.setAttribute("aria-pressed", String(selected?.path === n.path));
 					if (!term && (folded.has(n.path) || rows[index + 1]?.path.startsWith(n.path + "/"))) {
 						const arrow = document.createElement("span");
 						arrow.textContent = folded.has(n.path) ? "▶  " : "▼  ";
@@ -392,24 +563,57 @@
 							list();
 						};
 						b.prepend(arrow);
-					}
+					} else b.prepend(document.createElement("span"));
 					b.classList.toggle("on", selected?.path === n.path);
 					const hint = document.createElement("small");
-					hint.textContent = [n.role || n.class, n.text?.slice(0, 42)].filter(Boolean).join(" · ");
-					b.append(hint);
+					hint.textContent = n.class || n.role;
+					const text = document.createElement("em");
+					text.textContent = n.text?.slice(0, 60) || "";
+					b.append(hint, text);
 					return b;
 				}),
 			);
 		}
+		$("nodes").onkeydown = (event) => {
+			const row = event.target.closest("button");
+			if (!row || event.altKey || event.ctrlKey || event.metaKey) return;
+			const key = event.key;
+			if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"].includes(key)) return;
+			event.preventDefault();
+			let target;
+			if (key === "ArrowUp") target = row.previousElementSibling;
+			if (key === "ArrowDown") target = row.nextElementSibling;
+			if (key === "Home") target = $("nodes").firstElementChild;
+			if (key === "End") target = $("nodes").lastElementChild;
+			if (key === "ArrowRight" || key === "ArrowLeft") {
+				const right = key === "ArrowRight";
+				if (row.firstElementChild.onclick && folded.has(row.title) === right) {
+					row.firstElementChild.click();
+					[...$("nodes").children].find((b) => b.title === row.title)?.focus();
+					return;
+				}
+				if (right) {
+					if (row.nextElementSibling?.title.startsWith(row.title + "/")) target = row.nextElementSibling;
+				} else {
+					target = [...$("nodes").children].reverse().find((b) => row.title.startsWith(b.title + "/"));
+				}
+			}
+			if (target) {
+				target.focus();
+				target.click();
+			}
+		};
 		function component(op) {
 			task(async () => {
 				const n = selected;
+				highlightUntil = 0;
 				const result = await post("component", {
 					id: live.id,
 					path: n.path,
 					op,
 					size: Number($("font").value),
 				});
+				if (op === "highlight") highlightUntil = performance.now() + 3200;
 				const { depth } = n;
 				Object.assign(n, result, { depth });
 				pick(n, false);
@@ -433,6 +637,9 @@
 				if (s.image) $("screen").src = s.image;
 				$("box").hidden = true;
 				selected = null;
+				hover(null);
+				$("geometry").textContent = $("crumbs").textContent = "";
+				highlightUntil = 0;
 				reset();
 				$("detail").textContent = $("props").textContent = "";
 				$("summary").textContent = "트리에서 컴포넌트를 선택하세요.";
@@ -448,7 +655,10 @@
 				);
 				list();
 				const found = s.nodes.find((n) => n.path === path);
-				if (found) pick(found, false);
+				if (found) {
+					pick(found, false);
+					$("nodes").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+				}
 				compare();
 			});
 		}
@@ -484,10 +694,14 @@
 				const result = await pendingPoll;
 				if (!busy && result.serial > serial) {
 					serial = result.serial;
-					folded.clear();
+					for (const path of folded) if (result.path.startsWith(path + "/")) folded.delete(path);
 					$("search").value = "";
 					await refresh(undefined, false, result.path);
-					$("nodes").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+					if (selected?.path === result.path && selected.instance) component("highlight");
+				} else if (!busy && !draft && !hovered && selected?.instance && performance.now() < highlightUntil) {
+					// The engine clears the overlay after 850 ms. Renew only during a short selection preview.
+					pendingPoll = post("component", { id: live.id, path: selected.path, op: "highlight" });
+					await pendingPoll;
 				}
 			} catch (e) {
 				if (!busy) $("msg").textContent = e.message;
@@ -495,7 +709,7 @@
 				pendingPoll = null;
 				polling = false;
 			}
-		}, 850);
+		}, 500);
 		$("prompt").oninput = reset;
 		$("agent").onchange = sync;
 		$("prepare").onclick = () =>
