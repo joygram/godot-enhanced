@@ -4763,8 +4763,9 @@ RasterizerSceneGLES3::RasterizerSceneGLES3() {
 			global_defines += "\n#define SPECULAR_OCCLUSION_DISABLED\n";
 		}
 		material_storage->shaders.scene_shader.initialize(global_defines);
+		// Not bound here: nothing draws with this version, and binding compiles every variant of the 3D shader,
+		// which blocks the start of 2D web games for seconds (WebGL has no shader cache).
 		scene_globals.shader_default_version = material_storage->shaders.scene_shader.version_create();
-		material_storage->shaders.scene_shader.version_bind_shader(scene_globals.shader_default_version, SceneShaderGLES3::MODE_COLOR);
 	}
 
 	{
