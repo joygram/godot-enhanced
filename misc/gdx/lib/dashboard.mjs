@@ -1,3 +1,4 @@
+import { liveEditor } from "./live_editor.mjs";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
 import { existsSync, unlinkSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
@@ -91,6 +92,7 @@ export async function dashboard(
 ) {
 	const key = randomUUID();
 	const agents = async () => projectAgents(JSON.parse(await call(project, ["ls", "--json"])), project);
+	const editor = liveEditor(project, ask);
 	const overlayFile = join(sessionDir(project, session), "overlay.enabled");
 	const overlayEnabled = () =>
 		existsSync(overlayFile) && readFileSync(overlayFile, "utf8") === String(snap?.info.pid);
@@ -124,6 +126,7 @@ export async function dashboard(
 			: null;
 		const report = layout?.items?.length ? auditLayout(layout, rules) : null;
 		const nodes = screenNodes(tree.nodes, size, report?.items, layout?.viewport);
+		for (const node of nodes.values()) Object.assign(node, editor.describe(node));
 		const end = await ask("status");
 		check(pid === end.pid, "Session changed during capture");
 		const info = {
@@ -153,6 +156,13 @@ export async function dashboard(
 	}
 
 	async function api(route, d) {
+		if (route === "/edit") {
+			check(snap && snap.info.id === d.id, "트리를 갱신하세요.");
+			const node = snap.nodes.get(d.path);
+			check(node && d.instance === node.instance, "선택한 노드가 바뀌었어요.");
+			pending = null;
+			return editor.run(node, d);
+		}
 		if (route === "/overlay") {
 			check(snap && typeof d.enabled === "boolean", "Invalid overlay setting");
 			if (d.enabled) writeFileSync(overlayFile, String(snap.info.pid));
@@ -177,6 +187,8 @@ export async function dashboard(
 				target: { path: node?.path },
 				instance: node?.instance,
 				size: d.size,
+				duration: Number.isInteger(d.duration) ? d.duration : 700,
+				position: Number.isInteger(d.position) ? d.position : -1,
 			});
 			if (node && d.op !== "selection") {
 				Object.assign(node, result);

@@ -26,6 +26,15 @@ gdx stop
 
 ## Runtime dashboard
 
+### Live UI editing
+
+Ctrl+Shift+click a game control to select it without activating its button. Use the tree for mouse-ignoring nodes. On supported desktop development builds, edit custom minimum size, alignment, font size or container theme constants. Enter commits the field to the running instance. Undo restores the unsaved fields of that instance in the current dashboard session. Recreating the control discards transient changes. Fade duration and position are visual previews only.
+
+For directly owned text-scene nodes, review the source path and proposed properties before confirming a save. This writes local overrides to the shared .tscn file. Runtime-only nodes and ambiguous sources do not offer a save. Reload a modified scene in the editor before making other changes there.
+
+게임에서 Ctrl+Shift+클릭으로 요소를 선택하고 속성값을 입력한 뒤 Enter를 누르면 즉시 적용돼요. **이 요소 되돌리기**로 저장 전 값을 복원할 수 있어요. **씬 변경 검토**에서 원본 경로와 속성을 확인한 뒤 저장하면 같은 씬을 쓰는 다른 인스턴스에도 영향을 줘요. 실행 중 생성한 요소는 미리보기만 지원해요. 페이드의 시간과 위치는 원본 트윈을 바꾸지 않아요.
+
+
 **New in Enhanced 1.2.0 · Live component inspector**
 
 The 1.1.0 scope covers automatic game sessions and the screenshot-based dashboard. The live Control tree, bidirectional selection, property and theme comparisons, and temporary font and fade previews require the 1.2.0 editor and matching GDX tools.

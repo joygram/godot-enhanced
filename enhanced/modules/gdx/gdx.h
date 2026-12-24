@@ -82,6 +82,9 @@ class Gdx : public Object {
 	String auto_manifest;
 	bool dashboard_pressed = false;
 	bool pick_pressed = false;
+	bool consume_pick_release = false;
+	uint64_t fade_duration = 700;
+	int fade_position = -1;
 	String picked_path;
 	int64_t pick_serial = 0;
 	RID highlight;
@@ -158,6 +161,7 @@ protected:
 	static void _bind_methods();
 
 public:
+	static bool pick_click(const Ref<InputEventMouse> &p_event, class Viewport *p_viewport);
 	static void start_if_requested();
 	static void stop();
 

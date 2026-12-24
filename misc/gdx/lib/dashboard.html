@@ -332,6 +332,32 @@
 		#overlay[aria-checked="true"]::before {
 			background: radial-gradient(circle at 19px center, #123 4px, transparent 5px), var(--mint);
 		}
+		#inputs {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+			gap: 4px 12px;
+		}
+		#inputs label {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 5px;
+			font-size: 13px;
+		}
+		#inputs input,
+		#inputs select {
+			width: 84px;
+			margin: 1px;
+			padding: 4px;
+		}
+		#inputs .dirty {
+			color: var(--mint);
+		}
+		#origin {
+			display: block;
+			margin: 8px 0;
+			overflow-wrap: anywhere;
+		}
 	</style>
 	<header>
 		<b>GDX</b> Runtime Board <span id="project"></span
@@ -364,8 +390,24 @@
 			<p id="summary">트리에서 컴포넌트를 선택하세요.</p>
 			<div id="geometry"></div>
 			<p id="msg" role="status"></p>
+			<div id="editor" hidden>
+				<h2>실시간 편집</h2>
+				<div id="inputs"></div>
+				<small id="origin"></small>
+				<div class="row">
+					<button id="undo">이 요소 되돌리기</button><button id="save" class="primary">씬 변경 검토</button>
+				</div>
+				<hr />
+			</div>
 			<div class="row">
+				<label
+					>페이드 시간(ms)
+					<input type="number" id="duration" min="100" max="5000" value="700" step="100" style="width: 90px"
+				/></label>
 				<button id="fade">페이드 재생</button>
+				<label
+					>진행 위치 · 3초 미리보기 <input type="range" min="0" max="100" value="50" id="timeline"
+				/></label>
 			</div>
 			<div class="row">
 				<input
@@ -379,7 +421,8 @@
 				/><button id="apply">글자 크기 3초 미리보기</button>
 			</div>
 			<small
-				>실행 중에만 적용해요. 게임에서 대상 위에 마우스를 놓고 Ctrl+Shift+F11을 누르면 여기서 선택돼요.</small
+				>실행 중에만 적용해요. 게임에서 Ctrl+Shift+클릭으로 요소를 선택해요. 클릭을 받지 않는 요소는 트리에서
+				선택하세요.</small
 			>
 			<div id="props"></div>
 			<h2>기준 대비 변경</h2>
@@ -427,12 +470,13 @@
 		let queuedPick,
 			overlayEnabled = false;
 		function sync() {
+			$("editor").inert = busy;
 			$("overlay").disabled = busy;
 			$("send").disabled = busy || !draft || !$("agent").value;
 			$("copy").disabled = !draft;
 			$("prepare").disabled = busy || !selected;
 			$("compare").disabled = !live || busy;
-			for (const id of ["apply", "fade"]) $(id).disabled = busy || !selected?.instance;
+			for (const id of ["apply", "fade", "timeline"]) $(id).disabled = busy || !selected?.instance;
 			$("apply").disabled ||= !selected?.look?.theme?.font_size;
 			$("image").disabled = busy;
 			$("refresh").disabled = $("agents").disabled = busy;
@@ -491,7 +535,7 @@
 		function compare() {
 			if (!baseline || !live) return;
 			const lines = [];
-			const current = new Map(live.nodes.map((n) => [n.path, n]));
+			const current = new Map(live.nodes.map((n) => [n.layoutPath || n.path, n]));
 			for (const [path, n] of current) {
 				const old = baseline.get(path);
 				if (!old) {
@@ -540,6 +584,99 @@
 					}[v] ?? v;
 			return [names[k] ?? k.replace(/^props\./, "").replace(/^theme\./, "테마 · "), options[k]?.[v] ?? v];
 		}
+		const labels = {
+			width: "최소 너비",
+			height: "최소 높이",
+			font_size: "글자 크기",
+			margin_left: "왼쪽 여백",
+			margin_right: "오른쪽 여백",
+			margin_top: "위 여백",
+			margin_bottom: "아래 여백",
+			separation: "요소 간격",
+			h_separation: "가로 간격",
+			v_separation: "세로 간격",
+			alignment: "정렬",
+			horizontal_alignment: "가로 정렬",
+			vertical_alignment: "세로 정렬",
+		};
+		function edit(op, field, value) {
+			return task(async () => {
+				const n = selected;
+				const data = { id: live.id, path: n.path, instance: n.instance, op, field, value };
+				let result = await post("edit", data);
+				if (op === "review") {
+					const changes = result.changes.map((c) => (c.before || "추가") + " → " + c.after);
+					if (
+						!confirm(
+							[
+								result.scene,
+								result.sourceNode,
+								...changes,
+								"이 씬을 공유하는 모든 인스턴스에 적용돼요. 원본에 저장할까요?",
+							].join("\n"),
+						)
+					)
+						return;
+					await post("edit", { ...data, op: "save", confirm: true, token: result.token });
+				}
+				await new Promise((resolve) => setTimeout(resolve, 85));
+				const s = await post("components");
+				renderSnapshot(s, n.path);
+				if (!s.nodes.some((row) => row.instance === n.instance)) throw Error("편집한 인스턴스가 사라졌어요.");
+				return op === "review"
+					? "씬 파일을 저장했어요."
+					: op === "undo"
+						? "편집 전 값으로 복원했어요."
+						: "게임에 적용했어요. 원본은 저장 전이에요.";
+			});
+		}
+		function showEditor(n) {
+			$("apply").parentElement.hidden = !!n.editable;
+			$("editor").hidden = !n.editable;
+			if (!n.editable) return;
+			const dirty = n.dirty || [];
+			$("inputs").replaceChildren(
+				...Object.entries(labels)
+					.filter(([key]) => key in n.editable)
+					.map(([key, title]) => {
+						const label = document.createElement("label");
+						label.textContent = title;
+						label.classList.toggle("dirty", dirty.includes(key));
+						const align = key.endsWith("alignment");
+						const input = document.createElement(align ? "select" : "input");
+						input.name = key;
+						if (align) {
+							const options =
+								key === "vertical_alignment" ? ["위", "가운데", "아래"] : ["시작", "가운데", "끝"];
+							options.forEach((name, i) => input.add(new Option(name, i)));
+						} else {
+							input.type = "number";
+							input.min = key === "font_size" ? 1 : 0;
+							input.max = key === "font_size" ? 512 : 8192;
+							input.step = key === "width" || key === "height" ? "any" : "1";
+							input.required = true;
+							input.onkeydown = (e) => {
+								if (e.key === "Enter") input.blur();
+							};
+						}
+						input.value = n.editable[key];
+						input.onchange = () => {
+							if (input.reportValidity()) edit("set", key, Number(input.value));
+						};
+						label.append(input);
+						return label;
+					}),
+			);
+			$("undo").disabled = !dirty.length;
+			$("save").disabled = !dirty.length || !n.saveable;
+			$("origin").textContent =
+				(dirty.length ? dirty.length + "개 변경 · " : "") +
+				(n.sourceNode && (!dirty.length || n.saveable)
+					? n.scene + " · " + n.sourceNode
+					: "실행 중에만 편집 가능");
+		}
+		$("undo").onclick = () => edit("undo");
+		$("save").onclick = () => edit("review");
 		function pick(n, highlight = true) {
 			if (busy && highlight) {
 				queuedPick = n;
@@ -555,6 +692,7 @@
 			}
 			selected = n;
 			reset();
+			showEditor(n);
 			$("summary").textContent = n.path.split("/").pop() + " · " + n.class;
 			$("detail").textContent = [n.scene, n.path, n.script, n.instance && "ID " + n.instance]
 				.filter(Boolean)
@@ -667,7 +805,7 @@
 					b.onmouseenter = () => hover(n);
 					b.onmouseleave = () => hover(null);
 					const label = document.createElement("b");
-					label.textContent = n.path.split("/").pop();
+					label.textContent = (n.dirty?.length ? "● " : "") + n.path.split("/").pop();
 					b.append(label);
 					b.title = n.path;
 					while (parents.length && !n.path.startsWith(parents.at(-1) + "/")) parents.pop();
@@ -726,7 +864,7 @@
 				target.click();
 			}
 		};
-		function component(op) {
+		function component(op, position = -1) {
 			task(async () => {
 				const n = selected;
 
@@ -735,6 +873,8 @@
 					path: n.path,
 					op,
 					size: Number($("font").value),
+					duration: Number($("duration").value),
+					position,
 				});
 
 				const { depth } = n;
@@ -746,9 +886,14 @@
 						() => {
 							if (!busy && selected === n) component("read");
 						},
-						op === "font" ? 3200 : 900,
+						op === "font" || position >= 0 ? 3200 : Number($("duration").value) + 200,
 					);
 			});
+		}
+		function previewLabel(action) {
+			const [name, lang] = action.slice(11).split(".");
+			const label = { field: "필드", level: "레벨업", loot: "획득", quest: "퀘스트 완료" }[name];
+			return label ? label + (lang === "kr" ? " · 한국어" : lang === "en" ? " · 영어" : "") : action.slice(11);
 		}
 		function refresh(action, image = false, path = selected?.path) {
 			return task(async () => {
@@ -756,39 +901,43 @@
 				if (overlayEnabled && image && selected?.instance)
 					await post("component", { id: live.id, path: selected.path, op: "clear" });
 				const s = await post(image ? "capture" : "components", { action });
-				live = s;
-				setOverlay(!!s.overlay);
-				$("stats").textContent =
-					s.size.join(" × ") + " · " + (s.locale || "") + " · " + s.issues.length + "건 확인";
-				$("stage").hidden = !s.image;
-				if (s.image) $("screen").src = s.image;
-				$("box").hidden = true;
-				selected = null;
-				hover(null);
-				$("geometry").textContent = $("crumbs").textContent = "";
-
-				reset();
-				$("detail").textContent = $("props").textContent = "";
-				$("summary").textContent = "트리에서 컴포넌트를 선택하세요.";
-				$("project").textContent = s.project + " / " + s.session + " · PID " + s.pid;
-				$("actions").replaceChildren(...s.actions.map((a) => button(a.slice(11), () => refresh(a))));
-				$("issues").replaceChildren(
-					...s.issues.map((i) =>
-						button(i.kind + " · " + i.path.split("/").pop() + " · " + i.actual + " → " + i.expected, () => {
-							const n = s.nodes.find((n) => n.path === i.path);
-							if (n) pick(n);
-						}),
-					),
-				);
-				list();
-				const found = s.nodes.find((n) => n.path === path && inScope(n));
-				if (found) {
-					pick(found, false);
-
-					$("nodes").querySelector(".on")?.scrollIntoView({ block: "nearest" });
-				}
-				compare();
+				renderSnapshot(s, path);
 			});
+		}
+		function renderSnapshot(s, path) {
+			live = s;
+			setOverlay(!!s.overlay);
+			$("stats").textContent =
+				s.size.join(" × ") + " · " + (s.locale || "") + " · " + s.issues.length + "건 확인";
+			$("stage").hidden = !s.image;
+			if (s.image) $("screen").src = s.image;
+			$("box").hidden = true;
+			selected = null;
+			$("editor").hidden = true;
+			hover(null);
+			$("geometry").textContent = $("crumbs").textContent = "";
+
+			reset();
+			$("detail").textContent = $("props").textContent = "";
+			$("summary").textContent = "트리에서 컴포넌트를 선택하세요.";
+			$("project").textContent = s.project + " / " + s.session + " · PID " + s.pid;
+			$("actions").replaceChildren(...s.actions.map((a) => button(previewLabel(a), () => refresh(a))));
+			$("issues").replaceChildren(
+				...s.issues.map((i) =>
+					button(i.kind + " · " + i.path.split("/").pop() + " · " + i.actual + " → " + i.expected, () => {
+						const n = s.nodes.find((n) => n.path === i.path);
+						if (n) pick(n);
+					}),
+				),
+			);
+			list();
+			const found = s.nodes.find((n) => n.path === path && inScope(n));
+			if (found) {
+				pick(found, false);
+
+				$("nodes").querySelector(".on")?.scrollIntoView({ block: "nearest" });
+			}
+			compare();
 		}
 		$("screen").onclick = (e) => {
 			if (!live) return;
@@ -806,7 +955,7 @@
 		$("search").oninput = list;
 		$("refresh").onclick = () => refresh();
 		$("compare").onclick = () => {
-			baseline = new Map(live.nodes.map((n) => [n.path, structuredClone(n)]));
+			baseline = new Map(live.nodes.map((n) => [n.layoutPath || n.path, structuredClone(n)]));
 			$("compare").textContent = "기준 다시 저장";
 			compare();
 		};
@@ -826,6 +975,7 @@
 				if (target && (!overlay || selected?.instance))
 					await post("component", { id: live.id, path: target.path, op: overlay ? "highlight" : "clear" });
 			});
+		$("timeline").onchange = () => component("fade", Number($("timeline").value));
 		$("fade").onclick = () => component("fade");
 		$("apply").onclick = () => component("font");
 		let polling = false;

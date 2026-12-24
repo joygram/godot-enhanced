@@ -29,6 +29,10 @@
 /**************************************************************************/
 
 #include "viewport.h"
+#include "modules/modules_enabled.gen.h"
+#if defined(TOOLS_ENABLED) && defined(MODULE_GDX_ENABLED)
+#include "enhanced/modules/gdx/gdx.h"
+#endif
 #include "viewport.compat.inc"
 
 STATIC_ASSERT_INCOMPLETE_TYPE(class, RenderingServer);
@@ -3558,6 +3562,13 @@ void Viewport::push_input(RequiredParam<InputEvent> p_event, bool p_local_coords
 		set_input_as_handled();
 		return;
 	}
+#if defined(TOOLS_ENABLED) && defined(MODULE_GDX_ENABLED)
+	if (Gdx::pick_click(me, this)) {
+		set_input_as_handled();
+		return;
+	}
+#endif
+
 
 	if (!_can_consume_input_events()) {
 		return;

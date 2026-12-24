@@ -249,6 +249,71 @@ void Gdx::_clear_preview() {
 	preview_id = ObjectID();
 }
 
+// Only expose scalar UI properties. Never forward arbitrary property names to Object::set.
+static Dictionary gdx_edit_fields(Control *p_control) {
+	Dictionary out;
+	const Vector2 minimum = p_control->get_custom_minimum_size();
+	out["width"] = minimum.x;
+	out["height"] = minimum.y;
+	if (p_control->has_theme_font_size("font_size")) {
+		out["font_size"] = p_control->get_theme_font_size("font_size");
+		out["font_size_local"] = p_control->has_theme_font_size_override("font_size");
+	}
+	for (const char *key : { "margin_left", "margin_top", "margin_right", "margin_bottom", "separation", "h_separation", "v_separation" }) {
+		if (p_control->has_theme_constant(key)) {
+			out[key] = p_control->get_theme_constant(key);
+			out[String(key) + "_local"] = p_control->has_theme_constant_override(key);
+		}
+	}
+	for (const char *key : { "horizontal_alignment", "vertical_alignment", "alignment" }) {
+		bool valid = false;
+		const Variant value = p_control->get(key, &valid);
+		if (valid && value.get_type() == Variant::INT) {
+			out[key] = value;
+		}
+	}
+	return out;
+}
+
+static bool gdx_edit_control(Control *p_control, const Dictionary &p_args) {
+	const Dictionary fields = gdx_edit_fields(p_control);
+	const String key = p_args.get("field", "");
+	const double value = p_args.get("value", -1.0);
+	if (!fields.has(key) || key.ends_with("_local") || !Math::is_finite(value) || value < 0 || value > 8192) {
+		return false;
+	}
+	if (key == "width" || key == "height") {
+		Vector2 size = p_control->get_custom_minimum_size();
+		size[key == "width" ? 0 : 1] = value;
+		p_control->set_custom_minimum_size(size);
+		return true;
+	}
+	if (Math::floor(value) != value) {
+		return false;
+	}
+	const bool inherit = p_args.get("inherit", false);
+	if (key == "font_size") {
+		if (inherit) {
+			p_control->remove_theme_font_size_override(key);
+		} else if (value >= 1 && value <= 512) {
+			p_control->add_theme_font_size_override(key, int(value));
+		} else {
+			return false;
+		}
+	} else if (fields.has(key + "_local")) {
+		if (inherit) {
+			p_control->remove_theme_constant_override(key);
+		} else {
+			p_control->add_theme_constant_override(key, int(value));
+		}
+	} else if (value <= 2 || (value == 3 && key != "alignment")) {
+		p_control->set(key, int(value));
+	} else {
+		return false;
+	}
+	return true;
+}
+
 void Gdx::_component(uint64_t p_client, const Dictionary &p_args) {
 	const String op = p_args.get("op", "read");
 	if (op == "selection") {
@@ -264,7 +329,13 @@ void Gdx::_component(uint64_t p_client, const Dictionary &p_args) {
 		_fail(p_client, "Component changed. Refresh the tree.");
 		return;
 	}
-	if (op == "highlight") {
+	if (op == "edit") {
+		_clear_preview();
+		if (!gdx_edit_control(c, p_args)) {
+			_fail(p_client, "Unsupported UI field or value");
+			return;
+		}
+	} else if (op == "highlight") {
 		highlighted = c->get_instance_id();
 		highlight_until = OS::get_singleton()->get_ticks_msec() + 1400;
 		_update_highlight();
@@ -285,6 +356,8 @@ void Gdx::_component(uint64_t p_client, const Dictionary &p_args) {
 			old_font = c->has_theme_font_size_override("font_size") ? c->get_theme_font_size("font_size") : -1;
 			c->add_theme_font_size_override("font_size", preview_font);
 		} else {
+			fade_duration = CLAMP(int(p_args.get("duration", 700)), 100, 5000);
+			fade_position = CLAMP(int(p_args.get("position", -1)), -1, 100);
 			old_alpha = preview_alpha = c->get_modulate().a;
 		}
 	}
@@ -332,6 +405,33 @@ void Gdx::_update_highlight() {
 	}
 }
 
+bool Gdx::pick_click(const Ref<InputEventMouse> &p_event, Viewport *p_viewport) {
+	if (!singleton || p_event.is_null()) {
+		return false;
+	}
+	const Ref<InputEventMouseButton> button = p_event;
+	if (button.is_null() || button->get_button_index() != MouseButton::LEFT) {
+		return false;
+	}
+	if (!button->is_pressed()) {
+		const bool consumed = singleton->consume_pick_release;
+		singleton->consume_pick_release = false;
+		return consumed;
+	}
+	singleton->consume_pick_release = false;
+	if (!button->is_ctrl_pressed() || !button->is_shift_pressed()) {
+		return false;
+	}
+	Control *target = p_viewport->gui_find_control(button->get_position());
+	if (!target) {
+		return false;
+	}
+	singleton->picked_path = String(target->get_path());
+	singleton->pick_serial++;
+	singleton->consume_pick_release = true;
+	return true;
+}
+
 void Gdx::_poll() {
 	const uint64_t now = OS::get_singleton()->get_ticks_msec();
 	if (highlighted.is_valid()) {
@@ -339,14 +439,14 @@ void Gdx::_poll() {
 	}
 	if (preview_id.is_valid()) {
 		Control *c = ObjectDB::get_instance<Control>(preview_id);
-		if (!c || now - preview_start >= (preview_font ? 3000U : 700U)) {
+		if (!c || now - preview_start >= (preview_font ? 3000U : (fade_position >= 0 ? 3000U : fade_duration))) {
 			_clear_preview();
 		} else if (!preview_font) {
 			Color color = c->get_modulate();
 			if (color.a != preview_alpha) {
 				_clear_preview();
 			} else {
-				preview_alpha = old_alpha * (1.0 - 0.65 * Math::sin(Math::PI * (now - preview_start) / 700.0));
+				preview_alpha = old_alpha * (1.0 - 0.65 * Math::sin(Math::PI * (fade_position >= 0 ? fade_position / 100.0 : double(now - preview_start) / fade_duration)));
 				color.a = preview_alpha;
 				c->set_modulate(color);
 			}
@@ -632,9 +732,13 @@ Dictionary Gdx::_describe(Node *p_node, int p_depth) {
 		const Rect2 rect = _shot_rect(control);
 		row["rect"] = _to_array(rect);
 		row["instance"] = itos(int64_t(control->get_instance_id()));
+		row["editable"] = gdx_edit_fields(control);
 		for (Node *owner = control; owner; owner = owner->get_parent()) {
 			if (!owner->get_scene_file_path().is_empty()) {
 				row["scene"] = owner->get_scene_file_path();
+				if (owner == control || control->get_owner() == owner) {
+					row["sourceNode"] = String(owner->get_path_to(control));
+				}
 				break;
 			}
 		}

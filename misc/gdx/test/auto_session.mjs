@@ -32,7 +32,7 @@ async function waitFor(test, message) {
 }
 try {
 	writeFileSync(join(project,"project.godot"),'config_version=5\n[application]\nrun/main_scene="res://scene.tscn"\n');
-	writeFileSync(join(project,"scene.tscn"),'[gd_scene format=3]\n[ext_resource type="Script" path="res://main.gd" id="1"]\n[node name="Game" type="Node"]\nscript = ExtResource("1")\n');
+	writeFileSync(join(project,"scene.tscn"),'[gd_scene format=3]\n[ext_resource type="Script" path="res://main.gd" id="1"]\n[node name="Game" type="Node"]\nscript = ExtResource("1")\n[node name="Authored" type="Label" parent="."]\ntext = "Test"\n');
 	writeFileSync(join(project,"main.gd"),`extends Node
 func _ready():
 	var target = Button.new()
@@ -42,7 +42,18 @@ func _ready():
 	add_child(target)
 	if Engine.has_singleton("Gdx"):
 		Engine.get_singleton("Gdx").register_command("shortcut", _press)
+		Engine.get_singleton("Gdx").register_command("click_pick", _click_pick)
 		Engine.get_singleton("Gdx").register_command("pick", _press.bind(KEY_F11))
+func _click_pick(_args):
+	for down in [true,false]:
+		var event = InputEventMouseButton.new()
+		event.position = Vector2(40,40)
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.ctrl_pressed = true
+		event.shift_pressed = true
+		get_viewport().push_input(event,true)
+	return true
 func _press(_args, key=KEY_F12):
 	if key == KEY_F11:
 		var motion = InputEventMouseMotion.new()
@@ -86,9 +97,23 @@ await followGame(board,project,session,Number(flag("--follow")),url=>appendFileS
 	assert.equal(tree.image, null);
 	const sample = tree.nodes.find(n => n.path.endsWith("/Sample"));
 	assert.ok(sample.instance);
+	const authored=tree.nodes.find(n=>n.path.endsWith("/Authored"));
+	const edit=(n,op,extra={})=>post("edit",{id:tree.id,path:n.path,instance:n.instance,op,...extra});
+	assert.equal((await edit(sample,"set",{field:"script",value:1})).status,400);
+	assert.equal((await (await edit(sample,"set",{field:"width",value:123})).json()).saveable,false);
+	assert.equal((await (await edit(sample,"undo")).json()).editable.width,0);
+	assert.equal((await (await edit(authored,"set",{field:"font_size",value:25})).json()).editable.font_size,25);
+	const review=await (await edit(authored,"review")).json();
+	assert.ok(review.token,JSON.stringify(review));
+	assert.equal((await edit(authored,"save",{token:review.token,confirm:true})).status,200);
+	assert.match(readFileSync(join(project,"scene.tscn"),"utf8"),/theme_override_font_sizes\/font_size = 25/);
 	await request(project,name,"command",{name:"pick",args:{}});
 	const selection = await (await post("component",{id:tree.id,op:"selection"})).json();
 	assert.equal(selection.path,sample.path);
+	await request(project,name,"command",{name:"click_pick",args:{}});
+	const click = await (await post("component",{id:tree.id,op:"selection"})).json();
+	assert.equal(click.path,sample.path);
+	assert.ok(click.serial>selection.serial);
 	const component = (op, size) => post("component", {id:tree.id, path:sample.path, op, size});
 	assert.equal((await component("font", 999)).status,400);
 	assert.equal((await component("set")).status,400);

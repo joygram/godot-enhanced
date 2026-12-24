@@ -1,3 +1,4 @@
+import { liveEditor } from "../lib/live_editor.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from "node:fs";
@@ -130,4 +131,38 @@ test("screen scope respects clipping, partial intersections and logical viewport
 	assert.ok(rows.get("/zero").outside);
 	assert.deepEqual(rows.get("/label").visibleRect, [10, 15, 430, 770]);
 	assert.deepEqual(rows.get("/label").rect, [10, 15, 430, 770]);
+});
+
+test("scene review preserves untouched dimensions and rejects concurrent changes", async (t) => {
+	const root = fileURLToPath(new URL("./project/", import.meta.url));
+	const project = mkdtempSync(join(root, ".edit-test-"));
+	t.after(() => rmSync(project, { recursive: true, force: true }));
+	const file = join(project, "hud.tscn");
+	const source =
+		'[gd_scene format=3]\r\n[node name="HUD" type="Control"]\r\ncustom_minimum_size = Vector2(5, 18)\r\n[node name="Child" type="Label" parent="."]\r\n';
+	writeFileSync(file, source);
+	const node = {
+		instance: "1",
+		class: "Control",
+		path: "/root/HUD",
+		scene: "res://hud.tscn",
+		sourceNode: ".",
+		editable: { width: 5, height: 120 },
+	};
+	let fields = node.editable;
+	const editor = liveEditor(project, async (_, d) => {
+		if (d.op === "edit") fields = { ...fields, [d.field]: d.value };
+		return { ...node, editable: fields };
+	});
+	await editor.run(node, { op: "set", field: "width", value: 72 });
+	const review = await editor.run(node, { op: "review" });
+	const commit = { op: "save", token: review.token, confirm: true };
+	assert.equal(review.changes[0].after, "custom_minimum_size = Vector2(72, 18)");
+	await assert.rejects(editor.run(node, { ...commit, confirm: false }));
+	writeFileSync(file, source + "; external edit");
+	await assert.rejects(editor.run(node, commit));
+	assert.equal(readFileSync(file, "utf8"), source + "; external edit");
+	writeFileSync(file, source);
+	await editor.run(node, commit);
+	assert.equal(readFileSync(file, "utf8"), source.replace("5, 18", "72, 18"));
 });
