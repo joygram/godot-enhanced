@@ -26,6 +26,14 @@ gdx stop
 
 ## Runtime dashboard
 
+**New in Enhanced 1.2.0 · Live component inspector**
+
+The 1.1.0 scope covers automatic game sessions and the screenshot-based dashboard. The live Control tree, bidirectional selection, property and theme comparisons, and temporary font and fade previews require the 1.2.0 editor and matching GDX tools.
+
+**Enhanced 1.2.0 신규 기능 · 실시간 컴포넌트 검사**
+
+1.1.0의 범위는 게임 세션 자동 연결과 캡처 기반 대시보드까지예요. 실행 중인 Control 트리 탐색, 게임과 대시보드 간 양방향 선택, 속성·테마 비교, 글자 크기와 페이드 미리보기는 1.2.0에서 처음 지원해요. 편집기와 GDX 도구를 함께 업데이트해 주세요.
+
 Run `gdx run --visible --session play` once. In another terminal run `gdx dashboard --session play` and open the printed local URL. Keep the URL private. The browser attaches to the named game process. Closing the dashboard with Ctrl+C leaves the game running. On supported Enhanced desktop builds, F5/F6 and direct GUI game launches register a local session automatically. The editor UI itself stays separate. Press **Ctrl+Shift+F12** in the game to open the browser inspector on demand (requires Node on PATH and the GDX bundle). Press again to reopen it. The shortcut's server exits with the game. No background dashboard is required.
 
 Use `gdx status` directly. The CLI prefers main, otherwise it selects a single live session. Use `gdx list` and `--session NAME` to target a specific game. Normal launches use your real save data. Use a dedicated GDX run for isolated testing or older builds. Disable automatic registration with `GDX_AUTO=0` or project setting `debug/gdx/auto_session=false`.
