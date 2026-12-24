@@ -24,6 +24,12 @@ gdx stop
 - Use `gdx offers` to discover game-provided states, probes and commands. Use `gdx status` to check the active session.
 - For parallel runs, pass the same `--session NAME` to every command in a given run, including `stop`.
 
+## UI reports for chat agents and CI
+
+Run `gdx ui review --out .godot/review` against a live game with a registered `ui.layout` probe. This reads measurements without opening a browser or capturing pixels. With an isolated fixture, use `gdx ui review ui.preview.loot.kr ui.preview.loot.en --match ResultPopup --session preview --out .godot/review`. Only registered parameterless preview actions can run. The first state is the comparison baseline. The optional `--match` narrows the control list and changes, while issues still cover the entire measured screen. Use `--rules FILE` for project requirements and `--json` for automation.
+
+브라우저가 없는 환경에서는 `gdx ui review`로 실제 게임의 UI 측정값을 읽어요. 결과 폴더에는 사람이 읽는 review.md와 에이전트가 분석할 review.json이 생겨요. 레이아웃 규칙 위반 시 종료 코드는 1이에요. 기존 게임은 인수 없이 조회하고, 미리보기 상태 전환은 격리된 세션에서 실행해요. 화면 없이 실행할 때는 프로젝트의 미리보기 코드가 렌더링 완료 신호만 기다리지 않도록 구성해요. 결과를 공유하기 전에 실제 사용자 문구가 들어 있는지 확인해요.
+
 ## Runtime dashboard
 
 ### Live UI editing

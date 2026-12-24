@@ -56,6 +56,7 @@ Make UI
       --fit [TYPE=]TARGET   check a theme against a live control (repeatable)
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
   ui metrics FILE.gd        install the optional ui.layout probe in the project
+  ui review [ui.preview.A ui.preview.B]   agent report [--match PATH] [--rules FILE] [--out DIR] [--json]
   ui audit                  measure the live UI. --rules FILE.json --compare BASE.json --out FILE.json
   ui package FOLDER         create an editable theme package in a new project folder
   ui frames FILE.gd         install the scene-preserving GDX frame converter
@@ -172,7 +173,7 @@ async function main() {
 
 	const project = findProject(options.project);
 	const live = ["dashboard", "status", "offers", "tree", "inspect", "shot", "events", "wait", "probe", "state", "command", "tap", "drag", "key", "action", "type", "open"];
-	const name = live.includes(cmd) || (cmd === "ui" && rest[0] === "audit")
+	const name = live.includes(cmd) || (cmd === "ui" && ["audit","review"].includes(rest[0]))
 		? await activeSession(project, options.session) : options.session ?? "main";
 	const seconds = options.timeout === undefined ? undefined : number(options.timeout, "--timeout");
 	const ask = (command, args, timeoutMs) => request(project, name, command, args, timeoutMs);
@@ -195,6 +196,7 @@ async function main() {
 		}
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
+			if (rest[0] === "review") return (await import("./lib/review.mjs")).runReview(ask,rest.slice(1),options);
 			if (rest[0] === "audit") return show(await runAudit(ask, options));
 			if (rest[0] === "package") {
 				const folder = resolve(rest[1] ?? usage("provide a new project folder"));

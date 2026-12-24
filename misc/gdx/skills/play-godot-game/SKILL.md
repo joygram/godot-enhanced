@@ -42,3 +42,8 @@ Use `gdx list` and reuse the requested live session with `gdx dashboard --sessio
 - Own user folder per session, empty at start, `--keep-user` keeps it
 - Two sessions at once = `--session NAME`
 - Exit codes: 0 ok, 1 failed, 2 usage, 3 no session, 4 timeout
+
+
+### Chat and headless UI review
+
+For a layout request in Paseo, Claude Code, VS Code or a cloud shell, check the project's documented UI review script first. If present, prefer its isolated fixture and language pairs. Otherwise use `gdx offers` and `gdx ui review --out .godot/review --json` for a live session offering ui.layout. Use only explicitly registered ui.preview.* actions in an isolated preview session. Report locale, measured and available dimensions, affected scene or runtime path, and reproduction steps. Distinguish rule violations from ordinary text changes. When only a prior review.json or review.md is available, label it as recorded evidence. Never report visual approval based solely on metrics. Do not send reports, screenshots or prompts to another chat unless requested.

@@ -151,3 +151,8 @@ Keep a single owner for each value. For a new theme, define shared roles before 
 
 - Capture visible embedded windows too. Assign stable gdx_id metadata to required icons and list the IDs in the rules file under `requiredImages`. Verify their artwork separately.
 - Install `gdx ui metrics tests/layout_probe.gd` once. In the test scene call `preload("res://tests/layout_probe.gd").install(get_tree(), locale, touch_min)`. Capture `gdx ui audit --session NAME --out base.json`, then repeat the same state and viewport in the other language with `--compare base.json --out next.json`. Inspect issues even on nonzero exit. Review variations, unmatched paths, font widths, padding and sibling gaps alongside screenshots. Do not resize all controls to fix one locale.
+
+
+### Chat and headless UI review
+
+For a layout request in Paseo, Claude Code, VS Code or a cloud shell, check the project's documented UI review script first. If present, prefer its isolated fixture and language pairs. Otherwise use `gdx offers` and `gdx ui review --out .godot/review --json` for a live session offering ui.layout. Use only explicitly registered ui.preview.* actions in an isolated preview session. Report locale, measured and available dimensions, affected scene or runtime path, and reproduction steps. Distinguish rule violations from ordinary text changes. When only a prior review.json or review.md is available, label it as recorded evidence. Never report visual approval based solely on metrics. Do not send reports, screenshots or prompts to another chat unless requested.
