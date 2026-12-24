@@ -52,6 +52,10 @@ namespace GodotTools.Build
             // Needed when running from Developer Command Prompt for VS
             RemovePlatformVariable(startInfo.EnvironmentVariables);
 
+            // Command-line builds run once; interactive editors keep the nodes for the next build.
+            if (DisplayServer.GetName() == "headless")
+                DisableNodeReuse(startInfo.EnvironmentVariables);
+
             var process = new Process { StartInfo = startInfo };
 
             if (stdOutHandler != null)
@@ -121,6 +125,7 @@ namespace GodotTools.Build
 
             // Needed when running from Developer Command Prompt for VS
             RemovePlatformVariable(startInfo.EnvironmentVariables);
+            DisableNodeReuse(startInfo.EnvironmentVariables);
 
             var process = new Process { StartInfo = startInfo };
 
@@ -298,6 +303,13 @@ namespace GodotTools.Build
 
             arguments.Add($"-bl:{Path.Combine(buildInfo.LogsDirPath, "msbuild.binlog")}");
             arguments.Add("-ds:False"); // Honestly never understood why -bl also switches -ds on.
+        }
+
+        // Reused MSBuild worker nodes stay alive for minutes after the build. The Windows console wrapper
+        // (*.console.exe) waits for every descendant process, so a command-line export would not return until then.
+        private static void DisableNodeReuse(StringDictionary environmentVariables)
+        {
+            environmentVariables["MSBUILDDISABLENODEREUSE"] = "1";
         }
 
         private static void RemovePlatformVariable(StringDictionary environmentVariables)
