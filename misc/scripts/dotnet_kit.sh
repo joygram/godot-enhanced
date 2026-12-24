@@ -51,12 +51,12 @@ for pair in "godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.
 	"godot.web.template_debug.wasm32.mono.zip:web_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_nothreads_debug.zip"; do
 	ok=""
 	for try in 1 2 3 4; do
-		if gh release download "$tag" -R "$repo" -p "${pair%%:*}" -D "$work" --clobber 2>/dev/null; then ok=1; break; fi
+		if gh release download "$tag" -R "$repo" -p "${pair%%:*}" -D "$work" --clobber 2>"$work/gh.err"; then ok=1; break; fi
 		# gh 로그인이 풀린 머신: 공개된 릴리스는 로그인 없이 받음
 		if curl -fsSL "https://github.com/$repo/releases/download/$tag/${pair%%:*}" -o "$work/${pair%%:*}" 2>/dev/null; then ok=1; break; fi
 		sleep 5 # 네트워크(TLS) 일시 오류 재시도
 	done
-	if [ -n "$ok" ]; then mv "$work/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:}"; else echo "  (없음: ${pair%%:*})"; fi
+	if [ -n "$ok" ]; then mv "$work/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:}"; else echo "  (없음: ${pair%%:*}) $(head -1 "$work/gh.err")"; fi
 done
 [ -f "$d/web_release.zip" ] || { echo "✘ 웹 릴리스 템플릿 없음 ($tag)"; exit 1; }
 # debug 템플릿이 없으면 release 로 대신 (설치 스크립트가 둘 다 요구)
@@ -98,7 +98,7 @@ if [ -z "${NO_UPLOAD:-}" ]; then
 	elif [ -n "${JOB_DIR:-}" ]; then
 		# 빌드 에이전트의 GitHub 로그인이 풀렸어도 키트는 버리지 않음 → 요청한 PC 가 받아 올림 (release_all.mjs)
 		mv "$work/$name.zip" "$JOB_DIR/"
-		echo "⚠ 업로드 못 함 → 요청한 PC 로 돌려줌: $name.zip (이 머신에서 gh auth login 필요)"
+		echo "⚠ 업로드 못 함 → 요청한 PC 로 돌려줌: $name.zip (원인은 위 gh 오류)"
 	else
 		exit 1
 	fi

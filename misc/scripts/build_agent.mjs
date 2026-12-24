@@ -28,6 +28,21 @@ const mirrorRoot = resolve(process.env.BUILD_AGENT_MIRROR || join(homedir(), "ag
 mkdirSync(mirrorRoot, { recursive: true });
 const EXEC_TOOLS = ["cmake", "g++", "clang++", "python3", "node", "cargo"];
 
+// GitHub 토큰: 설치 때 agent.env 에 복사한 GH_TOKEN 은 다시 로그인하면 옛 값이 됨
+// → 작업마다 gh 자체 로그인과 저장된 값 중 GitHub 이 받아 주는 것을 고름 (토큰 값은 로그에 남기지 않음)
+const storedGhToken = process.env.GH_TOKEN || "";
+const ghRun = (script, env = {}) => spawnSync("bash", ["-lc", script], { encoding: "utf8", timeout: 20000, env: { ...process.env, ...env } });
+const pickGhToken = (log) => {
+	const login = (ghRun("env -u GH_TOKEN -u GITHUB_TOKEN gh auth token").stdout || "").trim();
+	for (const [name, value] of [["gh 로그인", login], ["agent.env", storedGhToken]]) {
+		if (!value) { log.write(`[agent] GitHub 토큰 (${name}): 못 읽음\n`); continue; }
+		const r = ghRun("gh api user --silent", { GH_TOKEN: value });
+		if (r.status === 0) { process.env.GH_TOKEN = value; log.write(`[agent] GitHub 토큰: ${name} 사용\n`); return; }
+		log.write(`[agent] GitHub 토큰 (${name}): ${/HTTP 401/.test(r.stderr || "") ? "만료 (HTTP 401)" : "확인 실패"}\n`);
+	}
+	log.write("[agent] ⚠ 확인된 GitHub 토큰 없음 → 업로드와 초안 다운로드가 실패할 수 있음\n");
+};
+
 // 단계별 시간 제한 (초): 빌드 BUILD_AGENT_BUILD_TIMEOUT 기본 7200, 검사 BUILD_AGENT_CHECK_TIMEOUT 기본 1800
 const sh = (script, log, seconds = 7200) => new Promise((done) => {
 	const child = spawn("bash", ["-lc", script], { cwd: root, detached: true });
@@ -163,6 +178,7 @@ createServer(async (req, res) => {
 			.map(([k, v]) => `${k}='${v}'`).join(" ");
 		const jobs = "$(getconf _NPROCESSORS_ONLN 2>/dev/null || sysctl -n hw.ncpu)";
 		log.write(`[agent] job ${job}: ${sha.slice(0, 10)} scons ${args || "(없음)"} test=${tests.join(",") || "-"} release=${release || "-"}\n`);
+		pickGhToken(log);
 		// 원격 이력은 origin 에서, 푸시 전 커밋만 묶음(bundle)으로 받음
 		const fetchBundle = statSync(bundle).size > 0 ? `git fetch -q "${bundle}" HEAD:refs/heads/agent-build -f && ` : "";
 		// 웹 빌드: ~/emsdk 를 받은 커밋의 misc/scripts/emscripten-version 으로 설치·활성화
