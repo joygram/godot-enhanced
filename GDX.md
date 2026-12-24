@@ -369,3 +369,12 @@ gdx stop
 | 조작 | `tap`, `drag`, `key`, `action`, `type`으로 입력하고 `open`으로 씬을 열어요. |
 | 실패 추적 | `wait`로 화면 변화를 기다리고 `events --since`로 이후의 이벤트와 오류를 수집해요. |
 | 게임 규칙 검증 | `offers`로 등록된 기능을 확인하고 `state`로 상황을 설정해요. `command`로 동작을 실행하고 `probe`로 결과를 읽어요. |
+
+
+## Theme design
+
+Run `gdx ui search WORDS` to find project scenes by path, node, script or theme role. Results include local overrides and configured reference links. Opening web search sends your query to the search provider. The CLI does not upload screens.
+
+Run `gdx ui contract` in projects with `gdx.design.json`. It checks scene variations, control states, surfaces and configured color, typography and spacing roles against each resolved theme document. Inspect local overrides separately. A transparent backing or a custom nine-patch can be intentional.
+
+The dashboard exposes design comparison for isolated sessions registering `ui.design` with a layout probe. Choose a screen and language, compare real renders, then edit the frame family, color roles, font sizes or spacing. A failed layout check blocks that render. Confirming a successful render changes the project's default appearance. Restart the session to load the change. Restore checks for intervening edits before writing.

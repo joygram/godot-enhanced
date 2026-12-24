@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { join } from "node:path";
+import { designStudio, searchScenes, themeContract } from "../lib/design.mjs";
+
+test("theme inheritance, role validation, render consent and exact rollback", async (t) => {
+	const folder = fileURLToPath(new URL("./project/.godot/", import.meta.url));
+	mkdirSync(folder, { recursive: true });
+	const root = mkdtempSync(join(folder, "studio-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const put = (name, value) => writeFileSync(join(root, name), value);
+	put("gdx.design.json", JSON.stringify({
+		theme: "theme.json", profile: "profile.json", screens: { loot: "Loot" },
+		contract: { colors: ["text"], fonts: { body: "Body" } },
+		aliases: { reward: ["loot"] },
+	}));
+	put("reward.tscn", '[node name="Reward"]\ntheme_override_styles/panel = null');
+	assert.deepEqual(searchScenes(root, "loot").scenes[0].overrides, ["styles/panel"]);
+	put("profile.json", '{"colors":{"text":"#ffffff"}}');
+	const source = JSON.stringify({
+		fonts: { body: 10 }, appearance: { default: "base", options: [{ id: "base", colors: {} }] },
+	}, null, 2).replaceAll("\n", "\r\n");
+	put("theme.json", source);
+	assert.deepEqual(themeContract(root).options[0].missing, []);
+	const draft = { base: "base", name: "Blue", colors: { text: "#aaaaff" }, screen: "loot", locale: "kr",
+		metrics: { fonts: { body: 11 } } };
+	const studio = designStudio(root, async (cmd, d) => cmd === "state" ? d.args : {
+		locale: "kr", viewport: [360,640], touchMin: 36,
+		items: [{ role: "Label", path: "/X", rect: [0,0,100,50], padding: [0,0,0,0] }],
+	}, async () => Buffer.from("image"));
+	await assert.rejects(studio("preview", { ...draft, metrics: { fonts: { body: 0 } } }));
+	await assert.rejects(studio("apply", { confirm: true, token: "fake" }));
+	const chosen = await studio("preview", draft);
+	const get = () => readFileSync(join(root, "theme.json"), "utf8");
+	assert.equal(get(), source);
+	await assert.rejects(studio("apply", chosen));
+	const request = { ...chosen, confirm: true };
+	put("theme.json", source + " ");
+	await assert.rejects(studio("apply", request));
+	put("theme.json", source);
+	await studio("apply", request);
+	const a = JSON.parse(get()).appearance;
+	assert.equal(a.default, chosen.id);
+	assert.equal(a.options[1].fonts.body, 11);
+	assert.deepEqual(a.options[0].colors, {});
+	await studio("restore", { confirm: true });
+	assert.equal(get(), source);
+});

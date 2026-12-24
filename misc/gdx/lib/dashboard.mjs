@@ -1,3 +1,4 @@
+import { designStudio, searchScenes } from "./design.mjs";
 import { liveEditor } from "./live_editor.mjs";
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
@@ -108,6 +109,7 @@ export async function dashboard(
 		);
 		return readFileSync(file);
 	}
+	let studio;
 	async function capture(action, withImage = true) {
 		const { pid, size, frame, ready } = await ask("status");
 		check(ready, "Game session is not ready");
@@ -131,6 +133,9 @@ export async function dashboard(
 		check(pid === end.pid, "Session changed during capture");
 		const info = {
 			id: randomUUID(),
+			design:
+				offers.some((o) => o.kind === "state" && o.name === "ui.design") &&
+				existsSync(join(project, "gdx.design.json")),
 			project: basename(project),
 			session,
 			pid,
@@ -156,6 +161,22 @@ export async function dashboard(
 	}
 
 	async function api(route, d) {
+		if (route === "/search") return searchScenes(project, String(d.query ?? ""));
+		if (route === "/design") {
+			if (!studio) {
+				check(
+					(await ask("offers")).some((o) => o.kind === "state" && o.name === "ui.design"),
+					"격리된 디자인 미리보기를 실행하세요.",
+				);
+				studio = designStudio(project, ask, screenshot, rules);
+			}
+			check(studio, "Missing gdx.design.json");
+			if (d.op === "preview") {
+				snap = null;
+				pending = null;
+			}
+			return studio(d.op, d);
+		}
 		if (route === "/edit") {
 			check(snap && snap.info.id === d.id, "트리를 갱신하세요.");
 			const node = snap.nodes.get(d.path);
@@ -276,10 +297,14 @@ export async function dashboard(
 			"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'",
 		);
 		if ("http://" + req.headers.host !== origin) return res.writeHead(403).end();
-		if (req.method === "GET" && req.url === "/")
+		if (req.method === "GET" && ["/", "/design"].includes(req.url))
 			return res
 				.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
-				.end(readFileSync(new URL("./dashboard.html", import.meta.url)));
+				.end(
+					readFileSync(
+						new URL(req.url === "/design" ? "./design.html" : "./dashboard.html", import.meta.url),
+					),
+				);
 		if (req.method !== "POST" || req.headers.origin !== origin || req.headers.authorization !== "Bearer " + key)
 			return res.writeHead(403).end();
 		const reply = (code, data) =>

@@ -156,3 +156,10 @@ Keep a single owner for each value. For a new theme, define shared roles before 
 ### Chat and headless UI review
 
 For a layout request in Paseo, Claude Code, VS Code or a cloud shell, check the project's documented UI review script first. If present, prefer its isolated fixture and language pairs. Otherwise use `gdx offers` and `gdx ui review --out .godot/review --json` for a live session offering ui.layout. Use only explicitly registered ui.preview.* actions in an isolated preview session. Report locale, measured and available dimensions, affected scene or runtime path, and reproduction steps. Distinguish rule violations from ordinary text changes. When only a prior review.json or review.md is available, label it as recorded evidence. Never report visual approval based solely on metrics. Do not send reports, screenshots or prompts to another chat unless requested.
+
+
+## Project-wide design changes
+
+When gdx.design.json exists, start with `gdx ui search WORDS` and `gdx ui contract`. Inspect the actual node class and role before editing. Resolve document defaults and profile tokens before reporting missing styles. Preserve intentional overrides, icon positions, nine-patch slices, focus states and motion. Treat external references as composition guidance and keep project assets.
+
+Render the same data in each language with the project's isolated design fixture. Review long labels, hit areas, state changes and images. Report the screens actually rendered and any remaining exceptions. Leave the default intact until the user selects a rendered proposal. Never put dashboard credentials in a handoff.

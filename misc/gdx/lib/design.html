@@ -1,0 +1,518 @@
+<!doctype html>
+<html lang="ko">
+	<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>GDX · UI 디자인</title>
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+		:root {
+			color-scheme: dark;
+			--line: #303843;
+			--mint: #8be4ca;
+		}
+		body {
+			margin: 0;
+			background: #101419;
+			color: #f4f7fa;
+			font:
+				14px/1.55 "Segoe UI",
+				"Malgun Gothic",
+				sans-serif;
+		}
+		header,
+		.row {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			flex-wrap: wrap;
+		}
+		header {
+			padding: 14px 22px;
+			background: #171e26;
+			border-bottom: 1px solid var(--line);
+		}
+		header b {
+			color: var(--mint);
+			letter-spacing: 1px;
+			font-size: 17px;
+		}
+		header span {
+			margin-right: auto;
+		}
+		main {
+			display: grid;
+			grid-template-columns: 292px minmax(0, 1fr);
+		}
+		aside {
+			background: #141b22;
+			border-right: 1px solid var(--line);
+			padding: 18px;
+			height: calc(100vh - 70px);
+			overflow: auto;
+		}
+		section {
+			padding: 18px 22px;
+		}
+		h1,
+		h2,
+		p {
+			margin: 0 0 10px;
+		}
+		h1 {
+			font-size: 20px;
+		}
+		h2 {
+			font-size: 15px;
+			margin-top: 14px;
+		}
+		input,
+		button,
+		select {
+			border: 1px solid #394550;
+			border-radius: 6px;
+			background: #202b36;
+			color: inherit;
+			font: inherit;
+			padding: 7px 11px;
+			max-width: 100%;
+		}
+		button,
+		a,
+		select,
+		input[type="color"] {
+			cursor: pointer;
+		}
+		button:hover,
+		button:focus-visible {
+			border-color: var(--mint);
+		}
+		.primary {
+			background: var(--mint);
+			color: #092d27;
+			font-weight: 650;
+			border-color: transparent;
+		}
+		button:disabled {
+			opacity: 0.5;
+			cursor: wait;
+		}
+		a {
+			color: #8cd9ff;
+			text-decoration: none;
+		}
+		a:hover {
+			text-decoration: underline;
+		}
+		small,
+		#status {
+			display: block;
+			color: #a9bacb;
+			font-size: 13px;
+			overflow-wrap: anywhere;
+		}
+		#status {
+			margin: 10px 0;
+			color: var(--mint);
+			min-height: 21px;
+		}
+		#cards {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));
+			gap: 14px;
+			align-items: start;
+		}
+		article {
+			background: #19212a;
+			border: 1px solid var(--line);
+			padding: 12px;
+			border-radius: 10px;
+			min-width: 0;
+		}
+		article img {
+			display: block;
+			width: 100%;
+			max-width: 360px;
+			margin: 10px auto 12px;
+			border-radius: 5px;
+			cursor: zoom-in;
+		}
+		article strong {
+			font-size: 16px;
+		}
+		article p {
+			font-size: 13px;
+			color: #c6d0dc;
+			min-height: 42px;
+		}
+		article.active {
+			border-color: var(--mint);
+		}
+		article small {
+			margin: 6px 0;
+		}
+		#scenes,
+		#refs {
+			max-height: 210px;
+			overflow: auto;
+		}
+		#scenes div,
+		#refs div {
+			border-top: 1px solid var(--line);
+			padding: 7px 0;
+			overflow-wrap: anywhere;
+		}
+		#scenes button {
+			width: 100%;
+			text-align: left;
+			font-size: 13px;
+			margin-bottom: 4px;
+		}
+		aside input,
+		aside select {
+			width: 100%;
+			margin: 3px 0 7px;
+		}
+		summary {
+			cursor: pointer;
+			margin: 8px 0;
+			color: #c0d5e9;
+		}
+		#palette {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			gap: 5px;
+		}
+		#palette label {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12px;
+		}
+		#palette input {
+			width: 33px;
+			height: 27px;
+			padding: 1px;
+			margin: 0;
+		}
+		#draft {
+			margin: 12px 0;
+			width: 100%;
+		}
+		dialog {
+			padding: 8px;
+			border: 1px solid var(--line);
+			border-radius: 10px;
+			background: #19212a;
+		}
+		dialog::backdrop {
+			background: #000b;
+		}
+		dialog img {
+			display: block;
+			max-width: 85vw;
+			max-height: 86vh;
+		}
+		@media (max-width: 760px) {
+			main {
+				display: block;
+			}
+			aside {
+				height: auto;
+			}
+			section {
+				padding: 12px;
+			}
+		}
+	</style>
+	<header>
+		<b>GDX</b><span>UI 디자인</span><small id="current"></small><button id="restore" hidden>이전 기본값 복원</button
+		><button id="board">컴포넌트 검사</button>
+	</header>
+	<main>
+		<aside>
+			<h2>씬과 레퍼런스</h2>
+			<form id="search">
+				<input id="query" aria-label="검색어" placeholder="획득, 가방, 퀘스트, Label…" /><button>검색</button>
+			</form>
+			<details open>
+				<summary id="count">프로젝트 씬</summary>
+				<div id="scenes"></div>
+			</details>
+			<details open>
+				<summary>외부 디자인 레퍼런스</summary>
+				<div id="refs"></div>
+				<a id="web" target="_blank" rel="noopener noreferrer">웹 이미지 검색 ↗</a
+				><small>링크를 열 때 검색어만 외부로 보내요.</small>
+			</details>
+			<hr />
+			<h2>직접 시안 만들기</h2>
+			<label>기반 프레임<select id="base"></select></label>
+			<label>시안 이름<input id="name" maxlength="48" value="나의 시안" /></label>
+			<div id="palette"></div>
+			<div id="metrics"></div><button id="draft">내 시안 렌더링</button>
+			<small>프레임과 버튼 상태를 유지해요. 바꾼 역할만 덮어써요.</small>
+		</aside>
+		<section>
+			<h1>실제 게임 화면 비교</h1>
+			<p>같은 화면에서 시안을 비교해요. 선택한 시안만 프로젝트 기본값에 반영돼요.</p>
+			<div class="row">
+				<select id="screen" aria-label="비교 화면"></select
+				><select id="lang" aria-label="언어">
+					<option value="kr">한국어</option>
+					<option value="en">English</option></select
+				><button class="primary" id="compare">전체 시안 비교</button>
+			</div>
+			<div id="status" role="status"></div>
+			<div id="cards"></div>
+			<small
+				>프레임을 누르면 원본 크기로 볼 수 있어요. 기본값 변경은 다음 실행부터 유효하며 기존 사용자 설정은
+				유지돼요.</small
+			>
+		</section>
+	</main>
+	<dialog id="zoom"><img alt="확대한 게임 화면" /><button>닫기</button></dialog>
+	<script>
+		const $ = (id) => document.getElementById(id),
+			token = location.hash.slice(1);
+		let cfg,
+			busy = false,
+			custom = null;
+		const names = {
+			canvas: "배경",
+			surface: "패널",
+			surface_alt: "보조 패널",
+			well: "홈",
+			accent: "강조",
+			text: "본문",
+			title_band: "제목 배경",
+			title_text: "제목",
+			frame_inner: "테두리",
+			tab_active: "선택 탭",
+			slot_empty: "빈 슬롯",
+			muted: "보조 글자",
+		};
+		function el(tag, text) {
+			const n = document.createElement(tag);
+			n.textContent = text;
+			return n;
+		}
+		function btn(text, fn) {
+			const b = el("button", text);
+			b.onclick = fn;
+			return b;
+		}
+		async function post(data, route = "design") {
+			const r = await fetch("/" + route, {
+				method: "POST",
+				headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+				body: JSON.stringify(data),
+			});
+			if (!r.ok) throw Error((await r.json()).error);
+			return r.json();
+		}
+		async function task(fn) {
+			if (busy) return;
+			busy = true;
+			document.querySelectorAll("button,select,input").forEach((n) => (n.disabled = true));
+			try {
+				await fn();
+			} catch (e) {
+				$("status").textContent = e.message;
+			} finally {
+				busy = false;
+				document.querySelectorAll("button,select,input").forEach((n) => (n.disabled = false));
+			}
+		}
+		function palette(colors = {}, metrics = {}) {
+			const base = cfg.options.find((o) => o.id === $("base").value);
+			$("metrics").replaceChildren();
+			for (const group of ["fonts", "pad_step"]) {
+				const isFont = group === "fonts";
+				$("metrics").append(el("h3", isFont ? "글자 크기 · px" : "안쪽 여백"));
+				for (const [key, title] of Object.entries(cfg.contract[group] ?? {})) {
+					const input = el("select", "");
+					for (const step of isFont ? Array.from({length:17}, (_, i) => i + 8) : cfg.contract.steps)
+						input.add(new Option(({hair:"아주 좁게",tight:"좁게",snug:"보통"})[step] ?? step, step));
+					input.name = key;
+					input.dataset.group = group;
+					input.dataset.original = base.metrics[group][key];
+					input.value = metrics[group]?.[key] ?? input.dataset.original;
+					const label = el("label", title);
+					label.append(input);
+					$("metrics").append(label);
+				}
+			}
+			$("palette").replaceChildren();
+			for (const [key, name] of Object.entries(names)) {
+				if (!base.colors[key]) continue;
+				const input = document.createElement("input");
+				input.type = "color";
+				input.name = key;
+				input.value = colors[key] || base.colors[key];
+				input.dataset.original = base.colors[key].toLowerCase();
+				const label = el("label", name);
+				label.prepend(input);
+				$("palette").append(label);
+			}
+		}
+		async function search() {
+			const r = await post({ query: $("query").value.trim() }, "search");
+			$("web").href = r.external;
+			$("count").textContent = "프로젝트 씬 · " + r.scenes.length;
+			$("scenes").replaceChildren(
+				...r.scenes.map((s) => {
+					const row = el("div", ""),
+						name = s.path.split("/").pop();
+					row.append(el("strong", name), el("small", [s.path, ...s.scripts, ...s.roles].join(" · ")));
+					if (s.overrides.length) row.append(el("small", "씬 직접 지정 · " + s.overrides.join(", ")));
+					for (const key of s.examples) if (cfg.screens[key])
+						row.append(
+							btn(cfg.screens[key] + " 예시 비교", () => {
+								$("screen").value = key;
+								task(compare);
+							}),
+						);
+					row.append(btn("씬 경로 복사", () => navigator.clipboard.writeText(s.path)));
+					return row;
+				}),
+			);
+			$("refs").replaceChildren(
+				...r.references.map((r) => {
+					const row = el("div", ""),
+						a = el("a", r.name + " ↗");
+					a.href = r.url;
+					a.target = "_blank";
+					a.rel = "noopener noreferrer";
+					row.append(a, el("small", r.note));
+					return row;
+				}),
+			);
+		}
+		const active = () => ({
+			base: cfg.current,
+			name: "현재 기본값",
+			brief: cfg.options.find((o) => o.id === cfg.current)?.name || cfg.current,
+			colors: {},
+		});
+		async function render(d) {
+			$("status").textContent = d.name + " · 게임에서 렌더링 중…";
+			const r = await post({ ...d, op: "preview", screen: $("screen").value, locale: $("lang").value });
+			const card = el("article", ""),
+				img = document.createElement("img");
+			img.src = r.image;
+			img.alt = d.name + " " + $("screen").selectedOptions[0].text;
+			img.onclick = () => {
+				$("zoom").querySelector("img").src = img.src;
+				$("zoom").showModal();
+			};
+			const row = el("div", "");
+			row.className = "row";
+			const edit = btn("시안 편집", () => {
+				$("base").value = d.base;
+				$("name").value = d.name + " 수정";
+				palette(d.colors, d.metrics);
+				$("name").focus();
+			});
+			row.append(edit);
+			if (!r.token) row.append(el("small", "검사 결과를 확인하고 시안을 수정해 주세요."));
+			if (r.token && r.id !== cfg.current) {
+				const apply = btn("기본 테마로 적용", () =>
+					task(async () => {
+						if (
+							!confirm(
+								d.name +
+									" 시안을 프로젝트 전체 기본 테마로 적용할까요?\n검사 항목 " +
+									r.issues.length +
+									"건 · 기존 사용자의 테마 설정은 유지돼요.",
+							)
+						)
+							return;
+						await post({ op: "apply", token: r.token, id: r.id, confirm: true });
+						$("current").textContent = "새 기본값 · " + d.name;
+						$("restore").hidden = false;
+						card.classList.add("active");
+						$("status").textContent = "기본 테마를 저장했어요. 다시 비교하려면 디자인 세션을 재시작하세요.";
+					}),
+				);
+				apply.className = "primary";
+				row.append(apply);
+			}
+			card.append(
+				el("strong", d.name),
+				el("p", d.brief || d.base),
+				img,
+				el("small", r.measured + "개 실측 · 규칙 위반 " + r.issues.length + "건"),
+				row,
+			);
+			if (r.issues.length) {
+				const detail = el("details", "");
+				detail.append(
+					el("summary", "검사 결과"),
+					...r.issues.map((i) => el("small", i.kind + " · " + i.path + " " + i.actual + " → " + i.expected)),
+				);
+				card.append(detail);
+			}
+			$("cards").append(card);
+		}
+		async function compare() {
+			$("cards").replaceChildren();
+			for (const d of [active(), ...(custom ? [custom] : cfg.concepts)]) await render(d);
+			$("status").textContent =
+				$("screen").selectedOptions[0].text +
+				" · " +
+				$("lang").selectedOptions[0].text +
+				" · " +
+				$("cards").children.length +
+				"개 렌더링 완료";
+		}
+		$("search").onsubmit = (e) => {
+			e.preventDefault();
+			task(search);
+		};
+		$("base").onchange = () => palette();
+		$("compare").onclick = () =>
+			task(() => {
+				custom = null;
+				return compare();
+			});
+		$("screen").onchange = $("lang").onchange = () => task(compare);
+		$("draft").onclick = () =>
+			task(async () => {
+				const colors = Object.fromEntries(
+					[...$("palette").querySelectorAll("input")]
+						.filter((i) => i.value !== i.dataset.original)
+						.map((i) => [i.name, i.value]),
+				);
+				const metrics = {};
+				for (const input of $("metrics").querySelectorAll("select")) {
+					if (input.value === input.dataset.original) continue;
+					const group = input.dataset.group;
+					metrics[group] ??= {};
+					metrics[group][input.name] = group === "fonts" ? Number(input.value) : input.value;
+				}
+				custom = { metrics, base: $("base").value, name: $("name").value, colors };
+				await compare();
+			});
+		$("zoom").onclick = () => $("zoom").close();
+		$("board").onclick = () => location.assign("/" + location.hash);
+		$("restore").onclick = () =>
+			task(async () => {
+				if (confirm("직전 기본 테마로 복원할까요?")) {
+					await post({ op: "restore", confirm: true });
+					location.reload();
+				}
+			});
+		task(async () => {
+			cfg = await post({ op: "list" });
+			$("current").textContent = "기본값 · " + cfg.current;
+			$("restore").hidden = !cfg.canUndo;
+			for (const [key, label] of Object.entries(cfg.screens)) $("screen").add(new Option(label, key));
+			for (const o of cfg.options) $("base").add(new Option(o.name, o.id));
+			$("base").value = cfg.current;
+			palette();
+			await search();
+			await compare();
+		});
+	</script>
+</html>

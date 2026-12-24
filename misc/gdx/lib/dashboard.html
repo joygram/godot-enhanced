@@ -360,7 +360,7 @@
 		}
 	</style>
 	<header>
-		<b>GDX</b> Runtime Board <span id="project"></span
+		<b>GDX</b> Runtime Board <span id="project"></span><button id="design" hidden>디자인 시안</button
 		><button id="overlay" role="switch" aria-label="게임 강조" aria-checked="false">게임 강조 꺼짐</button
 		><button id="refresh" class="primary">트리 갱신</button>
 	</header>
@@ -905,6 +905,8 @@
 			});
 		}
 		function renderSnapshot(s, path) {
+			$("design").hidden = !s.design;
+			$("design").onclick = () => location.assign("/design" + location.hash);
 			live = s;
 			setOverlay(!!s.overlay);
 			$("stats").textContent =

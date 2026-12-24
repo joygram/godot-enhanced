@@ -2,11 +2,11 @@
 extends Node
 
 var _button: BaseButton
-var _motion: Dictionary
+@export_storage var _motion: Dictionary
 var _tween: Tween
 var _amount := 0.0
 var _saved := {}
-var _paths: Array[NodePath] = []
+@export_storage var _paths: Array[NodePath] = []
 
 
 static func bind(button: BaseButton, design: Theme) -> bool:
@@ -43,6 +43,9 @@ static func bind(button: BaseButton, design: Theme) -> bool:
 
 
 func _ready() -> void:
+	# Node.duplicate() copies stored motion data, but the clone must drive its own button.
+	_button = get_parent() as BaseButton
+	if _button == null or _motion.is_empty(): return
 	_button.button_down.connect(_play.bind(true))
 	_button.button_up.connect(_play.bind(false))
 	_button.visibility_changed.connect(_visibility)
