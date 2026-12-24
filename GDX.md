@@ -377,7 +377,7 @@ Run `gdx ui search WORDS` to find project scenes by path, node, script or theme 
 
 Run `gdx ui contract` in projects with `gdx.design.json`. It checks scene variations, control states, surfaces and configured color, typography and spacing roles against each resolved theme document. Inspect local overrides separately. A transparent backing or a custom nine-patch can be intentional.
 
-The dashboard exposes design comparison for isolated sessions registering `ui.design` with a layout probe. Choose a screen and language, compare real renders, then edit the frame family, color roles, font sizes or spacing. Run the full review. Confirmation changes the project default only after one proposal passes every configured screen and locale. Restart the session to load the change. Restore checks for intervening edits before writing.
+The dashboard always exposes Themes & Drafts. Configure preview.script under tests/ and optionally preview.size and preview.rules in gdx.design.json. Browsing the library uses no extra game process. Rendering on a regular session opens an isolated preview on demand. Returning through the component button releases that preview. Dedicated sessions reuse their own preview by registering `ui.design` with a layout probe. Choose a screen and language, compare real renders, then edit the frame family, color roles, font sizes or spacing. Run the full review. Confirmation changes the project default only after one proposal passes every configured screen and locale. Restart the session to load the change. Restore checks for intervening edits before writing.
 
 ### Design integration
 

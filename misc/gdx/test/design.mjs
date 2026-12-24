@@ -35,6 +35,12 @@ test("theme inheritance, role validation, render consent and exact rollback", as
 	await assert.rejects(studio("preview", { ...draft, metrics: { fonts: { body: 0 } } }));
 	await assert.rejects(studio("apply", { confirm: true, token: "fake" }));
 	await assert.rejects(studio("preview", { ...draft, frames: { panel: "res://other.png" } }));
+	const saved = await studio("saveDraft", { draft });
+	assert.equal(saved.length, 1);
+	assert.deepEqual((await studio("list")).drafts, saved);
+	assert.equal((await studio("saveDraft", { draft })).length, 1);
+	await assert.rejects(studio("deleteDraft", { id: saved[0].id }));
+	assert.deepEqual(await studio("deleteDraft", { id: saved[0].id, confirm: true }), []);
 	const chosen = await studio("preview", draft);
 	const get = () => readFileSync(join(root, "theme.json"), "utf8");
 	assert.equal(get(), source);

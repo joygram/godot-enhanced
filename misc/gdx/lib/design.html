@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko">
 	<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-	<title>GDX · UI 디자인</title>
+	<title>GDX UI · 테마와 시안</title>
 	<style>
 		* {
 			box-sizing: border-box;
@@ -226,11 +226,12 @@
 		}
 	</style>
 	<header>
-		<b>GDX</b><span>UI 디자인</span><small id="current"></small><button id="restore" hidden>이전 기본값 복원</button
+		<b>GDX</b><span>테마 · 시안</span><small id="current"></small><button id="restore" hidden>이전 기본값 복원</button
 		><button id="board">컴포넌트 검사</button>
 	</header>
 	<main>
 		<aside>
+			<details open id="library"><summary>저장한 시안</summary><div id="saved"></div></details>
 			<h2>씬과 레퍼런스</h2>
 			<form id="search">
 				<input id="query" aria-label="검색어" placeholder="획득, 가방, 퀘스트, Label…" /><button>검색</button>
@@ -262,7 +263,10 @@
 			<small>프레임과 버튼 상태를 유지해요. 바꾼 역할만 덮어써요.</small>
 		</aside>
 		<section>
-			<h1>실제 게임 화면 비교</h1>
+			<h1>테마와 시안</h1>
+			<div class="row" id="themes"></div>
+			<div id="drafts" class="row"></div>
+			<button id="release" hidden>미리보기 종료</button>
 			<p>같은 화면에서 시안을 비교해요. 선택한 시안만 프로젝트 기본값에 반영돼요.</p>
 			<div class="row">
 				<select id="screen" aria-label="비교 화면"></select
@@ -395,7 +399,7 @@
 						name = s.path.split("/").pop();
 					row.append(el("strong", name), el("small", [s.path, ...s.scripts, ...s.roles].join(" · ")));
 					if (s.overrides.length) row.append(el("small", "씬 직접 지정 · " + s.overrides.join(", ")));
-					for (const key of s.examples) if (cfg.screens[key])
+					for (const key of s.examples) if (cfg.screens?.[key])
 						row.append(
 							btn(cfg.screens[key] + " 예시 비교", () => {
 								$("screen").value = key;
@@ -424,6 +428,28 @@
 			brief: cfg.options.find((o) => o.id === cfg.current)?.name || cfg.current,
 			colors: {},
 		});
+		function loadDraft(d) {
+			$("base").value = d.base;
+			$("name").value = d.name ?? "";
+			palette(d.colors, d.metrics, d.frames);
+			custom = d;
+			return compare();
+		}
+		function library(items) {
+			$("saved").replaceChildren();
+			$("library").querySelector("summary").textContent = "저장한 시안 · " + items.length;
+			if (!items.length) $("saved").append(el("small", "시안 카드에서 저장하면 이 프로젝트에 보관해요."));
+			for (const { id, draft } of items) {
+				const row = el("div", "");
+				row.className = "row";
+				row.append(btn(draft.name, () => task(() => loadDraft(draft))),
+					btn("삭제", () => task(async () => {
+						if (confirm(draft.name + " 시안을 보관함에서 삭제할까요?"))
+							library(await post({ op: "deleteDraft", id, confirm: true }));
+					})));
+				$("saved").append(row);
+			}
+		}
 		async function render(d) {
 			$("status").textContent = d.name + " · 게임에서 렌더링 중…";
 			const r = await post({ ...d, op: "preview", screen: $("screen").value, locale: $("lang").value });
@@ -450,6 +476,12 @@
 				a.click();
 				setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 			}));
+			if (!cfg.options.some((o) => o.id === r.id))
+				row.append(btn("시안 저장", () => task(async () => {
+					library(await post({ op: "saveDraft", draft: d }));
+					$("status").textContent = d.name + " 시안을 저장했어요.";
+					$("library").open = true;
+				})));
 			if (!r.token) row.append(el("small", "검사 결과를 확인하고 시안을 수정해 주세요."));
 			if (r.token && r.id !== cfg.current) {
 				const apply = btn("전체 화면 검사", () => task(async () => {
@@ -514,9 +546,10 @@
 			$("cards").append(card);
 		}
 		async function compare() {
+			$("release").hidden = !cfg.isolated;
 			$("review").replaceChildren();
 			$("cards").replaceChildren();
-			for (const d of [active(), ...(custom ? [custom] : cfg.concepts)]) await render(d);
+			for (const d of [active(), ...(custom ? (custom.base === cfg.current && !custom.colors && !custom.frames && !custom.metrics ? [] : [custom]) : cfg.concepts)]) await render(d);
 			$("status").textContent =
 				$("screen").selectedOptions[0].text +
 				" · " +
@@ -589,7 +622,14 @@
 				await compare();
 			});
 		$("zoom").onclick = () => $("zoom").close();
-		$("board").onclick = () => location.assign("/" + location.hash);
+		$("release").onclick = () => task(async () => {
+			await post({ op: "release" });
+			location.reload();
+		});
+		$("board").onclick = () => task(async () => {
+			if (cfg?.isolated) await post({ op: "release" });
+			location.assign("/" + location.hash);
+		});
 		$("restore").onclick = () =>
 			task(async () => {
 				if (confirm("직전 기본 테마로 복원할까요?")) {
@@ -599,6 +639,22 @@
 			});
 		task(async () => {
 			cfg = await post({ op: "list" });
+			if (cfg.unconfigured) {
+				$("status").textContent = "씬을 검색할 수 있어요. 테마와 실제 화면을 연결하려면 프로젝트에 gdx.design.json을 등록해 주세요.";
+				$("library").hidden = true;
+				$("compare").parentElement.hidden = true;
+				for (const item of document.querySelectorAll("aside hr, aside hr ~ *, section p")) item.style.display = "none";
+				await search();
+				return;
+			}
+			library(cfg.drafts);
+			$("release").hidden = !cfg.previewRunning;
+			for (const o of cfg.options) {
+				const b = btn(o.name + (o.id === cfg.current ? " · 기본" : ""), () => task(() => loadDraft({ base: o.id, name: o.name })));
+				if (o.id === cfg.current) b.className = "primary";
+				$("themes").append(b);
+			}
+			for (const d of cfg.concepts) $("drafts").append(btn(d.name, () => task(() => loadDraft(d))));
 			$("lang").replaceChildren(...Object.entries(cfg.locales).map(([key, title]) => new Option(title, key)));
 			$("current").textContent = "기본값 · " + cfg.current;
 			$("restore").hidden = !cfg.canUndo;
@@ -607,7 +663,8 @@
 			$("base").value = cfg.current;
 			palette();
 			await search();
-			await compare();
+			if (cfg.isolated) $("status").textContent = "테마나 시안을 선택하면 별도 미리보기에서 렌더링해요. 실행 중인 게임은 그대로 유지돼요.";
+			else await compare();
 		});
 	</script>
 </html>

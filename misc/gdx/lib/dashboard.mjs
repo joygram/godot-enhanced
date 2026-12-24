@@ -7,7 +7,7 @@ import { join, basename, relative } from "node:path";
 import { homedir } from "node:os";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { request, sessionDir } from "./session.mjs";
+import { request, sessionDir, start, stop } from "./session.mjs";
 import { auditLayout } from "./audit.mjs";
 
 const exec = promisify(execFile);
@@ -100,16 +100,40 @@ export async function dashboard(
 	let snap,
 		pending,
 		busy = false;
-	async function screenshot() {
-		const { file } = await ask("shot");
+	async function screenshot(source = ask, name = session) {
+		const { file } = await source("shot");
 		check(
-			relative(realpathSync(sessionDir(project, session)), realpathSync(file)) === basename(file) &&
+			relative(realpathSync(sessionDir(project, name)), realpathSync(file)) === basename(file) &&
 				file.endsWith(".png"),
 			"Invalid screenshot",
 		);
 		return readFileSync(file);
 	}
-	let studio;
+	let studio, preview, nativeDesign;
+	const previewName = "design-" + randomUUID().slice(0, 12);
+	async function releasePreview() {
+		if (!preview) return;
+		await stop(project, previewName);
+		preview = null;
+		studio = null;
+	}
+	async function designRequest(command, args) {
+		if (nativeDesign) return ask(command, args);
+		if (!preview) {
+			const cfg = JSON.parse(readFileSync(join(project, "gdx.design.json"), "utf8")).preview;
+			check(/^tests\/[\w/-]+\.gd$/.test(cfg?.script) && existsSync(join(project, cfg.script)),
+				"프로젝트의 미리보기 스크립트를 등록해 주세요.");
+			preview = await start(project, {
+				name: previewName, size: cfg.size, timeout: 180, visible: false,
+				args: ["--script", "res://" + cfg.script],
+			});
+			if (!server.listening) {
+				await releasePreview();
+				throw Error("Dashboard closed");
+			}
+		}
+		return request(project, previewName, command, args, 15000);
+	}
 	async function capture(action, withImage = true) {
 		const { pid, size, frame, ready } = await ask("status");
 		check(ready, "Game session is not ready");
@@ -133,9 +157,7 @@ export async function dashboard(
 		check(pid === end.pid, "Session changed during capture");
 		const info = {
 			id: randomUUID(),
-			design:
-				offers.some((o) => o.kind === "state" && o.name === "ui.design") &&
-				existsSync(join(project, "gdx.design.json")),
+			design: existsSync(join(project, "gdx.design.json")),
 			project: basename(project),
 			session,
 			pid,
@@ -163,19 +185,33 @@ export async function dashboard(
 	async function api(route, d) {
 		if (route === "/search") return searchScenes(project, String(d.query ?? ""));
 		if (route === "/design") {
+			if (d.op === "release") {
+				await releasePreview();
+				return { released: true };
+			}
 			if (!studio) {
-				check(
-					(await ask("offers")).some((o) => o.kind === "state" && o.name === "ui.design"),
-					"격리된 디자인 미리보기를 실행하세요.",
-				);
-				studio = designStudio(project, ask, screenshot, rules);
+				if (!existsSync(join(project, "gdx.design.json"))) {
+					check(d.op === "list", "Missing gdx.design.json");
+					return { unconfigured: true };
+				}
+				nativeDesign = (await ask("offers")).some((o) => o.kind === "state" && o.name === "ui.design");
+				const cfg = JSON.parse(readFileSync(join(project, "gdx.design.json"), "utf8"));
+				const ruleFile = cfg.preview?.rules;
+				const audit = /^tests\/[\w/-]+\.json$/.test(ruleFile) ? JSON.parse(readFileSync(join(project, ruleFile), "utf8")) : rules;
+				studio = designStudio(project, designRequest,
+					() => screenshot(designRequest, nativeDesign ? session : previewName), audit);
 			}
 			check(studio, "Missing gdx.design.json");
-			if (d.op === "preview") {
+			if (d.op === "preview" && nativeDesign) {
 				snap = null;
 				pending = null;
 			}
-			return studio(d.op, d);
+			const response = await studio(d.op, d);
+			if (d.op === "list") {
+				response.isolated = !nativeDesign;
+				response.previewRunning = !!preview;
+			}
+			return response;
 		}
 		if (route === "/edit") {
 			check(snap && snap.info.id === d.id, "트리를 갱신하세요.");
@@ -325,6 +361,7 @@ export async function dashboard(
 			busy = false;
 		}
 	});
+	server.once("close", () => releasePreview().catch((e) => console.error(e.message)));
 	await new Promise((done, fail) => server.once("error", fail).listen(0, "127.0.0.1", done));
 	return { server, url: "http://127.0.0.1:" + server.address().port + "/#" + key };
 }

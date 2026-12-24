@@ -308,11 +308,32 @@ export function designStudio(project, ask, screenshot, rules = {}) {
 	const passed = new Map();
 	const inputs = () => hash(JSON.stringify([config(project), themeContract(project)]));
 	const initial = inputs();
+	const library = join(project, ".godot", "gdx-design", "drafts.json");
+	const drafts = () => existsSync(library) ? JSON.parse(read(library)) : [];
 	const undo = join(project, ".godot", "gdx-design", "undo.json");
 	return async (op, d = {}) => {
+		if (op === "saveDraft" || op === "deleteDraft") {
+			const items = drafts();
+			if (op === "saveDraft") {
+				const { base, name, colors = {}, metrics = {}, frames = {} } = d.draft;
+				const draft = { base, name, colors, metrics, frames };
+				const { id } = proposal(original, draft, schema);
+				check(!schema.options.some((o) => o.id === id), "기존 테마에서 편집한 시안만 저장할 수 있어요.");
+				if (!items.some((item) => item.id === id)) items.unshift({ id, draft });
+			} else {
+				check(d.confirm === true, "삭제를 확인해 주세요.");
+				const index = items.findIndex((item) => item.id === d.id);
+				check(index !== -1, "저장된 시안을 찾을 수 없어요.");
+				items.splice(index, 1);
+			}
+			mkdirSync(dirname(library), { recursive: true });
+			atomic(library, JSON.stringify(items, null, 2));
+			return items;
+		}
 		if (op === "list")
 			return {
 				current: JSON.parse(read(file)).appearance.default,
+				drafts: drafts(),
 				screens: cfg.screens,
 				locales,
 				concepts: cfg.concepts,
