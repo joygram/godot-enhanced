@@ -57,6 +57,9 @@ export async function dashboard(
 ) {
 	const key = randomUUID();
 	const agents = async () => projectAgents(JSON.parse(await call(project, ["ls", "--json"])), project);
+	const overlayFile = join(sessionDir(project, session), "overlay.enabled");
+	const overlayEnabled = () =>
+		existsSync(overlayFile) && readFileSync(overlayFile, "utf8") === String(snap?.info.pid);
 	let snap,
 		pending,
 		busy = false;
@@ -108,15 +111,32 @@ export async function dashboard(
 		};
 		snap = { info, nodes, png };
 		pending = null;
-		return { ...info, nodes: [...nodes.values()], image: png && "data:image/png;base64," + png.toString("base64") };
+		return {
+			...info,
+			overlay: overlayEnabled(),
+			nodes: [...nodes.values()],
+			image: png && "data:image/png;base64," + png.toString("base64"),
+		};
 	}
 
 	async function api(route, d) {
+		if (route === "/overlay") {
+			check(snap && typeof d.enabled === "boolean", "Invalid overlay setting");
+			if (d.enabled) writeFileSync(overlayFile, String(snap.info.pid));
+			else if (existsSync(overlayFile)) unlinkSync(overlayFile);
+			return { overlay: overlayEnabled() };
+		}
 		if (route === "/components") return capture(d.action, false);
 		if (route === "/component") {
+			if (d.op === "selection")
+				return { ...(await ask("component", { op: "selection" })), overlay: overlayEnabled() };
+			if (d.op === "highlight") check(overlayEnabled(), "Game highlight is off");
 			check(snap && snap.info.id === d.id, "Refresh the component tree");
 			const node = snap.nodes.get(d.path);
-			check(["read", "highlight", "clear", "font", "fade", "selection"].includes(d.op), "Unknown component action");
+			check(
+				["read", "highlight", "clear", "font", "fade", "selection"].includes(d.op),
+				"Unknown component action",
+			);
 			check(d.op === "selection" || node?.instance, "Select a live component");
 			if (d.op === "font") check(Number.isInteger(d.size) && d.size >= 6 && d.size <= 128, "Invalid font size");
 			const result = await ask("component", {

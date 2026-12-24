@@ -309,16 +309,34 @@
 		}
 		#nodes b {
 			letter-spacing: normal;
-			font: 400 12px/1.4 "Segoe UI", "Malgun Gothic", sans-serif;
+			font:
+				400 12px/1.4 "Segoe UI",
+				"Malgun Gothic",
+				sans-serif;
 		}
 		@media (max-width: 640px) {
 			#nodes {
 				max-height: 32vh;
 			}
 		}
+		#overlay::before {
+			content: "";
+			display: inline-block;
+			width: 26px;
+			height: 14px;
+			margin-right: 7px;
+			vertical-align: -2px;
+			border-radius: 10px;
+			background: radial-gradient(circle at 7px center, white 4px, transparent 5px), #58647a;
+		}
+		#overlay[aria-checked="true"]::before {
+			background: radial-gradient(circle at 19px center, #123 4px, transparent 5px), var(--mint);
+		}
 	</style>
 	<header>
-		<b>GDX</b> Runtime Board <span id="project"></span><button id="refresh" class="primary">트리 갱신</button>
+		<b>GDX</b> Runtime Board <span id="project"></span
+		><button id="overlay" role="switch" aria-label="게임 강조" aria-checked="false">게임 강조 꺼짐</button
+		><button id="refresh" class="primary">트리 갱신</button>
 	</header>
 	<main>
 		<section>
@@ -340,8 +358,7 @@
 			<div id="geometry"></div>
 			<p id="msg" role="status"></p>
 			<div class="row">
-				<button id="locate">게임에서 강조</button><button id="clear">강조 해제</button
-				><button id="fade">페이드 재생</button>
+				<button id="fade">페이드 재생</button>
 			</div>
 			<div class="row">
 				<input
@@ -401,13 +418,14 @@
 			serial = 0,
 			busy = false;
 		let queuedPick,
-			pinned = false;
+			overlayEnabled = false;
 		function sync() {
+			$("overlay").disabled = busy;
 			$("send").disabled = busy || !draft || !$("agent").value;
 			$("copy").disabled = !draft;
 			$("prepare").disabled = busy || !selected;
 			$("compare").disabled = !live || busy;
-			for (const id of ["apply", "fade", "locate", "clear"]) $(id).disabled = busy || !selected?.instance;
+			for (const id of ["apply", "fade"]) $(id).disabled = busy || !selected?.instance;
 			$("apply").disabled ||= !selected?.look?.theme?.font_size;
 			$("image").disabled = busy;
 			$("refresh").disabled = $("agents").disabled = busy;
@@ -558,7 +576,7 @@
 				? "화면 왼쪽에서 " + x + "px · 위에서 " + y + "px · 크기 " + w + " × " + h + "px"
 				: "";
 			$("apply").disabled = !n.look?.theme?.font_size;
-			if (highlight && n.instance) {
+			if (overlayEnabled && highlight && n.instance) {
 				hover(null);
 				component("highlight");
 			}
@@ -577,18 +595,19 @@
 				if (active && (highlight || !busy)) b.scrollIntoView({ block: "nearest" });
 			}
 		}
-		let hoverTimer, hovered;
+		let hoverTimer, hovered, lastHover;
 		function hover(n) {
 			clearTimeout(hoverTimer);
 			hovered = n;
-			if (!n?.instance || (pinned && n === selected)) {
+			if (!overlayEnabled || !n?.instance || n === selected) {
 				hovered = null;
 				return;
 			}
 			hoverTimer = setTimeout(async () => {
-				if (busy || polling || draft || !live.nodes.includes(n)) return;
+				if (!overlayEnabled || busy || polling || draft || !live.nodes.includes(n)) return;
 				polling = true;
 				try {
+					lastHover = n;
 					pendingPoll = post("component", { id: live.id, path: n.path, op: "highlight" });
 					await pendingPoll;
 				} catch (e) {
@@ -674,14 +693,14 @@
 		function component(op) {
 			task(async () => {
 				const n = selected;
-				pinned = false;
+
 				const result = await post("component", {
 					id: live.id,
 					path: n.path,
 					op,
 					size: Number($("font").value),
 				});
-				if (op === "highlight") pinned = true;
+
 				const { depth } = n;
 				Object.assign(n, result, { depth });
 				pick(n, false);
@@ -697,11 +716,12 @@
 		}
 		function refresh(action, image = false, path = selected?.path) {
 			return task(async () => {
-				const pinnedInstance = pinned && selected?.instance;
-				if (image && selected?.instance)
+				lastHover = null;
+				if (overlayEnabled && image && selected?.instance)
 					await post("component", { id: live.id, path: selected.path, op: "clear" });
 				const s = await post(image ? "capture" : "components", { action });
 				live = s;
+				setOverlay(!!s.overlay);
 				$("stats").textContent =
 					s.size.join(" × ") + " · " + (s.locale || "") + " · " + s.issues.length + "건 확인";
 				$("stage").hidden = !s.image;
@@ -710,7 +730,7 @@
 				selected = null;
 				hover(null);
 				$("geometry").textContent = $("crumbs").textContent = "";
-				pinned = false;
+
 				reset();
 				$("detail").textContent = $("props").textContent = "";
 				$("summary").textContent = "트리에서 컴포넌트를 선택하세요.";
@@ -728,7 +748,7 @@
 				const found = s.nodes.find((n) => n.path === path);
 				if (found) {
 					pick(found, false);
-					pinned = !!pinnedInstance && found.instance === pinnedInstance;
+
 					$("nodes").querySelector(".on")?.scrollIntoView({ block: "nearest" });
 				}
 				compare();
@@ -754,8 +774,21 @@
 			compare();
 		};
 		$("image").onclick = () => refresh(undefined, true);
-		$("clear").onclick = () => component("clear");
-		$("locate").onclick = () => component("highlight");
+		function setOverlay(enabled) {
+			overlayEnabled = enabled;
+			$("overlay").setAttribute("aria-checked", String(enabled));
+			$("overlay").textContent = enabled ? "게임 강조 켜짐" : "게임 강조 꺼짐";
+		}
+		$("overlay").onclick = () =>
+			task(async () => {
+				hover(null);
+				const target = selected?.instance ? selected : lastHover;
+				lastHover = null;
+				const { overlay } = await post("overlay", { enabled: !overlayEnabled });
+				setOverlay(overlay);
+				if (target && (!overlay || selected?.instance))
+					await post("component", { id: live.id, path: target.path, op: overlay ? "highlight" : "clear" });
+			});
 		$("fade").onclick = () => component("fade");
 		$("apply").onclick = () => component("font");
 		let polling = false;
@@ -765,13 +798,17 @@
 			try {
 				pendingPoll = post("component", { id: live.id, op: "selection" });
 				const result = await pendingPoll;
+				if (!busy && overlayEnabled !== result.overlay) {
+					hover(null);
+					setOverlay(result.overlay);
+				}
 				if (!busy && result.serial > serial) {
 					serial = result.serial;
 					for (const path of folded) if (result.path.startsWith(path + "/")) folded.delete(path);
 					$("search").value = "";
 					await refresh(undefined, false, result.path);
-					if (selected?.path === result.path && selected.instance) component("highlight");
-				} else if (!busy && !draft && !hovered && selected?.instance && pinned) {
+					if (overlayEnabled && selected?.path === result.path && selected.instance) component("highlight");
+				} else if (!busy && !draft && !hovered && selected?.instance && overlayEnabled) {
 					// Renew the selection while the board is visible. The engine expires it on disconnect.
 					pendingPoll = post("component", { id: live.id, path: selected.path, op: "highlight" });
 					await pendingPoll;
@@ -788,7 +825,8 @@
 		$("prepare").onclick = () =>
 			task(async () => {
 				const body = { id: live.id, path: selected.path, prompt: $("prompt").value };
-				if (selected.instance) await post("component", { id: live.id, path: selected.path, op: "clear" });
+				if (overlayEnabled && selected.instance)
+					await post("component", { id: live.id, path: selected.path, op: "clear" });
 				const d = await post("prepare", body);
 				if (body.prompt !== $("prompt").value) return "입력이 바뀌었어요. 다시 만들어 주세요.";
 				draft = d;
