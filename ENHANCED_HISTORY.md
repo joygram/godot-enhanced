@@ -2,6 +2,23 @@
 
 Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. Installers fetch published releases, which may still use 4.7.2.
 
+## GDX UI 1.3.0
+
+실측한 화면에서 부품별 상태와 글자 공간을 추출해요. 프로젝트의 미리보기 세션에서 테마를 검증하고, 사용자가 승인했을 때만 같은 명령에 `--apply`를 추가해요.
+
+Measure real screens before producing a parts sheet. Run in an isolated preview session with the project's design contract.
+
+```sh
+gdx ui components ui.preview.field --session design --out measured.json
+gdx ui prompt parts --from measured.json --match Button
+gdx ui verify draft.json --session design --rules rules.json --expect-motion button.press --out review.json
+gdx ui styles assets/source/ui-design
+```
+
+Use a fresh output path. Offline `ui components --from snapshot.json` accepts a layout or a map of screen names to layouts. Collect all relevant states and sizes. Review text, padding, art and slice margins against the approved full-screen concept. The prompt describes measured surfaces, not a replacement theme.
+
+Install the current metrics probe in the fixture. For custom drivers expose `ui.motion` with cumulative per-role started, sampled (value changed) and finished counters. The bundled press driver supplies these with the metrics probe. Register optional `ui.exercise(screen, locale)` returning {ok:true} to exercise the current draft after each capture when motion is required. Verification covers configured screens and locales at the session viewport. Repeat per viewport. Only explicitly required roles block on absent samples. Inspect the report for unobserved roles. Apply with `--apply` only after explicit user approval and a passing matrix. CSS analysis lists static candidates only. Check dynamic consumers and imports before editing.
+
 ## Building and testing 4.8
 
 The Windows editor and the four GDScript web variants have local validation coverage. Linux, macOS and the .NET 11 kits require separate builds. The earlier benchmark figures describe the releases that were measured.

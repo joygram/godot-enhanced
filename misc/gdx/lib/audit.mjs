@@ -48,6 +48,9 @@ export function auditLayout(snapshot, rules = {}, before = null) {
 		const minimum = spec.minTouch ?? minTouch;
 		if (item.button && !item.disabled && Math.min(w, h) < minimum) check(item, "touch", [w, h], minimum);
 		if (item.text && !item.wrap && exceeds(item.width, item.room)) check(item, "text width", item.width, item.room);
+		if (item.text && !item.wrap && item.lineHeight && !item.lines &&
+			item.lineHeight > h - item.padding[1] - item.padding[3] + tolerance)
+			check(item, "text height", item.lineHeight, h - item.padding[1] - item.padding[3]);
 		if (item.lines > item.visibleLines) check(item, "clipped lines", item.lines, item.visibleLines);
 		if (item.contentHeight && !item.scroll && exceeds(item.contentHeight, h - item.padding[1] - item.padding[3]))
 			check(item, "text height", item.contentHeight, h - item.padding[1] - item.padding[3]);

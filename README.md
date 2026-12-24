@@ -18,7 +18,7 @@
 
 ## Why Godot Enhanced?
 
-**New in 1.2.0 · Inspect a running game, design a theme and test every registered screen in every supported language.** Open GDX UI with **Ctrl + Shift + F12**. [Open the GDX UI manual](doc/gdx-ui.md#english)
+**New in 1.3.0 · Extract measured component specs, review CSS usage and verify text fit and tween samples across screens and languages.** Open GDX UI with **Ctrl + Shift + F12**. [Open the GDX UI manual](doc/gdx-ui.md#english)
 
 **Start with what makes Godot great.** Compose a game from reusable scenes and nodes. Write gameplay in GDScript or C#. Open the [engine source](BUILDING.md) and change how it works.
 
@@ -175,7 +175,7 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ## 왜 Godot Enhanced인가?
 
-**1.2.0 신규 기능 · 게임을 플레이하면서 UI를 고르고, 테마를 설계하고, 등록한 모든 화면을 언어별로 검증해요.** 게임에서 **Ctrl + Shift + F12**로 GDX UI를 열어요. [GDX UI 사용 가이드](doc/gdx-ui.md#korean)
+**1.3.0 신규 기능 · 실사용 부품 규격과 CSS 사용처를 추출하고 화면과 언어별로 글자 잘림과 트윈 재생을 검증해요.** 게임에서 **Ctrl + Shift + F12**로 GDX UI를 열어요. [GDX UI 사용 가이드](doc/gdx-ui.md#korean)
 
 **Godot의 매력은 작은 씬을 조립해 큰 게임을 만드는 자유에 있어요.** 노드와 씬을 재사용하고, GDScript나 C#으로 게임 규칙을 짜고, 필요하면 [엔진 소스](BUILDING.md)까지 직접 바꿀 수 있어요.
 

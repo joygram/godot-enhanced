@@ -75,6 +75,15 @@ func _reset() -> void:
 	_tween = null
 
 
+var _measured := false
+
+
+func _record(event: String) -> void:
+	if not get_tree().has_meta("gdx_ui_motion"): return
+	var counts: Dictionary = get_tree().get_meta("gdx_ui_motion")[event]
+	counts["button.press"] = int(counts.get("button.press", 0)) + 1
+
+
 func _play(down: bool) -> void:
 	if not is_inside_tree() or not _button.is_visible_in_tree():
 		return
@@ -93,6 +102,8 @@ func _play(down: bool) -> void:
 	_button.offset_transform_enabled = true
 	_button.offset_transform_visual_only = true
 	_button.offset_transform_pivot_ratio = _motion.pivot
+	_measured = false
+	_record("started")
 	_tween = create_tween()
 	_tween.tween_method(_sample.bind(clip, start, finish), 0.0, 1.0, clip.length * _duration_scale)
 	if not down:
@@ -104,6 +115,10 @@ func _sample(progress: float, clip: Animation, start: float, finish: float) -> v
 	var to := clip.bezier_track_interpolate(0, clip.length)
 	var ratio := progress if is_equal_approx(from, to) else inverse_lerp(from, to, clip.bezier_track_interpolate(0, clip.length * progress))
 	_amount = lerpf(start, finish, ratio)
+	if not _measured and not is_equal_approx(start, _amount) and _duration_scale > 0.0:
+		_record("sampled")
+		_measured = true
+	if progress >= 1.0: _record("finished")
 	var down: Animation = _motion.down
 	for index in down.get_track_count():
 		var path := _paths[index]

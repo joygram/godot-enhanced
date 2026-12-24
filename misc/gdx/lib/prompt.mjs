@@ -14,11 +14,11 @@ export const KIT = [
 // 부품이 늘어날 수 있는 조건. 모양은 자유이고, 되풀이되는 구간만 있으면 된다.
 const BORDERS = [
 	"Seen straight from the front. No perspective, no tilt, no camera blur.",
-	"Outlines are free: slanted ends, notches, arches and steps are welcome where they fit the style. The left half mirrors the right half.",
-	"Ornaments sit at the corners, at the ends or at the middle of a side. Between them the sides run straight, level and plain, together for at least a third of the length.",
+	"Outlines are free: slanted ends, notches, arches and steps are welcome where they fit the style. Follow the reference for symmetry, asymmetry and relief.",
+	"Preserve marked stretch regions and leave the measured content insets clear. Add ornament only where the reference calls for it.",
 	"Every border is complete.",
 	"Nothing lies over a border: no icon, badge, text, plant or hand.",
-	"The inside of a frame is one calm dark or light surface, clearly different from the border.",
+	"Keep text areas readable. Respect continuous surfaces and borderless groups.",
 ];
 
 const KINDS = {
@@ -41,7 +41,7 @@ const KINDS = {
 		"Parts stand in level rows, in the order of the list, left to right and top to bottom. They never touch: the gap around each part is at least as wide as a corner of its border.",
 		"No shadow, glow or reflection on the background.",
 		"Everything is empty: no text, no numbers, no icons, no characters, no logo.",
-		"All parts share one material, one light from the top left and one level of detail. Every part is drawn large and sharp.",
+		"Use the reference materials and lighting for each role. Sizes, padding and slice guides are constraints, never printed labels.",
 	],
 };
 

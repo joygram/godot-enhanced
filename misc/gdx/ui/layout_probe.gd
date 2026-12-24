@@ -3,7 +3,14 @@ extends RefCounted
 
 static func install(tree: SceneTree, locale: String, touch_min: float) -> void:
 	if Engine.has_singleton("Gdx"):
+		tree.set_meta("gdx_ui_motion", {"started": {}, "sampled": {}, "finished": {}})
+		Engine.get_singleton("Gdx").register_probe("ui.motion", _motion.bind(tree))
+		Engine.get_singleton("Gdx").register_probe("ui.components", _components.bind(tree, locale, touch_min))
 		Engine.get_singleton("Gdx").register_probe("ui.layout", _snapshot.bind(tree, locale, touch_min))
+
+
+static func _motion(_args: Dictionary, tree: SceneTree) -> Dictionary:
+	return tree.get_meta("gdx_ui_motion").duplicate(true)
 
 
 # Engine-generated names include a process-wide counter. Compare structural slots instead.
@@ -19,6 +26,10 @@ static func _layout_path(node: Node) -> String:
 	return "/" + "/".join(parts)
 
 
+static func _components(_args: Dictionary, tree: SceneTree, locale: String, touch_min: float) -> Dictionary:
+	return _snapshot({"components": true}, tree, locale, touch_min)
+
+
 static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_min: float) -> Dictionary:
 	var items := []
 	var screen := tree.root.get_visible_rect()
@@ -30,8 +41,8 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 			continue
 		if window != tree.root and not window.is_embedded():
 			continue
-		if not (control is TextureRect or control is BaseButton or control is Label or control is RichTextLabel or control is PanelContainer or control is MarginContainer):
-			continue
+		var measured := (control is TextureRect or control is BaseButton or control is Label or control is RichTextLabel or control is PanelContainer or control is MarginContainer)
+		if not measured and not _args.get("components", false): continue
 		var to_root := Transform2D.IDENTITY if window == tree.root else screen_to_root * window.get_screen_transform()
 		var rect := to_root * control.get_global_rect()
 		if not rect.has_area() or not screen.intersects(rect):
@@ -44,9 +55,9 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 			if owner.clip_contents:
 				visible = visible.intersection(to_root * owner.get_global_rect())
 			owner = owner.get_parent_control()
-		if not visible.intersects(rect):
+		if not visible.intersects(rect) or alpha <= 0.0:
 			continue
-		var style := "panel" if control is PanelContainer else "normal"
+		var style := "panel" if control is PanelContainer or control is Panel else "normal"
 		var box := control.get_theme_stylebox(style) if control.has_theme_stylebox(style) else null
 		var pad := [0.0, 0.0, 0.0, 0.0]
 		for side in 4:
@@ -62,6 +73,29 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 			item.window = str(window.get_path())
 		var exposed := visible.intersection(rect)
 		item.visibleRect = [exposed.position.x, exposed.position.y, exposed.size.x, exposed.size.y]
+		if _args.get("components", false):
+			var source: Node = control
+			while source != null and source.scene_file_path.is_empty(): source = source.get_parent()
+			item.source = source.scene_file_path if source != null else ""
+			item.state = "default"
+			if control is BaseButton:
+				item.state = "disabled" if control.disabled else ("pressed" if control.button_pressed else "normal")
+				if control.has_theme_stylebox(item.state): box = control.get_theme_stylebox(item.state)
+			if box != null:
+				item.style = box.get_class()
+				var actual: Texture2D
+				if box is StyleBoxTexture: actual = box.texture
+				elif "frame" in box and box.frame is SurfaceFrame: actual = box.frame.texture
+				if actual:
+					item.art = actual.resource_path
+					if "frame" in box and "region" in box and "tint" in box and box.frame is SurfaceFrame:
+						item.style = "GdxFrame"
+						item.tint = box.tint.to_html()
+						item.slice = [box.frame.columns[0], box.frame.rows[0],
+							box.region.size.x - box.frame.columns[1], box.region.size.y - box.frame.rows[1]]
+					elif box is StyleBoxTexture: item.tint = box.modulate_color.to_html()
+				elif box is StyleBoxFlat: item.fill = box.bg_color.to_html()
+			item.custom = not measured
 		if control is BaseButton:
 			item.disabled = control.disabled
 		if control is TextureRect or control is TextureButton or control is Button:
@@ -92,6 +126,9 @@ static func _snapshot(_args: Dictionary, tree: SceneTree, locale: String, touch_
 				var width := 0.0
 				for line in text.split("\n"):
 					width = maxf(width, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, pixels).x)
+				if _args.get("components", false):
+					item.lineHeight = font.get_height(pixels)
+					item.ink = control.get_theme_color("font_color").to_html()
 				item.merge({"text": text, "font": pixels, "width": width, "room": room,
 					"wrap": control.autowrap_mode != TextServer.AUTOWRAP_OFF})
 				if control is Label:

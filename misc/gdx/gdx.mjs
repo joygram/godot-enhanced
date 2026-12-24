@@ -56,6 +56,10 @@ Make UI
       --fit [TYPE=]TARGET   check a theme against a live control (repeatable)
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
   ui metrics FILE.gd        install the optional ui.layout probe in the project
+  ui styles DIRECTORY       scan static CSS links, class names and custom properties for cleanup candidates
+  ui components [ui.preview.* ...]    measured roles, states and text budgets. --from SNAPSHOT.json or --session NAME --out NEW.json
+  ui verify DRAFT.json       render configured screens and locales. --expect-motion ROLE (repeatable) --apply only on explicit approval
+  ui prompt parts --from REPORT.json   plan parts from measured controls. --match ROLE --ref CONCEPT.png
   ui inventory [WORDS]      map role consumers, scene overrides and frame guides\n  ui contract               check resolved theme roles across skins
   ui search [WORDS]         search project UI scenes, roles and design references
   ui review [ui.preview.A ui.preview.B]   agent report [--match PATH] [--rules FILE] [--out DIR] [--json]
@@ -153,6 +157,7 @@ async function main() {
 			json: { type: "boolean" }, out: { type: "string" }, since: { type: "string" }, gone: { type: "boolean" }, frames: { type: "string" },
 			scale: { type: "string" }, cut: { type: "string" }, hole: { type: "string", multiple: true, default: [] }, whole: { type: "boolean" }, fill: { type: "string" },
 			rules: { type: "string" }, compare: { type: "string" },
+			apply: { type:"boolean" }, "expect-motion": { type:"string", multiple:true, default:[] },
 			fit: { type: "string", multiple: true, default: [] }, names: { type: "string" }, from: { type: "string" }, font: { type: "string" }, "font-res": { type: "string" }, style: { type: "string" }, back: { type: "string" }, ref: { type: "string", multiple: true, default: [] },
 			bin: { type: "string" }, user: { type: "boolean" }, agent: { type: "string", multiple: true },
 		},
@@ -175,7 +180,7 @@ async function main() {
 
 	const project = findProject(options.project);
 	const live = ["dashboard", "status", "offers", "tree", "inspect", "shot", "events", "wait", "probe", "state", "command", "tap", "drag", "key", "action", "type", "open"];
-	const name = live.includes(cmd) || (cmd === "ui" && ["audit","review"].includes(rest[0]))
+	const name = live.includes(cmd) || (cmd === "ui" && (["audit","review","verify"].includes(rest[0]) || (rest[0] === "components" && !options.from)))
 		? await activeSession(project, options.session) : options.session ?? "main";
 	const seconds = options.timeout === undefined ? undefined : number(options.timeout, "--timeout");
 	const ask = (command, args, timeoutMs) => request(project, name, command, args, timeoutMs);
@@ -198,6 +203,14 @@ async function main() {
 		}
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
+			if (rest[0] === "components" || rest[0] === "verify") {
+				if (rest[0] !== "verify" && (options.apply || options["expect-motion"].length)) usage("Use --apply and --expect-motion with ui verify only");
+				return show(await (await import("./lib/components.mjs")).command(project,name,ask,rest,options));
+			}
+			if (rest[0] === "styles") {
+				if (rest.length !== 2) usage("ui styles DIRECTORY");
+				return show((await import("./lib/styles.mjs")).styles(rest[1]));
+			}
 			if (rest[0] === "inventory")
 				return show((await import("./lib/design.mjs")).designInventory(project, rest.slice(1).join(" ")));
 			if (rest[0] === "contract") {
@@ -235,6 +248,10 @@ async function main() {
 			}
 			if (!["import", "check", "play", "part", "parts", "zoom", "prompt", "concept", "theme"].includes(rest[0]) || !rest[1] && rest[0] !== "theme") usage("ui needs theme and a text; prompt or concept and screen or parts; or parts, part, zoom, import, check or play and a file");
 			if (rest[0] === "prompt" || rest[0] === "concept") {
+				if (options.from) {
+					if (rest[1] !== "parts" || rest[2]) usage("Use ui prompt parts --from REPORT.json without a manual list");
+					rest[2] = (await import("./lib/components.mjs")).partsFrom(options.from, options.match);
+				}
 				const wish = { style: options.style, size: options.size, back: options.back, refs: options.ref, out: options.out };
 				return show(rest[0] === "prompt" ? conceptPrompt(rest[1], rest[2], wish) : await makeConcept(project, rest[1], rest[2], wish));
 			}

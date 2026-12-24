@@ -41,6 +41,23 @@ For directly owned text-scene nodes, review the source path and proposed propert
 게임에서 Ctrl+Shift+클릭으로 요소를 선택하고 속성값을 입력한 뒤 Enter를 누르면 즉시 적용돼요. **이 요소 되돌리기**로 저장 전 값을 복원할 수 있어요. **씬 변경 검토**에서 원본 경로와 속성을 확인한 뒤 저장하면 같은 씬을 쓰는 다른 인스턴스에도 영향을 줘요. 실행 중 생성한 요소는 미리보기만 지원해요. 페이드의 시간과 위치는 원본 트윈을 바꾸지 않아요.
 
 
+## GDX UI 1.3.0
+
+실측한 화면에서 부품별 상태와 글자 공간을 추출해요. 프로젝트의 미리보기 세션에서 테마를 검증하고, 사용자가 승인했을 때만 같은 명령에 `--apply`를 추가해요.
+
+Measure real screens before producing a parts sheet. Run in an isolated preview session with the project's design contract.
+
+```sh
+gdx ui components ui.preview.field --session design --out measured.json
+gdx ui prompt parts --from measured.json --match Button
+gdx ui verify draft.json --session design --rules rules.json --expect-motion button.press --out review.json
+gdx ui styles assets/source/ui-design
+```
+
+Use a fresh output path. Offline `ui components --from snapshot.json` accepts a layout or a map of screen names to layouts. Collect all relevant states and sizes. Review text, padding, art and slice margins against the approved full-screen concept. The prompt describes measured surfaces, not a replacement theme.
+
+Install the current metrics probe in the fixture. For custom drivers expose `ui.motion` with cumulative per-role started, sampled (value changed) and finished counters. The bundled press driver supplies these with the metrics probe. Register optional `ui.exercise(screen, locale)` returning {ok:true} to exercise the current draft after each capture when motion is required. Verification covers configured screens and locales at the session viewport. Repeat per viewport. Only explicitly required roles block on absent samples. Inspect the report for unobserved roles. Apply with `--apply` only after explicit user approval and a passing matrix. CSS analysis lists static candidates only. Check dynamic consumers and imports before editing.
+
 **New in Enhanced 1.2.0 · Live component inspector**
 
 The 1.1.0 scope covers automatic game sessions and the screenshot-based dashboard. The live Control tree, bidirectional selection, property and theme comparisons, and temporary font and fade previews require the 1.2.0 editor and matching GDX tools.
@@ -387,4 +404,4 @@ The dashboard always exposes Themes & Drafts. Configure preview.script under tes
 - Set motion and motionDefaults in the contract to expose open_ms, close_ms and press_percent. Use a private ThemePackage instance.
 - Exchange proposal JSON with the browser. Use renderDesign from lib/design.mjs for local automation. It emits PNGs and reports without session credentials. Review the matrix and confirm in the active session. Reopen after changing scene or theme inputs.
 
-[GDX UI 1.2.0 · 한국어 사용 가이드](doc/gdx-ui.md#korean) · [English manual](doc/gdx-ui.md#english)
+[GDX UI 1.3.0 · 한국어 사용 가이드](doc/gdx-ui.md#korean) · [English manual](doc/gdx-ui.md#english)

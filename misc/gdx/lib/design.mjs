@@ -294,7 +294,7 @@ function atomic(file, text) {
 		throw e;
 	}
 }
-export function designStudio(project, ask, screenshot, rules = {}) {
+export function designStudio(project, ask, screenshot, rules = {}, onLayout) {
 	const cfg = config(project);
 	if (!cfg.theme) return null;
 	const file = inside(project, cfg.theme);
@@ -357,7 +357,9 @@ export function designStudio(project, ask, screenshot, rules = {}) {
 				response?.error ?? "Design preview not available",
 			);
 			const layout = await ask("probe", { name: "ui.layout", args: {} });
+			check(!layout.locale || layout.locale === d.locale, "Layout locale does not match preview");
 			const report = auditLayout(layout, rules);
+			onLayout?.(d.screen, layout);
 			const image = await screenshot();
 			const token = report.issues.length ? null : randomUUID();
 			if (token) {

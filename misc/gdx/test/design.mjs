@@ -28,8 +28,9 @@ test("theme inheritance, role validation, render consent and exact rollback", as
 	assert.deepEqual(themeContract(root).options[0].missing, []);
 	const draft = { base: "base", name: "Blue", colors: { text: "#aaaaff" }, screen: "loot", locale: "kr",
 		metrics: { fonts: { body: 11 } } };
-	const studio = designStudio(root, async (cmd, d) => cmd === "state" ? d.args : {
-		locale: "kr", viewport: [360,640], touchMin: 36,
+	let locale;
+	const studio = designStudio(root, async (cmd, d) => cmd === "state" ? (locale=d.args.locale, d.args) : {
+		locale, viewport: [360,640], touchMin: 36,
 		items: [{ role: "Label", path: "/X", rect: [0,0,100,50], padding: [0,0,0,0] }],
 	}, async () => Buffer.from("image"));
 	await assert.rejects(studio("preview", { ...draft, metrics: { fonts: { body: 0 } } }));
