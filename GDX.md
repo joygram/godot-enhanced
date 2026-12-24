@@ -386,3 +386,5 @@ The dashboard always exposes Themes & Drafts. Configure preview.script under tes
 - GDX matches PNG dimensions, texture guides, insets and stretch mode across surfaces sharing a texture token. Inspect irregular outlines and input regions manually.
 - Set motion and motionDefaults in the contract to expose open_ms, close_ms and press_percent. Use a private ThemePackage instance.
 - Exchange proposal JSON with the browser. Use renderDesign from lib/design.mjs for local automation. It emits PNGs and reports without session credentials. Review the matrix and confirm in the active session. Reopen after changing scene or theme inputs.
+
+[GDX UI 1.2.0 · 한국어 사용 가이드](doc/gdx-ui.md#korean) · [English manual](doc/gdx-ui.md#english)

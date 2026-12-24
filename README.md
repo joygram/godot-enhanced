@@ -18,6 +18,8 @@
 
 ## Why Godot Enhanced?
 
+**New in 1.2.0 · Inspect a running game, design a theme and test every registered screen in every supported language.** Open GDX UI with **Ctrl + Shift + F12**. [Open the GDX UI manual](doc/gdx-ui.md#english)
+
 **Start with what makes Godot great.** Compose a game from reusable scenes and nodes. Write gameplay in GDScript or C#. Open the [engine source](BUILDING.md) and change how it works.
 
 **Godot Enhanced extends Godot 4.8 with built-in tools for game development, playtesting and publishing.** The editor ships with GDX, and the improvements reach into the runtime and export templates.
@@ -98,6 +100,17 @@ One [0.1.6 test](ENHANCED_HISTORY.md) reduced the engine’s `.side.wasm` transf
 
 ## GDX UI
 
+### One theme change. Every registered screen.
+
+What happens to a long item name when the frame gets thicker? Pick the control with **Ctrl + Shift + F11**, trace its theme role, and compare real game renders before changing the default.
+
+- **Design in context.** Sample a reference image locally. Adjust type, spacing, compatible frame groups and animation timing.
+- **Keep alternatives side by side.** Save drafts in the project library or share a proposal with an agent. The preview runs separately from your play session.
+- **Review before applying.** A project adapter supplies the screens and locales. The same proposal must pass every configured layout check before you can confirm it. Restore the previous default if needed.
+
+[Set up your first preview and review a proposal](doc/gdx-ui.md#english)
+
+
 **Design one loot panel and try it in portrait and landscape.**
 
 [make-godot-ui](misc/gdx/skills/make-godot-ui/SKILL.md) builds a theme from artwork, imports supported HTML and CSS as native Godot controls and animation tracks, and compares browser and engine renders. The design ID becomes the playtest target.
@@ -161,6 +174,8 @@ Release labels describe each variant. The table shows the downloaded filename su
 <a id="한국어-안내"></a>
 
 ## 왜 Godot Enhanced인가?
+
+**1.2.0 신규 기능 · 게임을 플레이하면서 UI를 고르고, 테마를 설계하고, 등록한 모든 화면을 언어별로 검증해요.** 게임에서 **Ctrl + Shift + F12**로 GDX UI를 열어요. [GDX UI 사용 가이드](doc/gdx-ui.md#korean)
 
 **Godot의 매력은 작은 씬을 조립해 큰 게임을 만드는 자유에 있어요.** 노드와 씬을 재사용하고, GDScript나 C#으로 게임 규칙을 짜고, 필요하면 [엔진 소스](BUILDING.md)까지 직접 바꿀 수 있어요.
 
@@ -242,6 +257,17 @@ boot_splash/scene="res://boot/boot_scene.tscn"
 [GDScript를 C++로 변환하는 AOT](patches/gdscript-aot.md)는 별도 실험이에요. 기본 설정에서 꺼져 있고 배포판에는 포함되지 않아요.
 
 ## GDX UI 제작
+
+### 테마 하나를 바꾸면 어떤 화면까지 달라질까요?
+
+창틀을 두껍게 바꿨을 때 긴 아이템 이름도 끝까지 보일까요? **Ctrl + Shift + F11**로 게임에서 요소를 선택하고, 연결된 테마 역할을 찾은 뒤 실제 화면으로 비교해요.
+
+- **화면을 보면서 설계해요.** 로컬 이미지에서 색을 고르고 글자 크기, 여백, 호환되는 프레임 묶음과 트윈 시간을 조정해요.
+- **여러 시안을 보관해요.** 프로젝트 보관함에 저장하거나 에이전트와 공유해요. 실행 중인 게임은 유지하고 별도 미리보기에서 비교해요.
+- **적용 전에 검증해요.** 프로젝트가 등록한 모든 화면과 언어에서 같은 시안이 레이아웃 검사를 통과해야 기본값으로 선택할 수 있어요. 직전 기본값으로 복원할 수도 있어요.
+
+[미리보기 연결부터 시안 적용까지 따라 하기](doc/gdx-ui.md#korean)
+
 
 **전리품 창 하나를 그려서 세로와 가로 화면에 모두 띄워 보세요.**
 
