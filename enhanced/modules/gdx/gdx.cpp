@@ -1,6 +1,10 @@
 #include "gdx.h"
 
 #include "core/config/engine.h"
+#include "core/config/project_settings.h"
+#include "core/crypto/crypto_core.h"
+#include "core/io/dir_access.h"
+#include "servers/display/display_server.h"
 #include "core/input/input.h"
 #include "core/input/input_map.h"
 #include "core/io/file_access.h"
@@ -76,12 +80,45 @@ void GdxLogger::log_error(const char *p_function, const char *p_file, int p_line
 
 void Gdx::start_if_requested() {
 	OS *os = OS::get_singleton();
-	const String port_file = os->get_environment("GDX_PORT_FILE");
-	const String session_key = os->get_environment("GDX_KEY");
-	if (port_file.is_empty() || session_key.is_empty() || Engine::get_singleton()->is_editor_hint()) {
+	if (Engine::get_singleton()->is_editor_hint()) {
 		return;
 	}
-	// Processes started by the game must not inherit the channel.
+	const String port_file = os->get_environment("GDX_PORT_FILE");
+	String session_key = os->get_environment("GDX_KEY");
+	const bool automatic = port_file.is_empty() && session_key.is_empty();
+	String dir = port_file.get_base_dir();
+	if (automatic) {
+#ifdef TOOLS_ENABLED
+		ProjectSettings *settings = ProjectSettings::get_singleton();
+		if (!settings || settings->is_using_datapack() || !DisplayServer::get_singleton() ||
+				DisplayServer::get_singleton()->get_name() == "headless" || os->get_environment("GDX_AUTO") == "0" ||
+				!FileAccess::exists("res://project.godot") || !bool(settings->get_setting("debug/gdx/auto_session", true))) {
+			return;
+		}
+		for (const String &arg : os->get_cmdline_args()) {
+			if (arg == "--script" || arg == "-s" || arg == "--editor" || arg == "-e" || arg == "--project-manager" || arg == "--import") {
+				return;
+			}
+		}
+		uint8_t secret[32];
+		ERR_FAIL_COND(CryptoCore::generate_random(secret, sizeof(secret)) != OK);
+		session_key = String::hex_encode_buffer(secret, 24);
+		const String name = "auto-" + itos(os->get_process_id()) + "-" + String::hex_encode_buffer(secret + 24, 8);
+		dir = settings->globalize_path("res://.godot/gdx").path_join(name);
+		if (DirAccess::make_dir_recursive_absolute(dir) != OK) {
+			return;
+		}
+#ifdef UNIX_ENABLED
+		if (FileAccess::set_unix_permissions(dir, FileAccess::UNIX_READ_OWNER | FileAccess::UNIX_WRITE_OWNER | FileAccess::UNIX_EXECUTE_OWNER) != OK) {
+			return;
+		}
+#endif
+#else
+		return;
+#endif
+	} else if (port_file.is_empty() || session_key.is_empty()) {
+		return;
+	}
 	os->unset_environment("GDX_PORT_FILE");
 	os->unset_environment("GDX_KEY");
 
@@ -89,22 +126,47 @@ void Gdx::start_if_requested() {
 	tcp.instantiate();
 	const Error err = tcp->listen(0, IPAddress("127.0.0.1"));
 	ERR_FAIL_COND_MSG(err != OK, vformat("gdx: cannot listen on 127.0.0.1 (error %d).", err));
-	Ref<FileAccess> file = FileAccess::open(port_file, FileAccess::WRITE);
-	ERR_FAIL_COND_MSG(file.is_null(), vformat("gdx: cannot write the port file: %s.", port_file));
+	const String manifest = dir.path_join("session.json");
+	const String output = automatic ? manifest + ".tmp" : port_file;
+	Ref<FileAccess> file = FileAccess::open(output, FileAccess::WRITE);
+	ERR_FAIL_COND_MSG(file.is_null(), vformat("gdx: cannot write %s.", output));
+	if (automatic) {
+		Dictionary info;
+		info["name"] = dir.get_file();
+		info["pid"] = os->get_process_id();
+		info["port"] = tcp->get_local_port();
+		info["key"] = session_key;
+		info["automatic"] = true;
+		file->store_string(JSON::stringify(info));
+		file.unref();
+		ERR_FAIL_COND(DirAccess::rename_absolute(output, manifest) != OK);
+	}
 
 	singleton = memnew(Gdx);
 	singleton->server = tcp;
 	singleton->key = session_key;
-	singleton->session_dir = port_file.get_base_dir();
+	singleton->session_dir = dir;
+	if (automatic) {
+		singleton->auto_manifest = manifest;
+	}
 	os->add_logger(memnew(GdxLogger));
 	Engine::get_singleton()->add_singleton(Engine::Singleton("Gdx", singleton));
 	SceneTree::add_idle_callback(&Gdx::_idle);
 
-	file->store_string(itos(tcp->get_local_port()));
+	if (!automatic) {
+		file->store_string(itos(tcp->get_local_port()));
+	}
 }
 
 void Gdx::stop() {
 	if (singleton) {
+		if (!singleton->auto_manifest.is_empty()) {
+			DirAccess::remove_absolute(singleton->auto_manifest);
+			// Preserve any screenshots captured during the session.
+			if (singleton->shot_count == 0) {
+				DirAccess::remove_absolute(singleton->session_dir);
+			}
+		}
 		Engine::get_singleton()->remove_singleton("Gdx");
 		memdelete(singleton);
 		singleton = nullptr;
@@ -120,7 +182,57 @@ void Gdx::_idle() {
 
 ///////////////////////// Channel
 
+void Gdx::_open_dashboard() {
+	OS *os = OS::get_singleton();
+	if (dashboard_pid && os->is_process_running(dashboard_pid)) {
+		FileAccess::open(session_dir.path_join("dashboard.open"), FileAccess::WRITE);
+		return;
+	}
+	const String bin = os->get_executable_path().get_base_dir();
+	String cli = os->get_environment("GDX_CLI");
+	if (cli.is_empty()) {
+		cli = bin.path_join("gdx/gdx.mjs");
+		if (!FileAccess::exists(cli) && bin.get_file() == "bin") {
+			cli = bin.get_base_dir().path_join("misc/gdx/gdx.mjs");
+		}
+	}
+	ERR_FAIL_COND_MSG(!cli.is_absolute_path() || !FileAccess::exists(cli.get_base_dir().path_join("lib/dashboard.mjs")), "GDX: install the dashboard beside the editor or set GDX_CLI to its absolute path.");
+#ifdef WINDOWS_ENABLED
+	const String node = "node.exe";
+	const String separator = ";";
+#else
+	const String node = "node";
+	const String separator = ":";
+#endif
+	for (const String &folder : os->get_environment("PATH").split(separator, false)) {
+		const String exe = folder.path_join(node);
+		if (!folder.is_absolute_path() || !FileAccess::exists(exe)) {
+			continue;
+		}
+		List<String> args;
+		args.push_back(cli);
+		args.push_back("dashboard");
+		args.push_back("--project");
+		args.push_back(ProjectSettings::get_singleton()->get_resource_path());
+		args.push_back("--session");
+		args.push_back(session_dir.get_file());
+		args.push_back("--follow");
+		args.push_back(itos(os->get_process_id()));
+		ProcessID pid = 0;
+		ERR_FAIL_COND(os->create_process(exe, args, &pid) != OK);
+		dashboard_pid = pid;
+		return;
+	}
+	ERR_PRINT("GDX dashboard needs Node.js on PATH.");
+}
+
 void Gdx::_poll() {
+	Input *input = Input::get_singleton();
+	const bool pressed = input->is_key_pressed(Key::F12) && input->is_key_pressed(Key::CTRL) && input->is_key_pressed(Key::SHIFT);
+	if (pressed && !dashboard_pressed) {
+		_open_dashboard();
+	}
+	dashboard_pressed = pressed;
 	while (server->is_connection_available()) {
 		Client client;
 		client.id = ++last_client_id;

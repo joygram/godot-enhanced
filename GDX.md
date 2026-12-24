@@ -26,7 +26,11 @@ gdx stop
 
 ## Runtime dashboard
 
-Run `gdx run --visible --session play` once. In another terminal run `gdx dashboard --session play` and open the printed local URL. Keep the URL private. The browser attaches to the named game process. Closing the dashboard with Ctrl+C leaves the game running. Ordinary F5 sessions and the editor UI do not expose the GDX channel.
+Run `gdx run --visible --session play` once. In another terminal run `gdx dashboard --session play` and open the printed local URL. Keep the URL private. The browser attaches to the named game process. Closing the dashboard with Ctrl+C leaves the game running. On supported Enhanced desktop builds, F5/F6 and direct GUI game launches register a local session automatically. The editor UI itself stays separate. Press **Ctrl+Shift+F12** in the game to open the browser inspector on demand (requires Node on PATH and the GDX bundle). Press again to reopen it. The shortcut's server exits with the game. No background dashboard is required.
+
+Use `gdx status` directly. The CLI prefers main, otherwise it selects a single live session. Use `gdx list` and `--session NAME` to target a specific game. Normal launches use your real save data. Use a dedicated GDX run for isolated testing or older builds. Disable automatic registration with `GDX_AUTO=0` or project setting `debug/gdx/auto_session=false`.
+
+Enhanced 개발 빌드에서는 게임 창에서 **Ctrl+Shift+F12**를 누르면 현재 게임에 연결돼요. 브라우저 검사 서버는 필요할 때 시작하고 게임 종료 시 함께 닫혀요. 일반 실행은 실제 저장 데이터를 사용해요.
 
 Click **화면 갱신** to collect a screenshot and node tree on demand. Capture and measurements are consecutive requests, so moving elements can change between them. Select a node on the picture or filter the tree. A project offering the optional `ui.layout` probe enables measurements and `--rules FILE`. Only zero-argument states named `ui.preview.*` appear as replay buttons. Register them in isolated test sessions and wait for animations to settle before returning.
 

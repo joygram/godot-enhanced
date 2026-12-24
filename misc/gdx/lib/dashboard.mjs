@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { randomUUID } from "node:crypto";
-import { readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
+import { existsSync, unlinkSync, readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
 import { join, basename, relative } from "node:path";
 import { homedir } from "node:os";
 import { execFile } from "node:child_process";
@@ -203,4 +203,37 @@ export async function dashboard(
 	});
 	await new Promise((done, fail) => server.once("error", fail).listen(0, "127.0.0.1", done));
 	return { server, url: "http://127.0.0.1:" + server.address().port + "/#" + key };
+}
+
+// Only the engine shortcut owns this server. A manual dashboard remains independent.
+export async function followGame(board, project, session, pid, open = openBrowser) {
+	const status = await request(project, session, "status", {}, 10000);
+	check(status.pid === pid, "Game process changed");
+	const dir = sessionDir(project, session);
+	const marker = join(dir, "dashboard.open");
+	const manifest = join(dir, "session.json");
+	const initial = readFileSync(manifest, "utf8");
+	const timer = setInterval(() => {
+		try {
+			process.kill(pid, 0);
+			if (readFileSync(manifest, "utf8") !== initial) throw Error("Session ended");
+			if (existsSync(marker)) {
+				unlinkSync(marker);
+				open(board.url);
+			}
+		} catch {
+			clearInterval(timer);
+			board.server.close();
+			board.server.closeAllConnections?.();
+		}
+	}, 800);
+	board.server.once("close", () => clearInterval(timer));
+	open(board.url);
+}
+
+function openBrowser(url) {
+	const [bin, args] = process.platform === "win32"
+		? ["rundll32.exe", ["url.dll,FileProtocolHandler", url]]
+		: [process.platform === "darwin" ? "open" : "xdg-open", [url]];
+	exec(bin, args, { windowsHide: true }).catch(() => console.error("Cannot open browser. Run gdx dashboard manually."));
 }

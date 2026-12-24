@@ -11,7 +11,7 @@ description: Run a Godot game, take pictures, press buttons and read values from
 
 ## Inspect a running session
 
-Use `gdx list` and reuse the requested live session with `gdx dashboard --session NAME`. Keep its private local URL out of logs and shared reports. Use a dedicated GDX launch when the game was started outside GDX. Check `gdx offers` for layout and safe preview states. A dashboard handoff includes request.md, screen.png and context.json. Verify the current PID and node path before editing, then recapture and audit the result. Never send a screenshot to another agent without explicit user authorization.
+Use `gdx list` and reuse the requested live session with `gdx dashboard --session NAME`. Keep its private local URL out of logs and shared reports. Check for automatically registered desktop games (F5/F6 or direct launch) before starting another game. Ctrl+Shift+F12 opens the inspector in the running game on demand. Normal runs use real saves. Use a dedicated isolated run for state-changing tests or older builds. Check `gdx offers` for layout and safe preview states. A dashboard handoff includes request.md, screen.png and context.json. Verify the current PID and node path before editing, then recapture and audit the result. Never send a screenshot to another agent without explicit user authorization.
 
 ## Work order
 

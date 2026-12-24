@@ -34,7 +34,7 @@ public:
 	virtual void log_error(const char *p_function, const char *p_file, int p_line, const char *p_code, const char *p_rationale, bool p_editor_notify, ErrorType p_type, const Vector<Ref<ScriptBacktrace>> &p_script_backtraces) override;
 };
 
-// Channel into a game started by `gdx run`. Design: patches/gdx-cli.md.
+// Local channel into a desktop development game. Design: patches/gdx-cli.md.
 class Gdx : public Object {
 	GDCLASS(Gdx, Object);
 
@@ -79,6 +79,10 @@ class Gdx : public Object {
 	Ref<TCPServer> server;
 	String key;
 	String session_dir;
+	String auto_manifest;
+	bool dashboard_pressed = false;
+	int64_t dashboard_pid = 0;
+	void _open_dashboard();
 
 	uint64_t last_client_id = 0;
 	int64_t shot_count = 0;

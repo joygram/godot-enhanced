@@ -1,0 +1,90 @@
+// Run with a desktop Enhanced editor. Simulate the shortcut in a disposable game.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import { activeSession, findEngine, list, request, sessionDir } from "../lib/session.mjs";
+
+const base = fileURLToPath(new URL("./project/.godot/",import.meta.url));
+mkdirSync(base,{recursive:true});
+const project = mkdtempSync(join(base, "auto-"));
+const cli = join(project, "test-cli.mjs");
+const log = join(project,"opened.txt");
+const mod = new URL("../lib/dashboard.mjs", import.meta.url).href;
+const engine = findEngine();
+const games = [];
+function launch(extra = [], vars = {}) {
+	const env = {...process.env, GDX_CLI:cli,GDX_AUTO:"1", ...vars};
+	delete env.GDX_PORT_FILE;
+	delete env.GDX_KEY;
+	const child = spawn(engine,["--path",project,"--position","-4000,-4000","--audio-driver","Dummy",...extra],{env,stdio:"inherit"});
+	games.push(child);
+	return child;
+}
+async function waitFor(test, message) {
+	for(let i=0;i<200;i++){
+		if(await test()) return;
+		await delay(100);
+	}
+	throw Error(message);
+}
+try {
+	writeFileSync(join(project,"project.godot"),'config_version=5\n[application]\nrun/main_scene="res://scene.tscn"\n');
+	writeFileSync(join(project,"scene.tscn"),'[gd_scene format=3]\n[ext_resource type="Script" path="res://main.gd" id="1"]\n[node name="Game" type="Node"]\nscript = ExtResource("1")\n');
+	writeFileSync(join(project,"main.gd"),`extends Node
+func _ready():
+	if Engine.has_singleton("Gdx"):
+		Engine.get_singleton("Gdx").register_command("shortcut", _press)
+func _press(_args):
+	for down in [true, false]:
+		for code in [KEY_CTRL, KEY_SHIFT, KEY_F12]:
+			var e = InputEventKey.new()
+			e.keycode = code
+			e.pressed = down
+			Input.parse_input_event(e)
+		await get_tree().process_frame
+		await get_tree().process_frame
+	return true
+`);
+	// Replace only the browser opener, never pop a real browser during CI.
+	mkdirSync(join(project,"lib"));
+	writeFileSync(join(project,"lib/dashboard.mjs"),"");
+	writeFileSync(cli,`import {dashboard,followGame} from ${JSON.stringify(mod)};
+import {appendFileSync} from "node:fs";
+const flag = name => process.argv[process.argv.indexOf(name)+1];
+const project = flag("--project"), session = flag("--session");
+const board = await dashboard(project,session);
+await followGame(board,project,session,Number(flag("--follow")),url=>appendFileSync(${JSON.stringify(log)},url+"\\n"));
+`);
+	const child = launch();
+	await waitFor(async()=> (await list(project)).some(s=>s.pid===child.pid && s.ready),"automatic session missing");
+	const name = await activeSession(project);
+	assert.match(name,/^auto-/);
+	assert.equal(existsSync(log),false);
+	await request(project,name,"command",{name:"shortcut",args:{}});
+	await waitFor(()=>existsSync(log),"first shortcut did not open dashboard");
+	const url=readFileSync(log,"utf8").trim();
+	assert.equal((await fetch(url)).status,200);
+	await request(project,name,"command",{name:"shortcut",args:{}});
+	await waitFor(()=>readFileSync(log,"utf8").trim().split("\n").length===2,"second shortcut failed");
+	assert.equal(readFileSync(log,"utf8").trim().split("\n")[1],url);
+	const other=launch();
+	await waitFor(async()=> (await list(project)).some(s=>s.pid===other.pid && s.ready),"second game missing");
+	await assert.rejects(activeSession(project),/Choose --session/);
+	for(const s of await list(project)) await request(project,s.name,"quit");
+	await waitFor(()=>games.every(g=>g.exitCode!==null),"game did not quit");
+	assert.equal(existsSync(join(sessionDir(project,name),"session.json")),false);
+	await waitFor(async()=>fetch(url).then(()=>false,()=>true),"dashboard remained open");
+	for (const [flags,env] of [[["--headless"],{}],[[],{GDX_AUTO:"0"}]]) {
+		const excluded=launch([...flags,"--quit-after","10"],env);
+		await waitFor(()=>excluded.exitCode!==null,"excluded session still running");
+		assert.equal(excluded.exitCode,0);
+		assert.deepEqual(await list(project),[]);
+	}
+	console.log("GDX_AUTO_SESSION_OK");
+} finally {
+	for (const child of games) if(child.exitCode===null) child.kill();
+	rmSync(project,{recursive:true,force:true,maxRetries:5});
+}

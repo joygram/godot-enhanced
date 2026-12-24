@@ -8,7 +8,7 @@ import { runAudit } from "./lib/audit.mjs";
 import { makePart, makeParts, zoomPicture } from "./lib/art.mjs";
 import { makeConcept } from "./lib/concept.mjs";
 import { conceptPrompt } from "./lib/prompt.mjs";
-import { findProject, GdxError, list, request, start, stop } from "./lib/session.mjs";
+import { activeSession, findProject, GdxError, list, request, start, stop } from "./lib/session.mjs";
 import { setup } from "./lib/setup.mjs";
 import { installSkills, listSkills, readSkill } from "./lib/skills.mjs";
 import { makeTheme } from "./lib/theme.mjs";
@@ -20,6 +20,7 @@ Session
   run                       start the game and wait until a scene is open
       --size 360x640  --lang ko  --scene res://x.tscn  --visible  --sound  --headless
       --keep-user  --env NAME=VALUE  --engine PATH  --timeout SECONDS  [-- engine args]
+  F5/F6 game window         Ctrl+Shift+F12 opens the inspector on supported Enhanced builds
   dashboard                 local browser inspector and Paseo handoff [--session NAME] [--rules FILE]
   stop | list | status
 
@@ -141,7 +142,7 @@ async function main() {
 	const { values: options, positionals, tokens } = parseArgs({
 		allowPositionals: true, tokens: true,
 		options: {
-			project: { type: "string" }, session: { type: "string", default: "main" }, help: { type: "boolean", short: "h" },
+			project: { type: "string" }, session: { type: "string" }, follow: { type: "string" }, help: { type: "boolean", short: "h" },
 			engine: { type: "string" }, scene: { type: "string" }, size: { type: "string" }, lang: { type: "string" },
 			visible: { type: "boolean" }, sound: { type: "boolean" }, headless: { type: "boolean" }, "keep-user": { type: "boolean" },
 			env: { type: "string", multiple: true, default: [] }, timeout: { type: "string" }, class: { type: "string" },
@@ -170,7 +171,9 @@ async function main() {
 	}
 
 	const project = findProject(options.project);
-	const name = options.session;
+	const live = ["dashboard", "status", "offers", "tree", "inspect", "shot", "events", "wait", "probe", "state", "command", "tap", "drag", "key", "action", "type", "open"];
+	const name = live.includes(cmd) || (cmd === "ui" && rest[0] === "audit")
+		? await activeSession(project, options.session) : options.session ?? "main";
 	const seconds = options.timeout === undefined ? undefined : number(options.timeout, "--timeout");
 	const ask = (command, args, timeoutMs) => request(project, name, command, args, timeoutMs);
 	const show = (value) => console.log(typeof value === "string" ? value : JSON.stringify(value, null, 2));
@@ -178,10 +181,17 @@ async function main() {
 
 	switch (cmd) {
 		case "dashboard": {
-			const { dashboard } = await import("./lib/dashboard.mjs");
+			const { dashboard, followGame } = await import("./lib/dashboard.mjs");
 			const rules = options.rules ? JSON.parse(readFileSync(options.rules, "utf8")) : {};
-			const { url } = await dashboard(project, name, { rules });
-			return console.log(url);
+			const board = await dashboard(project, name, { rules });
+			if (!options.follow) return console.log(board.url);
+			try {
+				await followGame(board, project, name, Number(options.follow));
+			} catch (error) {
+				board.server.close();
+				throw error;
+			}
+			return;
 		}
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");

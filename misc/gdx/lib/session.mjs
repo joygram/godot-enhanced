@@ -81,6 +81,15 @@ function send(session, cmd, args, timeoutMs) {
 	});
 }
 
+// Preserve an explicitly named session. Do not guess between several editor launches.
+export async function activeSession(project, requested) {
+	if (requested) return requested;
+	const names = (await list(project)).filter(row => row.running).map(row => row.name);
+	if (names.includes("main")) return "main";
+	if (names.length > 1) throw new GdxError("usage", "Choose --session " + names.join(" or "));
+	return names[0] ?? "main";
+}
+
 export function request(project, name, cmd, args = {}, timeoutMs = 60000) {
 	return send(readSession(project, name), cmd, args, timeoutMs);
 }
@@ -182,6 +191,10 @@ export async function start(project, options = {}) {
 
 export async function stop(project, name = "main") {
 	const session = readSession(project, name);
+	if (session.automatic) {
+		// A game started by the user may contain an unsaved project or play session.
+		throw new GdxError("usage", "Close this game in its window or stop it in the editor.");
+	}
 	const alive = () => { try { process.kill(session.pid, 0); return true; } catch { return false; } };
 	try {
 		await send(session, "quit", {}, 5000);
