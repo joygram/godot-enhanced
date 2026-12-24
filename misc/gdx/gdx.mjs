@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 켜진 게임을 명령줄로 다룬다. 설계 = patches/gdx-cli.md, 쓰는 법 = skills/play-godot-game/SKILL.md
-import { constants, copyFileSync, mkdirSync, unlinkSync, rmdirSync } from "node:fs";
+import { constants, readFileSync, copyFileSync, mkdirSync, unlinkSync, rmdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { resPath, UI } from "./lib/paths.mjs";
@@ -20,6 +20,7 @@ Session
   run                       start the game and wait until a scene is open
       --size 360x640  --lang ko  --scene res://x.tscn  --visible  --sound  --headless
       --keep-user  --env NAME=VALUE  --engine PATH  --timeout SECONDS  [-- engine args]
+  dashboard                 local browser inspector and Paseo handoff [--session NAME] [--rules FILE]
   stop | list | status
 
 Read
@@ -176,6 +177,12 @@ async function main() {
 	const frames = options.frames === undefined ? {} : { frames: number(options.frames, "--frames") };
 
 	switch (cmd) {
+		case "dashboard": {
+			const { dashboard } = await import("./lib/dashboard.mjs");
+			const rules = options.rules ? JSON.parse(readFileSync(options.rules, "utf8")) : {};
+			const { url } = await dashboard(project, name, { rules });
+			return console.log(url);
+		}
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
 			if (rest[0] === "audit") return show(await runAudit(ask, options));

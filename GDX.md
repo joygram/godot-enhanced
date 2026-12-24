@@ -24,6 +24,18 @@ gdx stop
 - Use `gdx offers` to discover game-provided states, probes and commands. Use `gdx status` to check the active session.
 - For parallel runs, pass the same `--session NAME` to every command in a given run, including `stop`.
 
+## Runtime dashboard
+
+Run `gdx run --visible --session play` once. In another terminal run `gdx dashboard --session play` and open the printed local URL. Keep the URL private. The browser attaches to the named game process. Closing the dashboard with Ctrl+C leaves the game running. Ordinary F5 sessions and the editor UI do not expose the GDX channel.
+
+Click **화면 갱신** to collect a screenshot and node tree on demand. Capture and measurements are consecutive requests, so moving elements can change between them. Select a node on the picture or filter the tree. A project offering the optional `ui.layout` probe enables measurements and `--rules FILE`. Only zero-argument states named `ui.preview.*` appear as replay buttons. Register them in isolated test sessions and wait for animations to settle before returning.
+
+**요청 파일 만들기** writes a full screenshot, selected-node JSON and prompt to `.godot/gdx-requests/<uuid>/`. Review private data before sharing. Use **복사** to copy the prompt. For Paseo, select an existing conversation in the same project directory and confirm the agent and screenshot. This uses `paseo ls --json` and `paseo send --prompt-file … --image … --behavior queue --no-wait`. Set `GDX_PASEO_CLI` to the absolute JS entry point if the CLI shim is unavailable. Use a local daemon with shared project paths. Queue acceptance does not indicate completion.
+
+### 실행 중인 게임 연결
+
+`gdx run --visible --session play`로 게임을 시작한 뒤 `gdx dashboard --session play`를 실행하고 표시된 로컬 주소를 열어요. 편집기와 VS Code 없이 사용할 수 있어요. 화면 갱신, 노드 선택, 이전 캡처 비교, 작업 요청 저장을 지원해요. 프로젝트가 등록한 `ui.layout`과 `ui.preview.*`가 있으면 레이아웃 검사와 미리보기 버튼도 사용할 수 있어요. 파세오 전송은 같은 프로젝트 대화를 직접 선택하고 전체 화면 첨부를 확인한 뒤에만 실행해요.
+
 ## Design
 
 Use Chrome or Edge and a local HTML design inside the project. Keep HTML as the editable source. Start with a copy of an existing design, or try the bundled example from the engine repository.

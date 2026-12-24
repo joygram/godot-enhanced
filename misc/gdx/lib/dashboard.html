@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="ko">
+	<meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>GDX · Runtime Board</title
+	><link rel="icon" href="data:," />
+	<style>
+		* {
+			box-sizing: border-box;
+		}
+		body {
+			margin: 0;
+			background: #101319;
+			color: #e8ecf5;
+			font:
+				14px/1.5 system-ui,
+				sans-serif;
+			--line: #303644;
+			--mint: #83edce;
+		}
+		header,
+		.row {
+			display: flex;
+			align-items: center;
+			gap: 9px;
+			flex-wrap: wrap;
+		}
+		header {
+			padding: 15px 3%;
+			border-bottom: 1px solid var(--line);
+		}
+		b {
+			font: bold 21px monospace;
+			letter-spacing: 2px;
+			color: var(--mint);
+		}
+		header span {
+			flex: 1;
+		}
+		main {
+			display: grid;
+			grid-template-columns: minmax(260px, 1fr) minmax(290px, 1.2fr) minmax(300px, 1fr);
+			gap: 18px;
+			padding: 18px 3%;
+			max-width: 1750px;
+			margin: auto;
+		}
+		section {
+			background: #191e27;
+			border: 1px solid var(--line);
+			border-radius: 14px;
+			padding: 16px;
+			min-width: 0;
+		}
+		h2 {
+			font-size: 15px;
+			margin: 0 0 12px;
+		}
+		small,
+		label,
+		footer {
+			color: #a6b1c5;
+		}
+		button,
+		input,
+		textarea,
+		select {
+			font: inherit;
+			background: #242c3b;
+			color: inherit;
+			border: 1px solid #374053;
+			border-radius: 7px;
+			padding: 8px 11px;
+			max-width: 100%;
+		}
+		button {
+			cursor: pointer;
+		}
+		button:hover,
+		button.on {
+			border-color: var(--mint);
+			color: var(--mint);
+		}
+		button:disabled {
+			opacity: 0.45;
+			cursor: default;
+		}
+		.primary {
+			background: var(--mint);
+			color: #0b2e29;
+			font-weight: bold;
+		}
+		.primary:hover {
+			background: #acffe5;
+			color: #123;
+		}
+		input,
+		textarea,
+		select {
+			width: 100%;
+			margin: 6px 0;
+		}
+		textarea {
+			resize: vertical;
+		}
+		#nodes {
+			overflow: auto;
+			max-height: 61vh;
+			margin-top: 10px;
+		}
+		#nodes button,
+		#issues button {
+			text-align: left;
+			width: 100%;
+			margin-bottom: 4px;
+			background: #141922;
+			overflow-wrap: anywhere;
+		}
+		#nodes small {
+			display: block;
+		}
+		#issues {
+			max-height: 16vh;
+			overflow: auto;
+		}
+		#issues button {
+			color: #ffbd90;
+		}
+		#stage {
+			position: relative;
+			margin: 14px auto;
+			width: fit-content;
+			max-width: 100%;
+			line-height: 0;
+			cursor: crosshair;
+		}
+		img {
+			width: auto;
+			max-width: 100%;
+			max-height: 72vh;
+		}
+		#box {
+			position: absolute;
+			outline: 2px solid var(--mint);
+			background: #83edce26;
+			pointer-events: none;
+		}
+		pre {
+			background: #11161f;
+			border-radius: 9px;
+			padding: 12px;
+			font: 12px/1.55 monospace;
+			overflow-wrap: anywhere;
+			white-space: pre-wrap;
+			max-height: 24vh;
+			overflow: auto;
+		}
+		hr {
+			border: 0;
+			border-top: 1px solid var(--line);
+			margin: 16px 0;
+		}
+		footer {
+			padding: 0 3% 24px;
+		}
+		#msg {
+			color: #ffd1a4;
+			overflow-wrap: anywhere;
+		}
+		#actions {
+			margin: 8px 0;
+		}
+		@media (max-width: 960px) {
+			main {
+				grid-template-columns: 1fr 1fr;
+			}
+			section:last-child {
+				grid-column: 1/-1;
+			}
+		}
+		@media (max-width: 640px) {
+			main {
+				display: flex;
+				flex-direction: column;
+			}
+			section:nth-child(2) {
+				order: -1;
+			}
+			#nodes {
+				max-height: 32vh;
+			}
+		}
+	</style>
+	<header>
+		<b>GDX</b> Runtime Board <span id="project"></span><button id="refresh" class="primary">화면 갱신</button>
+	</header>
+	<main>
+		<section>
+			<h2>런타임 노드</h2>
+			<input id="search" type="search" placeholder="노드 · 클래스 · 문구 검색" aria-label="노드 검색" />
+			<div id="issues"></div>
+			<small id="count"></small>
+			<div id="nodes"></div>
+		</section>
+		<section>
+			<div class="row">
+				<h2>게임 화면</h2>
+				<button id="compare" disabled>이전 캡처</button>
+			</div>
+			<small id="stats"></small>
+			<div id="actions" class="row"></div>
+			<div id="stage"><img id="screen" alt="게임 캡처" /><i id="box" hidden></i></div>
+			<small>이미지에서 대상을 선택하세요. 갱신할 때만 게임에 연결해요.</small>
+		</section>
+		<section>
+			<h2>선택한 노드</h2>
+			<pre id="detail">화면이나 목록에서 노드를 선택하세요.</pre>
+			<hr />
+			<h2>에이전트 요청</h2>
+			<textarea
+				rows="3"
+				id="prompt"
+				maxlength="6000"
+				placeholder="예시 · 이 창의 프레임을 유지하고 등장 트윈을 조정해 줘."
+				aria-label="작업 요청"
+			></textarea>
+			<div class="row">
+				<button id="prepare">요청 파일 만들기</button><button id="copy" disabled>복사</button>
+			</div>
+			<pre id="preview" hidden></pre>
+			<small>프로젝트에 화면 전체와 선택한 노드 정보를 저장해요.</small>
+			<hr />
+			<div class="row"><strong>Paseo</strong><button id="agents">대화 조회</button></div>
+			<select id="agent" aria-label="Paseo 대화">
+				<option value="">같은 프로젝트의 대화를 선택하세요</option>
+			</select>
+			<button class="primary" id="send" disabled>선택한 대화에 전송</button>
+			<p id="msg" role="status"></p>
+		</section>
+	</main>
+	<footer>
+		LOCAL · 화면은 자동 전송되지 않아요. 다른 에이전트에서는 복사한 요청과 프로젝트의 파일을 사용하세요.
+	</footer>
+	<script>
+		const $ = (id) => document.getElementById(id),
+			token = location.hash.slice(1);
+		let live,
+			previous,
+			selected,
+			draft,
+			comparing = false,
+			busy = false;
+		function sync() {
+			$("send").disabled = busy || !draft || !$("agent").value || comparing;
+			$("copy").disabled = !draft;
+			$("prepare").disabled = busy || !selected || comparing;
+			$("compare").disabled = !previous || busy;
+			$("refresh").disabled = $("agents").disabled = busy;
+		}
+		async function task(fn) {
+			if (busy) return;
+			busy = true;
+			sync();
+			$("msg").textContent = "처리 중…";
+			try {
+				$("msg").textContent = (await fn()) || "";
+			} catch (e) {
+				$("msg").textContent = e.message;
+			} finally {
+				busy = false;
+				sync();
+			}
+		}
+		async function post(path, data = {}) {
+			const res = await fetch("/" + path, {
+				method: "POST",
+				headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+				body: JSON.stringify(data),
+			});
+			if (res.status === 403) throw Error("터미널에 표시된 주소 전체를 열어 주세요.");
+			const value = await res.json();
+			if (!res.ok) throw Error(value.error);
+			return value;
+		}
+		function reset() {
+			draft = null;
+			$("preview").hidden = true;
+			sync();
+		}
+		function button(label, action) {
+			const b = document.createElement("button");
+			b.textContent = label;
+			b.onclick = action;
+			return b;
+		}
+		function pick(n) {
+			if (comparing || busy) return;
+			selected = n;
+			reset();
+			$("detail").textContent = JSON.stringify(n, null, 2);
+			const r = n.visibleRect || n.rect;
+			$("box").hidden = !r;
+			if (r) {
+				const [w, h] = live.size;
+				["left", "top", "width", "height"].forEach(
+					(k, i) => ($("box").style[k] = (100 * r[i]) / (i % 2 ? h : w) + "%"),
+				);
+			}
+			for (const b of $("nodes").children) b.classList.toggle("on", b.title === n.path);
+		}
+		function list() {
+			if (!live) return;
+			const term = $("search").value.toLowerCase();
+			const rows = live.nodes.filter((n) =>
+				[n.path, n.class, n.role, n.text].join(" ").toLowerCase().includes(term),
+			);
+			$("count").textContent =
+				rows.length + "개 일치 · 최대 500개 표시" + (live.truncated ? " · 트리 일부만 조회됨" : "");
+			$("nodes").replaceChildren(
+				...rows.slice(0, 500).map((n) => {
+					const b = button(n.path.split("/").pop(), () => pick(n));
+					b.title = n.path;
+					const hint = document.createElement("small");
+					hint.textContent = [n.role || n.class, n.text?.slice(0, 42)].filter(Boolean).join(" · ");
+					b.append(hint);
+					return b;
+				}),
+			);
+		}
+		function display() {
+			const s = comparing ? previous : live;
+			$("screen").src = s.image;
+			$("compare").textContent = comparing ? "현재 캡처" : "이전 캡처";
+			$("stats").textContent =
+				s.size.join(" × ") +
+				" · " +
+				(s.locale || "") +
+				" · " +
+				new Date(s.created).toLocaleTimeString() +
+				" · " +
+				(s.measured ? s.measured + "개 실측 / " + s.issues.length + "건 확인" : "레이아웃 프로브 없음");
+			$("box").hidden = true;
+			$("nodes").inert = $("issues").inert = comparing;
+			$("detail").textContent = comparing
+				? "이전 화면을 보고 있어요. 현재 캡처로 돌아가서 선택하세요."
+				: "화면이나 목록에서 노드를 선택하세요.";
+			selected = null;
+			reset();
+		}
+		function refresh(action) {
+			task(async () => {
+				const s = await post("capture", { action });
+				previous = live;
+				live = s;
+				comparing = false;
+				$("project").textContent = s.project + " / " + s.session + " · PID " + s.pid;
+				$("actions").replaceChildren(...s.actions.map((a) => button(a.slice(11), () => refresh(a))));
+				$("issues").replaceChildren(
+					...s.issues.map((i) =>
+						button(i.kind + " · " + i.path.split("/").pop() + " · " + i.actual + " → " + i.expected, () => {
+							const n = s.nodes.find((n) => n.path === i.path);
+							if (n) pick(n);
+						}),
+					),
+				);
+				display();
+				list();
+			});
+		}
+		$("screen").onclick = (e) => {
+			if (!live || comparing) return;
+			const r = e.target.getBoundingClientRect(),
+				x = ((e.clientX - r.left) * live.size[0]) / r.width,
+				y = ((e.clientY - r.top) * live.size[1]) / r.height;
+			const hit = live.nodes.filter((n) => {
+				const [l, t, w, h] = n.visibleRect || n.rect || [];
+				return x >= l && x < l + w && y >= t && y < t + h;
+			});
+			hit.sort((a, b) => a.rect[2] * a.rect[3] - b.rect[2] * b.rect[3]);
+			if (hit.length) pick(hit[0]);
+		};
+		$("search").oninput = list;
+		$("refresh").onclick = () => refresh();
+		$("compare").onclick = () => {
+			comparing = !comparing;
+			display();
+		};
+		$("prompt").oninput = reset;
+		$("agent").onchange = sync;
+		$("prepare").onclick = () =>
+			task(async () => {
+				const body = { id: live.id, path: selected.path, prompt: $("prompt").value };
+				const d = await post("prepare", body);
+				if (body.prompt !== $("prompt").value) return "입력이 바뀌었어요. 다시 만들어 주세요.";
+				draft = d;
+				$("preview").textContent = d.prompt;
+				$("preview").hidden = false;
+				return d.dir;
+			});
+		$("copy").onclick = () =>
+			task(async () => {
+				await navigator.clipboard.writeText(draft.prompt);
+				return "요청을 복사했어요.";
+			});
+		$("agents").onclick = () =>
+			task(async () => {
+				$("agent").replaceChildren(new Option("대화 선택", ""));
+				const rows = await post("agents");
+				for (const a of rows)
+					$("agent").add(new Option([a.name, a.provider, a.status, a.id].join(" · "), a.id));
+				return rows.length ? "대화를 직접 선택해 주세요." : "이 프로젝트에 열린 대화가 없어요.";
+			});
+		$("send").onclick = () =>
+			task(async () => {
+				const agent = $("agent");
+				if (!confirm(agent.selectedOptions[0].text + " 대화로 요청과 전체 화면 이미지를 보낼까요?")) return;
+				const id = draft.id;
+				reset();
+				await post("send", { id, agent: agent.value, confirm: true });
+				return "Paseo에 요청을 전달했어요.";
+			});
+		refresh();
+	</script>
+</html>

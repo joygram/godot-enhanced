@@ -1,0 +1,206 @@
+import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync, mkdirSync, realpathSync } from "node:fs";
+import { join, basename, relative } from "node:path";
+import { homedir } from "node:os";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { request, sessionDir } from "./session.mjs";
+import { auditLayout } from "./audit.mjs";
+
+const exec = promisify(execFile);
+const check = (ok, msg) => {
+	if (!ok) throw Error(msg);
+};
+
+export function projectAgents(raw, project) {
+	const data = raw.data ?? raw;
+	const rows = Array.isArray(data) ? data : data.agents;
+	check(Array.isArray(rows), "Unexpected Paseo response");
+	return rows
+		.filter((a) => {
+			if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(a.id ?? "") || !a.cwd || a.archivedAt) return false;
+			try {
+				return !relative(realpathSync(project), realpathSync(a.cwd.replace(/^~(?=[/\\])/, homedir())));
+			} catch {
+				return false;
+			}
+		})
+		.map(({ id, name, title, provider, status }) => ({ id, name: name || title || id, provider, status }));
+}
+
+async function paseo(cwd, args) {
+	const opts = { cwd, timeout: 15000, windowsHide: true, maxBuffer: 4194304 };
+	const cli = process.env.GDX_PASEO_CLI;
+	try {
+		if (cli) return (await exec(process.execPath, [cli, ...args], opts)).stdout;
+		if (process.platform !== "win32") return (await exec("paseo", args, opts)).stdout;
+		// The Windows shim receives only fixed flags, validated IDs and generated relative paths.
+		check(
+			args.every((a) => /^[a-zA-Z0-9_./-]+$/.test(a)),
+			"Invalid argument",
+		);
+		return (await exec("cmd.exe", ["/d", "/c", "paseo", ...args], opts)).stdout;
+	} catch (e) {
+		throw Error(
+			(e.stdout + e.stderr).includes("DAEMON_NOT_RUNNING")
+				? "Paseo daemon is not running"
+				: "Check paseo ls --json or GDX_PASEO_CLI",
+		);
+	}
+}
+
+export async function dashboard(
+	project,
+	session,
+	{ rules = {}, call = paseo, ask = (cmd, args) => request(project, session, cmd, args, 15000) } = {},
+) {
+	const key = randomUUID();
+	const agents = async () => projectAgents(JSON.parse(await call(project, ["ls", "--json"])), project);
+	let snap,
+		pending,
+		busy = false;
+	async function capture(action) {
+		const { pid, size, frame, ready } = await ask("status");
+		check(ready, "Game session is not ready");
+		const offers = await ask("offers");
+		const actions = offers
+			.filter((o) => o.kind === "state" && o.name.startsWith("ui.preview.") && !Object.keys(o.args ?? {}).length)
+			.map((o) => o.name);
+		if (action) {
+			check(actions.includes(action), "Unknown UI preview");
+			await ask("state", { name: action, args: {} });
+		}
+		const { file } = await ask("shot");
+		check(
+			relative(realpathSync(sessionDir(project, session)), realpathSync(file)) === basename(file) &&
+				file.endsWith(".png"),
+			"Invalid screenshot",
+		);
+		const png = readFileSync(file);
+		const tree = await ask("tree", { visible: true, limit: 10000 });
+		const layout = offers.some((o) => o.kind === "probe" && o.name === "ui.layout")
+			? await ask("probe", { name: "ui.layout", args: {} })
+			: null;
+		const report = layout?.items?.length ? auditLayout(layout, rules) : null;
+		const nodes = new Map(tree.nodes.map((n) => [n.path, n]));
+		for (const n of report?.items ?? []) nodes.set(n.path, { ...nodes.get(n.path), ...n });
+		const end = await ask("status");
+		check(pid === end.pid, "Session changed during capture");
+		const info = {
+			id: randomUUID(),
+			project: basename(project),
+			session,
+			pid,
+			size,
+			frame,
+			endFrame: end.frame,
+			created: new Date().toISOString(),
+			actions,
+			action,
+			locale: report?.locale,
+			measured: report?.measured,
+			issues: report?.issues ?? [],
+			truncated: tree.total > tree.nodes.length,
+		};
+		snap = { info, nodes, png };
+		pending = null;
+		return { ...info, nodes: [...nodes.values()], image: "data:image/png;base64," + png.toString("base64") };
+	}
+
+	async function api(route, d) {
+		if (route === "/capture") return capture(d.action);
+		if (route === "/agents") return agents();
+		if (route === "/prepare") {
+			check(snap && snap.info.id === d.id, "Capture expired");
+			const selected = snap.nodes.get(d.path);
+			check(selected, "Select a node");
+			check(typeof d.prompt === "string" && d.prompt.trim() && d.prompt.length <= 6000, "Enter a request");
+			const id = randomUUID(),
+				dir = ".godot/gdx-requests/" + id;
+			const prompt = [
+				d.prompt.trim(),
+				"",
+				"GDX · " + snap.info.project + " · session " + session,
+				"Node: " + selected.path,
+				"Capture: " + dir + "/screen.png",
+				"Context: " + dir + "/context.json",
+				"Inspect the live session before editing. Preserve unrelated UI and verify the result.",
+			].join("\n");
+			mkdirSync(join(project, dir), { recursive: true, mode: 0o700 });
+			check(
+				relative(realpathSync(project), realpathSync(join(project, dir))).replaceAll("\\", "/") === dir,
+				"Invalid output directory",
+			);
+			const save = (file, data) => writeFileSync(join(project, dir, file), data, { flag: "wx", mode: 0o600 });
+			save("screen.png", snap.png);
+			save("context.json", JSON.stringify({ ...snap.info, selected }, null, 2));
+			save("request.md", prompt);
+			pending = { id, dir, prompt };
+			return pending;
+		}
+		if (route === "/send") {
+			check(pending && pending.id === d.id && d.confirm === true, "Preview the request before sending");
+			check(
+				(await agents()).some((a) => a.id === d.agent),
+				"Select a current project agent",
+			);
+			const file = pending.dir + "/request.md",
+				image = pending.dir + "/screen.png";
+			check(
+				readFileSync(join(project, file), "utf8") === pending.prompt &&
+					readFileSync(join(project, image)).equals(snap.png),
+				"Request changed",
+			);
+			pending = null;
+			await call(project, [
+				"send",
+				d.agent,
+				"--prompt-file",
+				file,
+				"--image",
+				image,
+				"--behavior",
+				"queue",
+				"--no-wait",
+			]);
+			return { queued: true };
+		}
+		throw Error("Unsupported operation");
+	}
+	const server = createServer(async (req, res) => {
+		const origin = "http://127.0.0.1:" + server.address().port;
+		res.setHeader("Cache-Control", "no-store");
+		res.setHeader("Referrer-Policy", "no-referrer");
+		res.setHeader(
+			"Content-Security-Policy",
+			"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'",
+		);
+		if ("http://" + req.headers.host !== origin) return res.writeHead(403).end();
+		if (req.method === "GET" && req.url === "/")
+			return res
+				.writeHead(200, { "Content-Type": "text/html; charset=utf-8" })
+				.end(readFileSync(new URL("./dashboard.html", import.meta.url)));
+		if (req.method !== "POST" || req.headers.origin !== origin || req.headers.authorization !== "Bearer " + key)
+			return res.writeHead(403).end();
+		const reply = (code, data) =>
+			res.writeHead(code, { "Content-Type": "application/json" }).end(JSON.stringify(data));
+		if (busy) return reply(409, { error: "Busy" });
+		busy = true;
+		try {
+			let body = "";
+			req.setEncoding("utf8");
+			for await (const chunk of req) {
+				body += chunk;
+				check(body.length <= 32768, "Request too large");
+			}
+			reply(200, await api(req.url, JSON.parse(body)));
+		} catch (e) {
+			reply(400, { error: e.message });
+		} finally {
+			busy = false;
+		}
+	});
+	await new Promise((done, fail) => server.once("error", fail).listen(0, "127.0.0.1", done));
+	return { server, url: "http://127.0.0.1:" + server.address().port + "/#" + key };
+}

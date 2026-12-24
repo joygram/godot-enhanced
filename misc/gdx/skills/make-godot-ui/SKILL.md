@@ -7,6 +7,10 @@ description: Migrate existing Godot scenes to GDX UI, audit themes and layouts, 
 
 Use the project’s Godot Enhanced build and Node 22+. HTML design workflows also need Chrome or Edge.
 
+## Inspect a running session
+
+Use `gdx list` and reuse the requested live session with `gdx dashboard --session NAME`. Keep its private local URL out of logs and shared reports. Use a dedicated GDX launch when the game was started outside GDX. Check `gdx offers` for layout and safe preview states. A dashboard handoff includes request.md, screen.png and context.json. Verify the current PID and node path before editing, then recapture and audit the result. Never send a screenshot to another agent without explicit user authorization.
+
 ## Default theme structure for every UI task
 
 Apply this structure automatically when creating, migrating or changing UI. Start by mapping the project's existing owners. For new work, establish missing responsibilities in the project's own theme and test files as needed. Reuse equivalents and keep unrelated screens untouched.

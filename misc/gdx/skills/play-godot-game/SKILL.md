@@ -9,6 +9,10 @@ description: Run a Godot game, take pictures, press buttons and read values from
 - Run inside the project folder, or add `--project DIR`
 - `gdx --help` = all commands
 
+## Inspect a running session
+
+Use `gdx list` and reuse the requested live session with `gdx dashboard --session NAME`. Keep its private local URL out of logs and shared reports. Use a dedicated GDX launch when the game was started outside GDX. Check `gdx offers` for layout and safe preview states. A dashboard handoff includes request.md, screen.png and context.json. Verify the current PID and node path before editing, then recapture and audit the result. Never send a screenshot to another agent without explicit user authorization.
+
 ## Work order
 
 1. `gdx run --size 412x915` = start, returns when a scene is open

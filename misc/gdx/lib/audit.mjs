@@ -6,6 +6,8 @@ import { GdxError } from "./session.mjs";
 const read = (file) => JSON.parse(readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
 const parent = (item) => item.path.slice(0, item.path.lastIndexOf("/"));
 const key = (item) => item.id ? "id:" + item.id : item.layoutPath ?? item.path;
+// Godot Control sizes are float32. Ignore sub-pixel roundoff only, not a full pixel of clipping.
+const exceeds = (value, room) => value - room > 0.0001;
 const different = (a, b, tolerance) => Math.abs(a - b) > tolerance;
 const box = (item) => item.rect.slice(2);
 const style = (item) => [item.role, ...item.rect, ...item.padding, item.font, item.lines];
@@ -45,9 +47,9 @@ export function auditLayout(snapshot, rules = {}, before = null) {
 		const spec = rules.roles?.[item.role] ?? {};
 		const minimum = spec.minTouch ?? minTouch;
 		if (item.button && !item.disabled && Math.min(w, h) < minimum) check(item, "touch", [w, h], minimum);
-		if (item.text && !item.wrap && item.width > item.room) check(item, "text width", item.width, item.room);
+		if (item.text && !item.wrap && exceeds(item.width, item.room)) check(item, "text width", item.width, item.room);
 		if (item.lines > item.visibleLines) check(item, "clipped lines", item.lines, item.visibleLines);
-		if (item.contentHeight && !item.scroll && item.contentHeight > h - item.padding[1] - item.padding[3])
+		if (item.contentHeight && !item.scroll && exceeds(item.contentHeight, h - item.padding[1] - item.padding[3]))
 			check(item, "text height", item.contentHeight, h - item.padding[1] - item.padding[3]);
 		for (const [name, actual] of [["width", w], ["height", h], ["font", item.font]]) {
 			if (spec[name] != null && actual != null && different(actual, spec[name], tolerance)) check(item, name, actual, spec[name]);
