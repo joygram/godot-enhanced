@@ -164,6 +164,7 @@ void Gdx::stop() {
 		singleton->_clear_preview();
 		if (singleton->highlight.is_valid()) {
 			RS::get_singleton()->free_rid(singleton->highlight);
+			RS::get_singleton()->free_rid(singleton->highlight_canvas);
 		}
 		if (!singleton->auto_manifest.is_empty()) {
 			DirAccess::remove_absolute(singleton->auto_manifest);
@@ -264,15 +265,12 @@ void Gdx::_component(uint64_t p_client, const Dictionary &p_args) {
 		return;
 	}
 	if (op == "highlight") {
-		RenderingServer *rs = RS::get_singleton();
-		if (highlight.is_valid()) {
-			rs->free_rid(highlight);
-		}
-		highlight = rs->canvas_item_create();
-		rs->canvas_item_set_parent(highlight, c->get_canvas_item());
-		rs->canvas_item_set_draw_index(highlight, 1000000);
-		rs->canvas_item_add_rect(highlight, Rect2(Point2(), c->get_size()), Color(0.1, 0.85, 1, 0.35));
-		highlight_until = OS::get_singleton()->get_ticks_msec() + 850;
+		highlighted = c->get_instance_id();
+		highlight_until = OS::get_singleton()->get_ticks_msec() + 1400;
+		_update_highlight();
+	} else if (op == "clear") {
+		highlighted = ObjectID();
+		_update_highlight();
 	} else if (op == "font" || op == "fade") {
 		const int size = p_args.get("size", 0);
 		if (op == "font" && (size < 6 || size > 128 || !c->has_theme_font_size("font_size"))) {
@@ -295,11 +293,49 @@ void Gdx::_component(uint64_t p_client, const Dictionary &p_args) {
 	_ok(p_client, row);
 }
 
+// Draw above all scene layers, including opaque descendants of a selected container.
+void Gdx::_update_highlight() {
+	RenderingServer *rs = RS::get_singleton();
+	Control *target = ObjectDB::get_instance<Control>(highlighted);
+	if (!target || !target->is_visible_in_tree() || OS::get_singleton()->get_ticks_msec() >= highlight_until) {
+		if (highlight.is_valid()) {
+			rs->free_rid(highlight);
+			rs->free_rid(highlight_canvas);
+			highlight = RID();
+			highlight_canvas = RID();
+		}
+		highlighted = ObjectID();
+		return;
+	}
+	Window *root = SceneTree::get_singleton()->get_root();
+	const Rect2 rect = root->get_final_transform().affine_inverse().xform(target->get_viewport()->get_screen_transform().xform(
+			target->get_global_transform_with_canvas().xform(Rect2(Point2(), target->get_size()))));
+	if (highlight.is_valid() && rect == highlight_rect) {
+		return;
+	}
+	if (!highlight.is_valid()) {
+		highlight_canvas = rs->canvas_create();
+		rs->viewport_attach_canvas(root->get_viewport_rid(), highlight_canvas);
+		rs->viewport_set_canvas_stacking(root->get_viewport_rid(), highlight_canvas, 1025, 0);
+		highlight = rs->canvas_item_create();
+		rs->canvas_item_set_parent(highlight, highlight_canvas);
+	}
+	highlight_rect = rect;
+	rs->canvas_item_clear(highlight);
+	rs->canvas_item_add_rect(highlight, rect, Color(0.08, 0.52, 1, 0.24));
+	const Point2 corners[] = { rect.position, Point2(rect.get_end().x, rect.position.y), rect.get_end(), Point2(rect.position.x, rect.get_end().y) };
+	for (int i = 0; i < 4; i++) {
+		const Point2 from = corners[i];
+		const Point2 to = corners[(i + 1) % 4];
+		rs->canvas_item_add_line(highlight, from, to, Color(0, 0.12, 0.27), 4);
+		rs->canvas_item_add_line(highlight, from, to, Color(0, 1, 0.94), 2);
+	}
+}
+
 void Gdx::_poll() {
 	const uint64_t now = OS::get_singleton()->get_ticks_msec();
-	if (highlight.is_valid() && now >= highlight_until) {
-		RS::get_singleton()->free_rid(highlight);
-		highlight = RID();
+	if (highlighted.is_valid()) {
+		_update_highlight();
 	}
 	if (preview_id.is_valid()) {
 		Control *c = ObjectDB::get_instance<Control>(preview_id);

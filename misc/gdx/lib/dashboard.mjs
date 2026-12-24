@@ -116,7 +116,7 @@ export async function dashboard(
 		if (route === "/component") {
 			check(snap && snap.info.id === d.id, "Refresh the component tree");
 			const node = snap.nodes.get(d.path);
-			check(["read", "highlight", "font", "fade", "selection"].includes(d.op), "Unknown component action");
+			check(["read", "highlight", "clear", "font", "fade", "selection"].includes(d.op), "Unknown component action");
 			check(d.op === "selection" || node?.instance, "Select a live component");
 			if (d.op === "font") check(Number.isInteger(d.size) && d.size >= 6 && d.size <= 128, "Invalid font size");
 			const result = await ask("component", {

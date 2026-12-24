@@ -93,6 +93,7 @@ await followGame(board,project,session,Number(flag("--follow")),url=>appendFileS
 	assert.equal((await component("font", 999)).status,400);
 	assert.equal((await component("set")).status,400);
 	assert.equal((await component("highlight")).status,200);
+	assert.equal((await component("clear")).status,200);
 	assert.equal((await (await component("font", 37)).json()).look.theme.font_size,37);
 	await delay(3250);
 	assert.equal((await (await component("read")).json()).look.theme.font_size,sample.look.theme.font_size);

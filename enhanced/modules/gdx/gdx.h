@@ -85,6 +85,10 @@ class Gdx : public Object {
 	String picked_path;
 	int64_t pick_serial = 0;
 	RID highlight;
+	RID highlight_canvas;
+	ObjectID highlighted;
+	Rect2 highlight_rect;
+	void _update_highlight();
 	uint64_t highlight_until = 0;
 	ObjectID preview_id;
 	uint64_t preview_start = 0;
