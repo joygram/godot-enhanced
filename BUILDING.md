@@ -109,7 +109,7 @@ Linux arm64:
 
 - 버전은 사용자에게 배포하는 변경을 기준으로 정해요. 재빌드 범위는 코드와 산출물의 의존성을 기준으로 정해요. 예를 들어 기본 스킬 수정과 런타임 그리기 오류 수정은 각각 PATCH에 해당하고, 후자는 템플릿에도 영향을 줘요.
 - 변경된 파일을 기존 공개 버전에 덮어쓰거나 같은 버전의 핫픽스 ZIP으로 추가하지 않아요. 릴리스 노트에는 변경 범위, 빌드 커밋, 파일명과 SHA-256을 기록해요. 커밋과 해시는 빌드 추적에 사용해요.
-- 템플릿 재사용은 기존 템플릿으로 내보낸 게임의 로딩, 저장, 씬·리소스 해석과 실행 결과가 유지되고 새 버전의 설치 경로도 검증된 경우에만 가능해요. 현재 설치기와 공개 검사는 같은 버전의 세 릴리스를 요구해요. 5절의 공개 조건을 지켜요.
+- 템플릿 재사용은 기존 템플릿으로 내보낸 게임의 로딩, 저장, 씬·리소스 해석과 실행 결과가 유지되고 새 버전의 설치 경로도 검증된 경우에만 가능해요. 기본적으로 설치기와 공개 검사는 같은 버전의 세 릴리스를 요구해요. 1.3.0의 검증된 조합은 아래 예외를 참조해요. 5절의 공개 조건을 지켜요.
 - 공개한 태그를 다른 커밋으로 옮기지 않아요. 이전 릴리스 정리는 설치기, 고정 링크, 지원 중인 Godot 계열과 대체 파일을 확인한 뒤 별도로 결정해요.
 
 ## 4. 엔진 패치 흐름
@@ -138,6 +138,10 @@ node misc/scripts/remote_build.mjs linux --status
 node misc/scripts/remote_build.mjs mac --status
 ```
 
+### Editor-only 4.8.0-1.3.0
+
+The 1.3.0 editor ships GDX changes only. Both installers place the four published 1.2.0 web templates under the 1.3.0 editor folder. The independent .NET product stays at 1.2.0. Fetch the three 1.2.0 tags first. Run `npm run release -- --plan 4.8.0-1.2.0`, then `npm run release -- editor`. The release command rejects runtime source changes and unpublished dependencies. It verifies all 16 files and publishes only the new editor. Other releases retain the full three-product workflow.
+
 ## 5. 릴리스 (관리자)
 
 - `npm run release -- --plan 4.8.0-1.0.1`로 이전 배포의 에디터·웹·C# 태그 각각과 현재 커밋을 비교해요. 기준 태그 세 개가 로컬에 있어야 해요. 알려지지 않은 경로는 전체 빌드로 분류해요.
@@ -148,7 +152,7 @@ node misc/scripts/remote_build.mjs mac --status
 - 공개 조건 = 편집기, 웹, C# 자산 전부. 하나라도 빠지면 초안 유지, 설치기와 게임은 이전 릴리스 사용
 - `npm run release -- editor` (또는 `web`, `csharp`) = 선택한 종류의 누락 파일만 빌드해요. 이미 있는 파일을 다시 빌드하지 않으며 최종 검사는 세 종류 모두에 적용해요.
 - `npm run release:check` = 빌드 없이 빠진 자산 확인
-- 세 릴리스 = 같은 `ENHANCED_VERSION` (편집기 ↔ 템플릿 폴더 일치)
+- 기본 배포에서 세 릴리스 = 같은 `ENHANCED_VERSION` (편집기 ↔ 템플릿 폴더 일치)
 
 | 릴리스 | 자산 | 빌드 위치 |
 |---|---|---|

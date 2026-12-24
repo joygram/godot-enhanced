@@ -5,7 +5,7 @@
 //   editor  → editor-<버전>      편집기 Windows·Linux(x86_64·arm64) + macOS universal   (build_editors.mjs)
 //   web     → web-template-<버전> GDScript 웹 템플릿 4종 (threads·nothreads × 정적+SQLite·dlink) — linux 에이전트
 //   csharp  → dotnet-web-<버전>  C# 웹 템플릿 4종 + 키트 (windows-x86_64·linux-x86_64·macos-arm64)
-// 세 릴리스는 같은 버전이어야 함: 편집기는 자기 버전 폴더(…enhanced-<버전>)에서만 템플릿을 찾음
+// Editor-only releases install verified unchanged templates into the new editor version folder.
 // 에이전트 = 별칭 linux·mac (~/.config/godot-enhanced/agents.json, 저장소에 내부망 주소 금지)
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
@@ -29,13 +29,15 @@ const remote = (host, ...args) => node(join("misc", "scripts", "remote_build.mjs
 const flags = ["accesskit=no", "debug_symbols=no"];
 
 // 릴리스별 있어야 할 자산 (설치기 install.sh·install.ps1 와 소비 프로젝트가 찾는 이름)
+const compatible = version === "4.8.0-1.3.0" ? "4.8.0-1.2.0" : null;
+const runtime = compatible ?? version;
 const expected = {
 	[`editor-${version}`]: ["windows.editor.x86_64", "windows.editor.arm64", "linuxbsd.editor.x86_64", "linuxbsd.editor.arm64", "macos.editor.universal"]
 		.map((p) => `godot-${version}-enhanced.${p}.zip`),
-	[`web-template-${version}`]: ["", ".nothreads", ".dlink", ".nothreads.dlink"].map((s) => `godot.web.template_release.wasm32${s}.zip`),
-	[`dotnet-web-${version}`]: [
+	[`web-template-${runtime}`]: ["", ".nothreads", ".dlink", ".nothreads.dlink"].map((s) => `godot.web.template_release.wasm32${s}.zip`),
+	[`dotnet-web-${runtime}`]: [
 		...["template_release", "template_debug"].flatMap((t) => ["", ".nothreads"].map((s) => `godot.web.${t}.wasm32${s}.mono.zip`)),
-		...["windows-x86_64", "linux-x86_64", "macos-arm64"].map((k) => `godot-${version}-enhanced.dotnet-web.${k}.zip`),
+		...["windows-x86_64", "linux-x86_64", "macos-arm64"].map((k) => `godot-${runtime}-enhanced.dotnet-web.${k}.zip`),
 	],
 };
 
@@ -140,12 +142,28 @@ if (args.includes("--plan") || args.includes("--build-changed")) {
 	console.log("Selected build complete. Publication requires the full release check.");
 	process.exit(0);
 }
+if (compatible) {
+	const targets = plan(root, version, compatible);
+	if (targets.web.build || targets.csharp.build) throw Error("Runtime changes require a full release");
+	for (const key of ["web","csharp"]) {
+		const tag = targets[key].tag;
+		const info = spawnSync("gh", ["release","view",tag,"--repo",REPO,"--json","isDraft,isPrerelease"], {encoding:"utf8"});
+		if (info.status !== 0 || Object.values(JSON.parse(info.stdout)).some(Boolean))
+			throw Error("Expected published dependency " + tag);
+	}
+	for (const file of ["install.sh","install.ps1"]) {
+		const source = readFileSync(join(root,file),"utf8");
+		if (!source.includes(tagOf.editor) || !source.includes(targets.web.tag))
+			throw Error("Missing template mapping in " + file);
+	}
+}
 if (args.some(a => a.startsWith("--") && a !== "--check")) throw Error("Unknown release option");
 const only = args.filter((a) => !a.startsWith("--"));
 const unknown = only.filter((s) => !steps[s]);
 if (unknown.length) { console.error(`알 수 없는 단계: ${unknown.join(", ")} (가능: editor · web · csharp)`); process.exit(2); }
+if (compatible && only.some(key=>key!=="editor")) throw Error("This version only ships the editor");
 if (!args.includes("--check")) {
-	for (const s of only.length ? only : Object.keys(steps)) {
+	for (const s of only.length ? only : compatible ? ["editor"] : Object.keys(steps)) {
 		const missing = missingOf(tagOf[s]);
 		if (!missing.length) { console.log(`\n[release-all] ── ${s}: ${tagOf[s]} 자산 다 있음 → 건너뜀`); continue; }
 		console.log(`\n[release-all] ── ${s}: 빠진 ${missing.length}개 빌드·업로드\n  ${missing.join("\n  ")}`);
@@ -155,7 +173,7 @@ if (!args.includes("--check")) {
 // 공개 = 세 릴리스가 다 찼을 때만 한꺼번에. 하나라도 비면 전부 초안으로 남아 설치기와 게임이 받지 않음
 function publish() {
 	const isDraft = (tag) => spawnSync("gh", ["release", "view", tag, "--repo", REPO, "--json", "isDraft", "--jq", ".isDraft"], { encoding: "utf8" }).stdout?.trim() === "true";
-	const drafts = Object.keys(expected).filter(isDraft).reverse(); // 편집기를 마지막에 = 저장소 첫 화면의 최신
+	const drafts = (compatible ? [tagOf.editor] : Object.keys(expected)).filter(isDraft).reverse(); // 편집기를 마지막에 = 저장소 첫 화면의 최신
 	return drafts.every((tag) => {
 		const done = spawnSync("gh", ["release", "edit", tag, "--repo", REPO, "--draft=false", ...(tag === tagOf.editor ? ["--latest"] : [])], { stdio: "inherit" }).status === 0;
 		console.log(`[release-all] ${done ? "✔ 공개" : "✘ 공개 실패"}: ${tag}`);

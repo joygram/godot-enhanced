@@ -64,6 +64,7 @@ function Install-Editor {
 	$exe = Join-Path $dir "godot.windows.editor.$Arch.exe"
 	Link $exe
 	$wtag = $tag -replace '^editor-', 'web-template-'
+	if ($tag -eq "editor-4.8.0-1.3.0") { $wtag = "web-template-4.8.0-1.2.0" }
 	$tdir = TemplateDir $exe
 	$stamp = Join-Path $tdir ".web-template"
 	if ((Test-Path $stamp) -and ((Get-Content $stamp) -eq $wtag)) { Say "web templates $wtag already installed" } else {

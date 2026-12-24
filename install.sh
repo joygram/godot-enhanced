@@ -83,6 +83,7 @@ install_editor() {
 	fi
 	# Web export templates (GDScript): threads / nothreads × static / dlink
 	local wtag="web-template-${tag#editor-}"
+	if [ "$tag" = "editor-4.8.0-1.3.0" ]; then wtag=web-template-4.8.0-1.2.0; fi
 	local tdir; tdir=$(template_dir "$exe")
 	if [ "$(cat "$tdir/.web-template" 2>/dev/null)" = "$wtag" ]; then say "web templates $wtag already installed"
 	else
