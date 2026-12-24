@@ -377,4 +377,12 @@ Run `gdx ui search WORDS` to find project scenes by path, node, script or theme 
 
 Run `gdx ui contract` in projects with `gdx.design.json`. It checks scene variations, control states, surfaces and configured color, typography and spacing roles against each resolved theme document. Inspect local overrides separately. A transparent backing or a custom nine-patch can be intentional.
 
-The dashboard exposes design comparison for isolated sessions registering `ui.design` with a layout probe. Choose a screen and language, compare real renders, then edit the frame family, color roles, font sizes or spacing. A failed layout check blocks that render. Confirming a successful render changes the project's default appearance. Restart the session to load the change. Restore checks for intervening edits before writing.
+The dashboard exposes design comparison for isolated sessions registering `ui.design` with a layout probe. Choose a screen and language, compare real renders, then edit the frame family, color roles, font sizes or spacing. Run the full review. Confirmation changes the project default only after one proposal passes every configured screen and locale. Restart the session to load the change. Restore checks for intervening edits before writing.
+
+### Design integration
+
+- Use `gdx ui inventory [WORDS]` for authored node settings and role consumers. Probe runtime controls separately.
+- Configure locales and screens as ID-to-label maps. Register the isolated ui.design state with base, colors, metrics, screen and locale. Enable frameSwaps when the adapter accepts a validated resources map. Render the state before returning.
+- GDX matches PNG dimensions, texture guides, insets and stretch mode across surfaces sharing a texture token. Inspect irregular outlines and input regions manually.
+- Set motion and motionDefaults in the contract to expose open_ms, close_ms and press_percent. Use a private ThemePackage instance.
+- Exchange proposal JSON with the browser. Use renderDesign from lib/design.mjs for local automation. It emits PNGs and reports without session credentials. Review the matrix and confirm in the active session. Reopen after changing scene or theme inputs.

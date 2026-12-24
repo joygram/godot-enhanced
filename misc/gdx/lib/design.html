@@ -247,9 +247,17 @@
 			</details>
 			<hr />
 			<h2>직접 시안 만들기</h2>
+			<label>시안 JSON 불러오기<input type="file" accept=".json" id="importDraft"/></label>
+			<details><summary>이미지에서 색상 선택</summary>
+				<small>역할을 고르고 이미지에서 색을 찍어요. 이미지는 브라우저에 남아요.</small>
+				<input id="art" type="file" accept="image/png,image/jpeg,image/webp"/>
+				<select aria-label="대상 역할" id="pickRole"></select>
+				<canvas hidden id="source" style="width:100%;cursor:crosshair"></canvas>
+			</details>
 			<label>기반 프레임<select id="base"></select></label>
 			<label>시안 이름<input id="name" maxlength="48" value="나의 시안" /></label>
-			<div id="palette"></div>
+			<details><summary>원본 프레임과 가이드</summary><div id="guides"></div></details>
+			<div id="frames"></div><div id="palette"></div>
 			<div id="metrics"></div><button id="draft">내 시안 렌더링</button>
 			<small>프레임과 버튼 상태를 유지해요. 바꾼 역할만 덮어써요.</small>
 		</aside>
@@ -264,7 +272,7 @@
 				><button class="primary" id="compare">전체 시안 비교</button>
 			</div>
 			<div id="status" role="status"></div>
-			<div id="cards"></div>
+			<div id="cards"></div><div id="review"></div>
 			<small
 				>프레임을 누르면 원본 크기로 볼 수 있어요. 기본값 변경은 다음 실행부터 유효하며 기존 사용자 설정은
 				유지돼요.</small
@@ -324,15 +332,34 @@
 				document.querySelectorAll("button,select,input").forEach((n) => (n.disabled = false));
 			}
 		}
-		function palette(colors = {}, metrics = {}) {
+		function palette(colors = {}, metrics = {}, frames = {}) {
 			const base = cfg.options.find((o) => o.id === $("base").value);
+			const edges = (value) => value ? ["left","top","right","bottom"].map((side) => value[side] ?? 0).join(" / ") : "자동";
+			$("guides").replaceChildren(el("small", "왼쪽 / 위 / 오른쪽 / 아래"));
+			for (const [key, frame] of Object.entries(base.frames)) {
+				$("guides").append(el("h3", key), el("small", frame.path ?? frame.token),
+					el("small", "텍스처 경계 · " + edges(frame.textureSlice)), el("small", "내부 경계 · " + edges(frame.inset)));
+			}
+			$("frames").replaceChildren();
+			for (const group of base.swaps) {
+				const label = el("label", group.keys.join(" · "));
+				const input = el("select", "");
+				input.name = group.token;
+				input.add(new Option("기존 프레임 유지", ""));
+				for (const choice of group.choices) input.add(new Option(choice.id, choice.id));
+				input.value = frames[group.token] ?? "";
+				label.append(input);
+				$("frames").append(label);
+			}
 			$("metrics").replaceChildren();
-			for (const group of ["fonts", "pad_step"]) {
+			for (const group of ["fonts", "pad_step", "motion"]) {
 				const isFont = group === "fonts";
-				$("metrics").append(el("h3", isFont ? "글자 크기 · px" : "안쪽 여백"));
+				$("metrics").append(el("h3", isFont ? "글자 크기 · px" : group === "motion" ? "트윈" : "안쪽 여백"));
 				for (const [key, title] of Object.entries(cfg.contract[group] ?? {})) {
 					const input = el("select", "");
-					for (const step of isFont ? Array.from({length:17}, (_, i) => i + 8) : cfg.contract.steps)
+					const timing = key === "press_percent" ? [25,50,75,100,125,150,200,250] : [0,40,80,120,160,200,250,300,400,500];
+					const choices = group === "motion" ? [...new Set([...timing, base.metrics[group][key], metrics[group]?.[key]].filter(Number.isFinite))].sort((a,b)=>a-b) : cfg.contract.steps;
+					for (const step of isFont ? Array.from({length:17}, (_, i) => i + 8) : choices)
 						input.add(new Option(({hair:"아주 좁게",tight:"좁게",snug:"보통"})[step] ?? step, step));
 					input.name = key;
 					input.dataset.group = group;
@@ -344,10 +371,12 @@
 				}
 			}
 			$("palette").replaceChildren();
+			$("pickRole").replaceChildren();
 			for (const [key, name] of Object.entries(names)) {
 				if (!base.colors[key]) continue;
 				const input = document.createElement("input");
 				input.type = "color";
+				$("pickRole").add(new Option(name, key));
 				input.name = key;
 				input.value = colors[key] || base.colors[key];
 				input.dataset.original = base.colors[key].toLowerCase();
@@ -411,30 +440,59 @@
 			const edit = btn("시안 편집", () => {
 				$("base").value = d.base;
 				$("name").value = d.name + " 수정";
-				palette(d.colors, d.metrics);
+				palette(d.colors, d.metrics, d.frames);
 				$("name").focus();
 			});
-			row.append(edit);
+			row.append(edit, btn("시안 JSON", () => {
+				const a = document.createElement("a");
+				a.download = "gdx-design.json";
+				a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: "application/json" }));
+				a.click();
+				setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+			}));
 			if (!r.token) row.append(el("small", "검사 결과를 확인하고 시안을 수정해 주세요."));
 			if (r.token && r.id !== cfg.current) {
-				const apply = btn("기본 테마로 적용", () =>
-					task(async () => {
-						if (
-							!confirm(
-								d.name +
-									" 시안을 프로젝트 전체 기본 테마로 적용할까요?\n검사 항목 " +
-									r.issues.length +
-									"건 · 기존 사용자의 테마 설정은 유지돼요.",
-							)
-						)
-							return;
-						await post({ op: "apply", token: r.token, id: r.id, confirm: true });
+				const apply = btn("전체 화면 검사", () => task(async () => {
+					const review = $("review");
+					review.replaceChildren(el("h2", d.name + " · 적용 전 검토"));
+					review.scrollIntoView();
+					const grid = el("div", "");
+					grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px";
+					review.append(grid);
+					let errors = 0, last;
+					for (const [screen, title] of Object.entries(cfg.screens)) {
+						for (const [locale, language] of Object.entries(cfg.locales)) {
+							$("status").textContent = title + " · " + language + " 검사 중…";
+							last = await post({ ...d, op: "preview", screen, locale });
+							if (last.id !== r.id) throw Error("시안이 변경됐어요.");
+							const item = el("article", "");
+							const image = el("img", "");
+							image.src = last.image;
+							image.alt = title + " · " + language;
+							image.onclick = () => {
+								$("zoom").querySelector("img").src = image.src;
+								$("zoom").showModal();
+							};
+							item.append(el("strong", image.alt), image, el("small", last.measured + "개 실측"));
+							for (const issue of last.issues)
+								item.append(el("small", issue.path + " · " + issue.kind + " " + issue.actual + " → " + issue.expected));
+							errors += last.issues.length;
+							grid.append(item);
+						}
+					}
+					$("status").textContent = grid.children.length + "개 화면 검사 완료 · 위반 " + errors + "건";
+					review.append(el("p", $("status").textContent));
+					if (errors || !last?.token) return;
+					review.append(btn("선택한 시안을 기본 테마로 적용", () => task(async () => {
+						if (!confirm(d.name + " 시안을 기본 테마로 저장할까요? 기존 사용자 설정은 유지돼요.")) return;
+						await post({ op: "apply", token: last.token, id: last.id, confirm: true });
 						$("current").textContent = "새 기본값 · " + d.name;
 						$("restore").hidden = false;
 						card.classList.add("active");
-						$("status").textContent = "기본 테마를 저장했어요. 다시 비교하려면 디자인 세션을 재시작하세요.";
-					}),
-				);
+						review.replaceChildren();
+						$("status").textContent = "저장했어요. 다시 비교하려면 디자인 세션을 재시작하세요.";
+					})));
+				}));
 				apply.className = "primary";
 				row.append(apply);
 			}
@@ -456,6 +514,7 @@
 			$("cards").append(card);
 		}
 		async function compare() {
+			$("review").replaceChildren();
 			$("cards").replaceChildren();
 			for (const d of [active(), ...(custom ? [custom] : cfg.concepts)]) await render(d);
 			$("status").textContent =
@@ -466,6 +525,39 @@
 				$("cards").children.length +
 				"개 렌더링 완료";
 		}
+		$("importDraft").onchange = () => task(async () => {
+			const file = $("importDraft").files[0];
+			if (!file) return;
+			if (file.size > 28000) throw Error("시안 JSON이 너무 커요.");
+			const { name, base, colors, metrics, frames } = JSON.parse(await file.text());
+			if (!cfg.options.some((o) => o.id === base)) throw Error("기반 테마를 찾을 수 없어요.");
+			$("base").value = base;
+			$("name").value = name ?? "";
+			palette(colors, metrics, frames);
+			custom = { name, base, colors, metrics, frames };
+			await compare();
+		});
+		$("art").onchange = () => task(async () => {
+			const file = $("art").files[0];
+			if (!file) return;
+			if (!["image/png","image/jpeg","image/webp"].includes(file.type)) throw Error("지원하지 않는 이미지예요.");
+			const image = await createImageBitmap(file);
+			const canvas = $("source");
+			const scale = Math.min(1, 2048 / Math.max(image.width, image.height));
+			canvas.width = Math.max(1, Math.round(image.width * scale));
+			canvas.height = Math.max(1, Math.round(image.height * scale));
+			canvas.getContext("2d").drawImage(image, 0, 0, canvas.width, canvas.height);
+			image.close();
+			canvas.hidden = false;
+		});
+		$("source").onclick = (e) => {
+			const canvas = $("source");
+			const [r,g,b,a] = canvas.getContext("2d").getImageData(e.offsetX * canvas.width / canvas.clientWidth,
+				e.offsetY * canvas.height / canvas.clientHeight, 1, 1).data;
+			if (!a || busy) return;
+			const input = [...$("palette").querySelectorAll("input")].find((i) => i.name === $("pickRole").value);
+			if (input) input.value = "#" + [r,g,b].map((v) => v.toString(16).padStart(2,"0")).join("");
+		};
 		$("search").onsubmit = (e) => {
 			e.preventDefault();
 			task(search);
@@ -489,9 +581,11 @@
 					if (input.value === input.dataset.original) continue;
 					const group = input.dataset.group;
 					metrics[group] ??= {};
-					metrics[group][input.name] = group === "fonts" ? Number(input.value) : input.value;
+					metrics[group][input.name] = group === "pad_step" ? input.value : Number(input.value);
 				}
-				custom = { metrics, base: $("base").value, name: $("name").value, colors };
+				const frames = Object.fromEntries([...$("frames").querySelectorAll("select")]
+					.filter((input) => input.value).map((input) => [input.name, input.value]));
+				custom = { frames, metrics, base: $("base").value, name: $("name").value, colors };
 				await compare();
 			});
 		$("zoom").onclick = () => $("zoom").close();
@@ -505,6 +599,7 @@
 			});
 		task(async () => {
 			cfg = await post({ op: "list" });
+			$("lang").replaceChildren(...Object.entries(cfg.locales).map(([key, title]) => new Option(title, key)));
 			$("current").textContent = "기본값 · " + cfg.current;
 			$("restore").hidden = !cfg.canUndo;
 			for (const [key, label] of Object.entries(cfg.screens)) $("screen").add(new Option(label, key));

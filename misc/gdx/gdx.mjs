@@ -56,7 +56,7 @@ Make UI
       --fit [TYPE=]TARGET   check a theme against a live control (repeatable)
   ui play DESIGN.html...    window to try imported screens: entrance, buttons, sizes, design on hold
   ui metrics FILE.gd        install the optional ui.layout probe in the project
-  ui contract               check resolved theme roles across skins
+  ui inventory [WORDS]      map role consumers, scene overrides and frame guides\n  ui contract               check resolved theme roles across skins
   ui search [WORDS]         search project UI scenes, roles and design references
   ui review [ui.preview.A ui.preview.B]   agent report [--match PATH] [--rules FILE] [--out DIR] [--json]
   ui audit                  measure the live UI. --rules FILE.json --compare BASE.json --out FILE.json
@@ -198,10 +198,12 @@ async function main() {
 		}
 		case "ui":
 			if (options.fit.length && rest[0] !== "check") usage("--fit requires ui check");
+			if (rest[0] === "inventory")
+				return show((await import("./lib/design.mjs")).designInventory(project, rest.slice(1).join(" ")));
 			if (rest[0] === "contract") {
 				const { options, localStyles } = (await import("./lib/design.mjs")).themeContract(project);
 				if (options.some((o) => o.missing.length)) process.exitCode = 1;
-				return show({ localStyles, themes: options.map(({ id, missing, metrics }) => ({ id, missing, metrics })) });
+				return show({ localStyles, themes: options.map(({ id, missing, metrics, frames }) => ({ id, missing, metrics, frames })) });
 			}
 			if (rest[0] === "search") return show((await import("./lib/design.mjs")).searchScenes(project,rest.slice(1).join(" ")));
 			if (rest[0] === "review") return (await import("./lib/review.mjs")).runReview(ask,rest.slice(1),options);

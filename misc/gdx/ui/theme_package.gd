@@ -6,6 +6,7 @@ const Motion := preload("theme_motion.gd")
 
 @export var overrides: Theme
 @export var press_curves: Theme
+@export_range(0.25, 2.5, 0.01) var press_duration_scale := 1.0
 @export var fallback_press_role := ""
 @export_range(0, 2, 0.01) var open_seconds := 0.0
 @export_range(0, 2, 0.01) var close_seconds := 0.0
@@ -19,6 +20,7 @@ func compose(original: Theme) -> Theme:
 	var active := Frames.compose(base, press_curves)
 	if not fallback_press_role.is_empty():
 		active.set_meta("gdx_default_press", fallback_press_role)
+	active.set_meta("gdx_press_scale", press_duration_scale)
 	active.set_meta("gdx_open_seconds", open_seconds)
 	active.set_meta("gdx_close_seconds", close_seconds)
 	return active

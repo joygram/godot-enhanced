@@ -3,6 +3,7 @@ extends Node
 
 var _button: BaseButton
 @export_storage var _motion: Dictionary
+@export_storage var _duration_scale := 1.0
 var _tween: Tween
 var _amount := 0.0
 var _saved := {}
@@ -16,10 +17,11 @@ static func bind(button: BaseButton, design: Theme) -> bool:
 	var motions: Dictionary = design.get_meta("gdx_press", {})
 	if not motions.has(role) and design.has_meta("gdx_default_press"):
 		role = str(design.get_meta("gdx_default_press"))
+	var duration := float(design.get_meta("gdx_press_scale", 1.0))
 	var existing := button.get_node_or_null("GdxPress")
 	if existing != null:
 		if not existing.has_meta("gdx_press_driver"): return false
-		if motions.has(role) and existing.get("_motion") == motions[role]: return false
+		if motions.has(role) and existing.get("_motion") == motions[role] and existing.get("_duration_scale") == duration: return false
 		existing.call("_reset")
 		existing.free()
 	if not motions.has(role) or button.offset_transform_enabled:
@@ -31,6 +33,7 @@ static func bind(button: BaseButton, design: Theme) -> bool:
 	driver.name = "GdxPress"
 	driver.set_meta("gdx_press_driver", true)
 	driver._button = button
+	driver._duration_scale = duration
 	driver._motion = motions[role]
 	var down: Animation = driver._motion.down
 	if not down.get_track_count():
@@ -91,7 +94,7 @@ func _play(down: bool) -> void:
 	_button.offset_transform_visual_only = true
 	_button.offset_transform_pivot_ratio = _motion.pivot
 	_tween = create_tween()
-	_tween.tween_method(_sample.bind(clip, start, finish), 0.0, 1.0, clip.length)
+	_tween.tween_method(_sample.bind(clip, start, finish), 0.0, 1.0, clip.length * _duration_scale)
 	if not down:
 		_tween.tween_callback(_reset)
 
