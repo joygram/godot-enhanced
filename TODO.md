@@ -65,6 +65,9 @@
 - [x] [aa58164687 웹 8개 구성 검증](patches/dotnet-binding-audit.md#browser-matrix)에서 시작 시간, 전투 시간, 유휴 프레임 간격, 메모리와 GC를 기록했다. 전투 중 프레임 검증은 별도 항목이다.
 - [x] [프레임 대기와 할당](patches/dotnet-binding-audit.md#native-frame-scheduling-and-allocation-attribution)을 구간별로 기록하고, Windows 대기 초과 보정과 공통 지연 단위·기한 계산을 수정했다. 개별 프레임 지연은 여전히 발생할 수 있다.
 - [x] [프레임 콜백과 시그널](patches/dotnet-binding-audit.md#frame-callbacks-and-signal-fan-out) 실행·중지, 구독 해제와 동시 대기 512개를 검증했다.
+- [ ] C# 노드 수를 늘려 프레임과 물리 콜백의 처리 시간·할당을 분리 측정하고, 처리 중 노드 추가·해제와 비활성화, 재진입을 검증한다. 현재 단일 노드 검사는 실행 여부만 확인한다.
+- [ ] 시그널 대기 취소·발신자 해제와 리로드 중 남은 연결을 검증하고, 인자가 있는 대기 완료 경로의 결과 배열·핸들 할당을 측정한다.
+- [ ] 최종 콜백 변경을 포함한 동일 GE 빌드에서 대기 초과와 콜백 단계 P95 악화를 재검증하고 단계별 로그를 남긴다.
 <!-- release-optimizations:end -->
 
 [보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.6.0의 빌드·배포 범위에서 제외한다.

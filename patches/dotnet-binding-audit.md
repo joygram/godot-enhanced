@@ -80,6 +80,10 @@ Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran
 | MT Debug | 22.997 | 29.965 | 449848 | 191.750 | 653.871 |
 | ST Debug | 22.375 | 29.335 | 449848 | 191.750 | 567.449 |
 
+## Verification scope before release
+
+The frame probe verifies one node entering and leaving both process loops. It does not measure throughput with many live nodes or mutations during traversal. The dispatch allocation result covers paired integer emissions and managed calls. The separate 512-waiter timing excludes allocation accounting. SignalAwaiter still creates a strong handle and an owned Variant array for nonempty results. Sender destruction, pending waits across reload and callback-tier tail latency need additional checks. The browser measurements below predate the latest callback work.
+
 ## Frame callbacks and signal fan-out
 
 [Callback samples](ge-callbacks.csv) compare Windows GE 1.6 development builds with their matching managed APIs, before and after the callback work. Four processes per build ran three passes each after warm-up, alternating order. The comparison includes scheduling changes between builds. Timings measure synchronous operations inside a frame.
