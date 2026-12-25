@@ -24,7 +24,7 @@ export function plan(root, version, base) {
 		git("merge-base", "--is-ancestor", "refs/tags/" + tag, "HEAD");
 		const paths = git("diff", "--name-only", "--no-renames", "-z", "refs/tags/" + tag, "HEAD").split("\0").filter(Boolean);
 		const changed = paths.filter(path => affected(path).includes(key));
-		result[key] = { tag, changed, build: changed.length > 0 || base.split("-")[0] !== version.split("-")[0] };
+		result[key] = { tag, changed, build: true };
 	}
 	return result;
 }

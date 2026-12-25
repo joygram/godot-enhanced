@@ -18,6 +18,8 @@ namespace Godot
         internal godot_string_name.movable NativeValue;
 
         private WeakReference<IDisposable>? _weakReferenceToSelf;
+        // The native value is immutable. Cache its canonical text only when requested.
+        private string? _text;
 
         ~StringName()
         {
@@ -37,6 +39,7 @@ namespace Godot
         {
             // Always dispose `NativeValue` even if disposing is true
             NativeValue.DangerousSelfRef.Dispose();
+            _text = null;
 
             if (_weakReferenceToSelf != null)
             {
@@ -96,10 +99,13 @@ namespace Godot
             if (IsEmpty)
                 return string.Empty;
 
+            if (_text != null)
+                return _text;
+
             var src = (godot_string_name)NativeValue;
             NativeFuncs.godotsharp_string_name_as_string(out godot_string dest, src);
             using (dest)
-                return Marshaling.ConvertStringToManaged(dest);
+                return _text = Marshaling.ConvertStringToManaged(dest);
         }
 
         /// <summary>

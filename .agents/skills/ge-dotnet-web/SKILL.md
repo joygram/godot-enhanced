@@ -14,3 +14,5 @@ Use separate machines at the same revision for concurrent builds. Serialize buil
 Match the Web preset to the runtime, thread flag and debug or release ZIP. Re-export the game after switching.
 Use NO_UPLOAD=1 for local kit checks. Verify the ZIP and run the game through HTTP in Chromium.
 Record the engine banner, managed scene transitions, errors and untested features. Keep build success and gameplay verification separate.
+
+For a maintainer release, check all three products with `npm run release:versions`. Finish the optimization checklist in TODO.md, verify the DeukBuilder release-all dry run, then run `npm run release` and `npm run release:check` from the same revision. Keep experimental CoreCLR packages separate from the default Mono kits.

@@ -9,6 +9,7 @@ const root = resolve(dirname(here), "..", "..");
 const source = readFileSync(join(root, "version.py"), "utf8");
 const pick = (key) => source.match(new RegExp(`^${key}\\s*=\\s*(\\d+)`, "m"))[1];
 const enhanced = readFileSync(join(root, "ENHANCED_VERSION"), "utf8").trim();
+if (!/^\d+\.\d+\.\d+$/.test(enhanced)) throw Error("Invalid ENHANCED_VERSION");
 export const releaseVersion = ["major", "minor", "patch"].map(pick).join(".") + "-" + enhanced;
 const godot = [pick("major"), pick("minor"), ...(pick("patch") === "0" ? [] : [pick("patch")])].join(".");
 const INSTALL = "https://github.com/joygram/godot-enhanced#install";
@@ -16,7 +17,7 @@ const INSTALL = "https://github.com/joygram/godot-enhanced#install";
 const KINDS = {
 	"editor": ["Editors and GDX", "Desktop editors with the GDX CLI and agent skills. One download per computer."],
 	"web-template": ["Web templates", "GDScript web export templates: static SQLite or GDExtension (dlink), with or without threads."],
-	"dotnet-web": ["C# editors and web templates", "C# (.NET 11) editor, GodotSharp, NuGet packages and web templates in one kit per platform."],
+	"dotnet-web": ["C# editors and web templates", "C# (.NET 11) editor, godotEnhancedSharp, NuGet packages and web templates in one kit per platform."],
 };
 
 // 설치기는 파일명으로 다운로드하므로 GitHub 표시 이름만 지정.
@@ -49,7 +50,7 @@ export function releaseName(kind) {
 	const [what, about] = KINDS[kind];
 	return {
 		title: `${what} • Godot Enhanced ${enhanced} (Godot ${godot})`,
-		notes: `${about}\n\nThe installer picks the right files for this computer: ${INSTALL}`,
+		notes: `${about}\n\n[Changes](https://github.com/joygram/godot-enhanced/blob/${kind}-${releaseVersion}/ENHANCED_HISTORY.md) · [Install](${INSTALL})`,
 	};
 }
 

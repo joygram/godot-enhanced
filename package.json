@@ -1,7 +1,7 @@
 {
   "name": "godot-enhanced",
   "private": true,
-  "description": "Godot Enhanced 1.0.1• Godot 4.8 with GDX for AI game testing, HTML to Godot UI, WebAssembly, SQLite and C# export. Windows Korean IME fix (한글 입력 패치) and Linux Japanese input tests.",
+  "description": "Godot Enhanced • Godot 4.8 with GDX for AI game testing, HTML to Godot UI, WebAssembly, SQLite and C# export. Windows Korean IME fix (한글 입력 패치) and Linux Japanese input tests.",
   "keywords": ["godot", "godot-engine", "godot-enhanced", "game-engine", "gdscript", "gdx-cli", "ai-agents", "codex", "claude-code", "game-testing", "html-to-godot", "godot-ui", "webassembly", "gdextension", "sqlite", "dotnet", "spine", "korean-ime", "hangul", "japanese-ime"],
   "scripts": {
     "doctor": "node misc/scripts/dev.mjs doctor editor",
@@ -17,6 +17,7 @@
     "install:local:csharp": "node misc/scripts/dev.mjs install csharp",
     "local": "npm run build && npm run build:web && npm run install:local",
     "release": "node misc/scripts/release_all.mjs",
+    "release:versions": "node misc/scripts/release_inventory.mjs",
     "release:check": "node misc/scripts/release_all.mjs --check"
   }
 }

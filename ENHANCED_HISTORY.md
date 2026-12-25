@@ -2,6 +2,18 @@
 
 Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The [1.3.0 C# kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0) includes SQLite in its web templates.
 
+## 4.8.0-1.5.0 — unreleased
+
+This release combines editor, web template and C# kit changes since the last common release, 4.8.0-1.2.0. The 1.3.1 draft and 1.4.0 development builds remain historical test inputs.
+
+- Editor and GDX include measured UI parts, motion and layout checks, CSS inspection and analyzed GDScript tree export with precise float constants.
+- C# web includes SQLite, the 64-bit enum callback fix, single-thread timer and thread pool callbacks, signature validation, optional game assembly protection and crash symbol files.
+- Managed hosting fixes reference handle replacement, shutdown finalization, continuation error handling and repeated exception reporting. Script notification dispatch is cached.
+- GE uses godotEnhancedSharp.dll, ge-4.8.0-1.5.0, and SDK 4.8.0-ge.1.5.0. Export paths isolate thread and runtime variants. Export rejects incompatible template identities.
+- Mono remains the release default. CoreCLR 11 and the pinned experimental CoreCLR 12 worker runtime, framework selection and compact packaging are source experiments. See the [measurement scope](patches/dotnet-web-runtimes.md).
+- StringName and NodePath retain their canonical managed text after the first conversion and release it on disposal. GDX now waits for asynchronous C# design and exercise previews.
+- DeukBuilder coordinates a single release revision. The inventory checks all three tags and required downloads before publication.
+
 ## GDX UI 1.3.0
 
 실측한 화면에서 부품별 상태와 글자 공간을 추출해요. 프로젝트의 미리보기 세션에서 테마를 검증하고, 사용자가 승인했을 때만 같은 명령에 `--apply`를 추가해요.

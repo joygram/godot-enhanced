@@ -90,8 +90,19 @@ export async function activeSession(project, requested) {
 	return names[0] ?? "main";
 }
 
-export function request(project, name, cmd, args = {}, timeoutMs = 60000) {
-	return send(readSession(project, name), cmd, args, timeoutMs);
+export async function request(project, name, cmd, args = {}, timeoutMs = 60000) {
+	const session = readSession(project, name);
+	const deadline = Date.now() + timeoutMs;
+	let reply = await send(session, cmd, args, timeoutMs);
+	// Managed callbacks can return before the preview has finished across frames.
+	if (cmd !== "state" || !["ui.design", "ui.exercise"].includes(args.name)) return reply;
+	while (reply?.pendingPreview === true) {
+		await sleep(16);
+		const left = deadline - Date.now();
+		if (left <= 0) throw new Error("Timed out waiting for " + args.name);
+		reply = await send(session, "state", {name:"ui.preview.result", args:{}}, left);
+	}
+	return reply;
 }
 
 const logTail = (file) => (existsSync(file) ? readFileSync(file, "utf8").trim().split(/\r?\n/).slice(-15).join("\n") : "");

@@ -10,7 +10,7 @@ tag="editor-$version"
 repo="$(git remote get-url origin | sed -E 's#(\.git)?$##; s#.*github\.com[:/]##')"
 flags="target=editor vulkan=no angle=no accesskit=no debug_symbols=no"
 for arch in x86_64 arm64; do
-	[ -x bin/godot.macos.editor.$arch ] || scons platform=macos arch=$arch $flags -j"$(sysctl -n hw.ncpu)"
+	scons platform=macos arch=$arch $flags -j"$(sysctl -n hw.ncpu)"
 done
 work="$(mktemp -d "${JOB_DIR:-$PWD/bin}/mac-universal.XXXXXX")"
 cp -R misc/dist/macos_tools.app "$work/Godot.app"

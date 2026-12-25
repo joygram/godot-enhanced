@@ -137,7 +137,7 @@ Linux arm64:
 2. `npm run local` = 편집기 빌드 → 웹 템플릿 빌드 → 로컬 설치
 3. `godot-enhanced` 로 실제 프로젝트 확인 (로컬 설치 = `~/.godot-enhanced/local`)
 4. [버전 기준](#버전-기준)에 따라 제품 배포 전에 `ENHANCED_VERSION` 올림 → 커밋·푸시
-5. `npm run release -- <editor|web|csharp>`로 바뀐 종류만 빌드해서 공개해요.
+5. 최적화 검증을 마치고 `npm run release`로 세 제품을 같은 커밋에서 빌드하고 공개해요.
 6. 사용자 쪽 = install 명령 재실행 → 최신 릴리스
 
 - 편집기만: `npm run build && npm run install:local`
@@ -151,24 +151,17 @@ Linux arm64:
 3. 정적·dlink 각각 스레드 사용과 미사용으로 Web 내보내기를 실행합니다. 정적 빌드에서는 내장 SQLite로 DB를 열고 조회합니다. dlink에서는 브라우저가 `.side.wasm`을 정상적으로 불러오는지 확인합니다.
 4. 실제 게임의 진입과 저장 복원, 브라우저 부팅을 확인합니다. C# 편집기와 웹 키트는 별도 빌드입니다.
 
-### Current versions (Godot 4.8.0)
+### Unified release version
 
-- Editor = 1.3.0, C# web templates and kit = 1.4.0, GDScript web templates = 1.2.0
-- Fixes only = patch. New feature, option or public API = minor. Breaking change = major
-- What changed since a release: `npm run release -- --plan 4.8.0-1.2.0`
-- Release one kind: `npm run release -- csharp`
+The next release targets Godot 4.8.0 and Enhanced 1.5.0. Use `npm run release:versions` to compare published tags, drafts, commits and required assets. The historical installer mapping for editor 1.3.0 remains available to existing users.
 
 ## 5. 릴리스 (관리자)
 
-- `npm run release -- --plan 4.8.0-1.0.1`로 이전 배포의 에디터·웹·C# 태그 각각과 현재 커밋을 비교해요. 기준 태그 세 개가 로컬에 있어야 해요. 알려지지 않은 경로는 전체 빌드로 분류해요.
-- `npm run release -- --build-changed 4.8.0-1.0.1 editor`로 변경 대상으로 판정된 에디터의 누락 파일만 빌드하고 초안에 올려요. 마지막 제품명을 생략하면 변경 대상 전부를 처리해요. 이 명령은 공개하지 않아요.
-- 템플릿 소스에 변경이 없다는 판정만으로 새 버전에서의 호환성이 보장되지는 않아요. 공개 전에 설치와 내보내기를 검증하고 아래 검사를 통과해야 해요.
-
-- 편집기, 웹 템플릿, C# 템플릿 = 버전 따로 관리. 메이저와 마이너가 그대로면 `ENHANCED_VERSION` 패치만 올리고 바뀐 종류만 배포
-- `npm run release -- csharp` (또는 `editor`, `web`) = 그 종류의 빠진 자산만 빌드 → 초안에 업로드 → 확인 → 공개
-- 공개 조건 = 지정한 종류의 자산 전부. 하나라도 빠지면 초안 유지, 설치기와 게임은 이전 릴리스 사용
-- `npm run release:check -- csharp` = 빌드 없이 빠진 자산 확인
-- 편집기만 올릴 때 = 설치기(`install.sh`, `install.ps1`)에 새 편집기가 쓸 웹 템플릿 버전 기록
+1. `version.py`와 `ENHANCED_VERSION`으로 세 제품의 공통 버전을 정한다. 편집기와 템플릿에 기능 변경이 많으면 마이너를 올린다. 이전 배포 대비 변경 목록은 `npm run release -- --plan 4.8.0-1.2.0`으로 확인한다. 변경 경로가 없는 제품도 새 버전으로 빌드한다.
+2. [최적화 TODO](TODO.md)에서 검증 근거를 남기고 [변경 이력](ENHANCED_HISTORY.md)을 갱신한다. 공식 배포 전용 Windows PC에서 DeukBuilder와 Linux·macOS 작업자를 확인한다. `dbuilder run release-all linux --dry-run`으로 실행 계획과 커밋을 대조한다.
+3. 깨끗한 main에서 `dbuilder run release-stage linux --dry-run`으로 확인하고 `dbuilder run release-stage linux`로 초안만 준비한다. DeukBuilder가 한 번 조정 스크립트를 실행하고 기존 플랫폼별 에이전트에 작업을 분배한다. Windows 작업은 조정 PC에서 수행한다. 실패하면 같은 커밋에서 재실행한다. 다른 커밋의 초안과 공개 자산을 섞지 않는다.
+4. 초안에서 설치·실행 테스트를 통과하면 같은 커밋에서 `npm run release`를 실행한다. 세 초안의 필수 ZIP 16개와 커밋을 확인한 다음 C# 키트, 웹 템플릿, 에디터 순으로 공개한다. GitHub는 태그를 개별 공개하므로 도중 실패하면 같은 커밋으로 재시도한다. `npm run release:check`로 세 제품의 공개 상태까지 검사한다.
+5. 통과 후 소비 프로젝트의 편집기·템플릿·키트·SDK·설치 잠금값을 한 변경으로 교체한다. 새 설치와 캐시 재사용 경로에서 로드 버전을 확인한다.
 
 | 릴리스 | 자산 | 빌드 위치 |
 |---|---|---|
@@ -208,5 +201,5 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 - macOS 에이전트 = launchd 데몬 (`/Library/LaunchDaemons`) → 부팅 때 시작, 로그인 불필요. 설치 때 sudo 한 번
 - 기존 로그인 세션 에이전트 → 설치 명령 재실행으로 데몬 전환. sudo 없이 두려면 `BUILD_AGENT_LOGIN_ONLY=1`
 - 에이전트 주소가 Tailscale 이면 Tailscale 도 시스템 데몬으로 떠야 로그인 없이 닿음
-- GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release -- <종류>` 재실행 (빠진 맥 자산만 빌드)
+- GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release` 재실행 (빠진 맥 자산만 빌드)
 - 릴리스 노트·로그에 주소 안 남김 (노트 = "Built on a build agent")

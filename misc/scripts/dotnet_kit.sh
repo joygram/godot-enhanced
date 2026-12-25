@@ -26,7 +26,12 @@ case "$(uname -m)" in arm64|aarch64) arch=arm64 ;; *) arch=x86_64 ;; esac
 plat=$([ "$os" = linux ] && echo linuxbsd || echo "$os")
 exe=$(ls bin/godot.$plat.editor.$arch.mono$([ "$os" = windows ] && echo .console.exe) 2>/dev/null | head -1)
 [ -n "$exe" ] || { echo "✘ C# 편집기 없음: bin/godot.$plat.editor.$arch.mono*"; exit 1; }
-"$exe" --headless --version
+banner=$("$exe" --headless --version | tail -1 | tr -d '\r')
+echo "$banner"
+if [[ "$banner." != *".enhanced-${version#*-}."* ]]; then
+    echo "Mismatched editor: $banner (expected $version)" >&2
+    exit 1
+fi
 
 if [ -n "${SKIP_ASSEMBLIES:-}" ] && ls bin/nuget/*.nupkg >/dev/null 2>&1; then
 	echo "── glue·어셈블리 생략 (SKIP_ASSEMBLIES, 기존 bin/nuget)"
@@ -71,20 +76,22 @@ for pair in "${pairs[@]}"; do
 		sleep 5 # 네트워크(TLS) 일시 오류 재시도
 	done
 	if [ -n "$ok" ]; then mv "$work/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:}"; else echo "  (없음: ${pair%%:*}) $(head -1 "$work/gh.err")"; fi
-    if [[ "$pair" = *coreclr* && ! -s "$d/${pair##*:}" ]]; then
-        echo "Missing requested CoreCLR template: ${pair%%:*}" >&2
+    if [[ ! -s "$d/${pair##*:}" ]]; then
+        echo "Missing requested template: ${pair%%:*}" >&2
         exit 1
     fi
 done
 [ -f "$d/web_mono_release.zip" ] || { echo "✘ 웹 릴리스 템플릿 없음 ($tag)"; exit 1; }
 # Do not ship a template from a pre-GE binding build under a new name.
-"$py" - "$d" "ge-$version" <<'PY'
+"$py" - "$d" "ge-$version" "$(git rev-parse HEAD)" <<'PY'
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
 for template in Path(sys.argv[1]).glob("web_*.zip"):
     with zipfile.ZipFile(template) as z:
+        if sys.argv[3].encode() not in z.read("godot.wasm"):
+            raise SystemExit(f"Wrong GE commit in {template.name}")
         props = ET.fromstring(z.read("godotEnhancedSharp.props"))
         if props.findtext("PropertyGroup/GodotEnhancedIdentity") != sys.argv[2]:
             raise SystemExit(f"Wrong GE version in {template.name}")
