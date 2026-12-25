@@ -1,12 +1,17 @@
-// .NET 11 browser host. Assembly bytes must stay pinned for the lifetime of the runtime.
+// CoreCLR browser host. Assembly bytes must stay pinned for the lifetime of the runtime.
 extern "C" {
 void *BrowserHost_CreateHostContract();
 int coreclr_initialize(const char *, const char *, int, const char **, const char **, void **, unsigned *);
 void LookupUnmanagedCallersOnlyMethodByName(const char *, const char *, void **);
+#ifdef GD_WEB_CORECLR_MT12
+void BrowserHost_RegisterAssembly(const char *, void *, unsigned);
+int ExecuteInterpretedMethodFromUnmanaged(void *, int8_t *, size_t, int8_t *, uintptr_t);
+#else
 void ExecuteInterpretedMethodFromUnmanaged(void *, int8_t *, size_t, int8_t *, uintptr_t);
+#endif
 
 // The .NET 11 pack is built with Emscripten 6.0.2. Emscripten 7 renamed this ABI entry.
-#if __EMSCRIPTEN_major__ >= 7
+#if __EMSCRIPTEN_major__ >= 7 && !defined(GD_WEB_CORECLR_MT12)
 int __gxx_wasm_personality_v0(void *);
 int _Unwind_CallPersonality(void *p_exception) {
 	return __gxx_wasm_personality_v0(p_exception);
@@ -50,6 +55,13 @@ static godot_plugins_initialize_fn initialize_web_coreclr(bool &r_initialized) {
 	String tpa;
 	for (const String &file : files) {
 		if (file.ends_with(".dll")) {
+#ifdef GD_WEB_CORECLR_MT12
+			void *bytes = nullptr;
+			int64_t size = 0;
+			const CharString name = file.utf8();
+			ERR_FAIL_COND_V(!BrowserHost_ExternalAssemblyProbe(name.get_data(), &bytes, &size), nullptr);
+			BrowserHost_RegisterAssembly(name.get_data(), bytes, size);
+#endif
 			tpa += (tpa.is_empty() ? "/" : ":/") + file;
 		}
 	}

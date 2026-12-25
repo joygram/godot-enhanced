@@ -1,5 +1,7 @@
 // Godot owns main and the browser event loop. No managed Main promise or diagnostics server.
 addToLibrary({
+	SystemJS_ConsoleClear: function () { console.clear(); },
+	SystemJS_ResolveAsyncMainPromise: function () {},
 	SystemJS_RandomBytes: function (p, n) {
 		while (n > 0) {
 			const count = Math.min(n, 65536);

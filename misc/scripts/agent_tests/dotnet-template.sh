@@ -10,6 +10,7 @@ esac
 suffix=""
 if [[ " $SCONS_ARGS " == *" threads=no "* ]]; then suffix=".nothreads"; fi
 runtime=mono
+if [[ " $SCONS_ARGS " == *" dotnet_web_runtime=coreclr12 "* ]]; then runtime=coreclr12; fi
 if [[ " $SCONS_ARGS " == *" dotnet_web_runtime=coreclr "* ]]; then runtime=coreclr; fi
 name="godot.web.$target.wasm32$suffix.$runtime"
 python3 - "bin/$name.zip" "$(git rev-parse HEAD)" <<'PY'

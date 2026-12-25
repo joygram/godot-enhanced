@@ -103,6 +103,12 @@ def configure(env, env_mono):
             from build_assemblies import generate_sdk_package_versions
             generate_sdk_package_versions()
 
+        if env["dotnet_web_runtime"] == "coreclr12":
+            from build_scripts import coreclr_mt
+
+            coreclr_mt.configure(env, env_mono, module_dir, get_runtime_pack_project_path)
+            return
+
         if env["dotnet_web_runtime"] == "coreclr":
             configure_web_coreclr(env, env_mono, module_dir, get_runtime_pack_project_path)
             return
