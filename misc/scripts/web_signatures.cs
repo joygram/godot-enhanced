@@ -27,9 +27,17 @@ static string C(Type x)
 	if (x == typeof(long) || x == typeof(ulong)) return "L";
 	if (x == typeof(float)) return "F";
 	if (x == typeof(double)) return "D";
-	if (x.IsPrimitive || x.IsEnum) return "I";
+	if (x.IsEnum) return C(Enum.GetUnderlyingType(x)); // Godot 의 Error 등은 long
+	if (x.IsPrimitive) return "I";
 	var s = Scalar(x);
 	return s != null ? C(s) : "S(" + x.Name + ")";
+}
+
+// 표의 이름: 구조체 반환 = 결과 주소를 첫 인자로 (V + I), 구조체 인자 = 주소 (I)
+static string Cookie(Type ret, Type[] ps)
+{
+	var r = C(ret);
+	return (r[0] == 'S' ? "VI" : r) + string.Concat(ps.Select(p => C(p) is var c && c[0] == 'S' ? "I" : c));
 }
 
 var sigs = new SortedDictionary<string, (Type ret, Type[] ps, List<string> names)>();
@@ -51,7 +59,7 @@ foreach (var f in all)
 var have = Regex.Matches(File.ReadAllText(args[1]), @"^wasm_invoke_(\w+)\s*\(", RegexOptions.Multiline).Select(m => m.Groups[1].Value.ToUpperInvariant()).ToHashSet();
 Console.WriteLine($"서명 {sigs.Count}종, 표 {have.Count}종");
 foreach (var (s, e) in sigs)
-	if (!have.Contains(s)) Console.WriteLine($"없음 {s}  ({e.names.Count}개: {string.Join(", ", e.names.Take(3))})");
+	if (!have.Contains(Cookie(e.ret, e.ps))) Console.WriteLine($"없음 {s}  ({e.names.Count}개: {string.Join(", ", e.names.Take(3))})");
 
 int emit = Array.IndexOf(args, "--emit");
 if (emit < 0) return;

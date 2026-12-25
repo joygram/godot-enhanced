@@ -20,62 +20,64 @@ internal static unsafe class GodotSharpSignatures
 	[DllImport("godotsharp_signatures")] internal static extern nint s5(nint a0); // II: godotsharp_get_class_constructor
 	[DllImport("godotsharp_signatures")] internal static extern nint s6(nint a0, nint a1); // III: godotsharp_method_bind_get_method
 	[DllImport("godotsharp_signatures")] internal static extern System.Int32 s7(nint a0, nint a1, System.Int32 a2); // IIII: godotsharp_array_index_of
-	[DllImport("godotsharp_signatures")] internal static extern System.Int64 s8(nint a0, nint a1, nint a2, nint a3); // IIIII: godotsharp_internal_signal_awaiter_connect
+	[DllImport("godotsharp_signatures")] internal static extern System.Int32 s8(nint a0, System.Int32 a1, System.Int32 a2, nint a3); // IIIII: godotsharp_array_binary_search
 	[DllImport("godotsharp_signatures")] internal static extern System.Byte s9(nint a0, nint a1, nint a2, nint a3, nint a4); // IIIIII: godotsharp_callable_get_data_for_marshalling
 	[DllImport("godotsharp_signatures")] internal static extern nint s10(nint a0, nint a1, System.UInt64 a2); // IIIL: godotsharp_method_bind_get_method_with_compatibility
 	[DllImport("godotsharp_signatures")] internal static extern nint s11(System.UInt64 a0); // IL: godotsharp_instance_from_id
 	[DllImport("godotsharp_signatures")] internal static extern System.UInt32 s12(System.UInt64 a0, nint a1); // ILI: godotsharp_rand_from_seed
 	[DllImport("godotsharp_signatures")] internal static extern System.Int64 s13(nint a0); // LI: godotsharp_variant_as_int
-	[DllImport("godotsharp_signatures")] internal static extern S24 s14(nint a0); // S(Aabb)I: godotsharp_variant_as_aabb
-	[DllImport("godotsharp_signatures")] internal static extern S36 s15(nint a0); // S(Basis)I: godotsharp_variant_as_basis
-	[DllImport("godotsharp_signatures")] internal static extern S16 s16(System.Single a0, System.Single a1, System.Single a2, System.Single a3); // S(Color)FFFF: godotsharp_color_from_ok_hsl
-	[DllImport("godotsharp_signatures")] internal static extern S16 s17(nint a0); // S(Color)I: godotsharp_variant_as_color
-	[DllImport("godotsharp_signatures")] internal static extern S8 s18(nint a0); // S(godot_array)I: godotsharp_variant_as_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s19(nint a0); // S(godot_callable)I: godotsharp_variant_as_callable
-	[DllImport("godotsharp_signatures")] internal static extern S8 s20(nint a0); // S(godot_dictionary)I: godotsharp_variant_as_dictionary
-	[DllImport("godotsharp_signatures")] internal static extern S16 s21(nint a0); // S(godot_packed_byte_array)I: godotsharp_variant_as_packed_byte_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s22(nint a0, System.Int32 a1); // S(godot_packed_byte_array)II: godotsharp_packed_byte_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s23(nint a0); // S(godot_packed_color_array)I: godotsharp_variant_as_packed_color_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s24(nint a0, System.Int32 a1); // S(godot_packed_color_array)II: godotsharp_packed_color_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s25(nint a0); // S(godot_packed_float32_array)I: godotsharp_variant_as_packed_float32_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s26(nint a0, System.Int32 a1); // S(godot_packed_float32_array)II: godotsharp_packed_float32_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s27(nint a0); // S(godot_packed_float64_array)I: godotsharp_variant_as_packed_float64_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s28(nint a0, System.Int32 a1); // S(godot_packed_float64_array)II: godotsharp_packed_float64_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s29(nint a0); // S(godot_packed_int32_array)I: godotsharp_variant_as_packed_int32_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s30(nint a0, System.Int32 a1); // S(godot_packed_int32_array)II: godotsharp_packed_int32_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s31(nint a0); // S(godot_packed_int64_array)I: godotsharp_variant_as_packed_int64_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s32(nint a0, System.Int32 a1); // S(godot_packed_int64_array)II: godotsharp_packed_int64_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s33(nint a0); // S(godot_packed_string_array)I: godotsharp_variant_as_packed_string_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s34(nint a0); // S(godot_packed_vector2_array)I: godotsharp_variant_as_packed_vector2_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s35(nint a0, System.Int32 a1); // S(godot_packed_vector2_array)II: godotsharp_packed_vector2_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s36(nint a0); // S(godot_packed_vector3_array)I: godotsharp_variant_as_packed_vector3_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s37(nint a0, System.Int32 a1); // S(godot_packed_vector3_array)II: godotsharp_packed_vector3_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s38(nint a0); // S(godot_packed_vector4_array)I: godotsharp_variant_as_packed_vector4_array
-	[DllImport("godotsharp_signatures")] internal static extern S16 s39(nint a0, System.Int32 a1); // S(godot_packed_vector4_array)II: godotsharp_packed_vector4_array_new_mem_copy
-	[DllImport("godotsharp_signatures")] internal static extern S16 s40(nint a0); // S(godot_signal)I: godotsharp_variant_as_signal
-	[DllImport("godotsharp_signatures")] internal static extern S24 s41(nint a0, nint a1, System.Int32 a2, nint a3); // S(godot_variant)IIII: godotsharp_callable_call
-	[DllImport("godotsharp_signatures")] internal static extern S24 s42(nint a0, nint a1, nint a2, System.Int32 a3, nint a4); // S(godot_variant)IIIII: godotsharp_method_bind_call
-	[DllImport("godotsharp_signatures")] internal static extern S16 s43(nint a0); // S(Plane)I: godotsharp_variant_as_plane
-	[DllImport("godotsharp_signatures")] internal static extern S64 s44(nint a0); // S(Projection)I: godotsharp_variant_as_projection
-	[DllImport("godotsharp_signatures")] internal static extern S16 s45(nint a0); // S(Quaternion)I: godotsharp_variant_as_quaternion
-	[DllImport("godotsharp_signatures")] internal static extern S16 s46(nint a0); // S(Rect2)I: godotsharp_variant_as_rect2
-	[DllImport("godotsharp_signatures")] internal static extern S16 s47(nint a0); // S(Rect2I)I: godotsharp_variant_as_rect2i
-	[DllImport("godotsharp_signatures")] internal static extern S24 s48(nint a0); // S(Transform2D)I: godotsharp_variant_as_transform2d
-	[DllImport("godotsharp_signatures")] internal static extern S48 s49(nint a0); // S(Transform3D)I: godotsharp_variant_as_transform3d
-	[DllImport("godotsharp_signatures")] internal static extern S8 s50(nint a0); // S(Vector2)I: godotsharp_variant_as_vector2
-	[DllImport("godotsharp_signatures")] internal static extern S8 s51(nint a0); // S(Vector2I)I: godotsharp_variant_as_vector2i
-	[DllImport("godotsharp_signatures")] internal static extern S12 s52(nint a0); // S(Vector3)I: godotsharp_variant_as_vector3
-	[DllImport("godotsharp_signatures")] internal static extern S12 s53(nint a0); // S(Vector3I)I: godotsharp_variant_as_vector3i
-	[DllImport("godotsharp_signatures")] internal static extern S16 s54(nint a0); // S(Vector4)I: godotsharp_variant_as_vector4
-	[DllImport("godotsharp_signatures")] internal static extern S16 s55(nint a0); // S(Vector4I)I: godotsharp_variant_as_vector4i
-	[DllImport("godotsharp_signatures")] internal static extern void s56(); // V: godotsharp_randomize
-	[DllImport("godotsharp_signatures")] internal static extern void s57(nint a0); // VI: godotsharp_stack_info_vector_destroy
-	[DllImport("godotsharp_signatures")] internal static extern void s58(nint a0, nint a1); // VII: godotsharp_internal_object_disposed
-	[DllImport("godotsharp_signatures")] internal static extern void s59(nint a0, nint a1, System.Byte a2); // VIII: godotsharp_internal_refcounted_disposed
-	[DllImport("godotsharp_signatures")] internal static extern void s60(nint a0, nint a1, nint a2, nint a3); // VIIII: godotsharp_initialize_marshaling_information
-	[DllImport("godotsharp_signatures")] internal static extern void s61(nint a0, nint a1, System.Int32 a2, nint a3, System.Byte a4); // VIIIII: ScriptManagerBridge_UpdateScriptTrampolines 인자
-	[DllImport("godotsharp_signatures")] internal static extern void s62(nint a0, System.Int32 a1, System.Int32 a2, System.Int32 a3, System.Byte a4, nint a5); // VIIIIII: godotsharp_array_slice
-	[DllImport("godotsharp_signatures")] internal static extern void s63(nint a0, nint a1, System.Int32 a2, nint a3, nint a4, System.Int32 a5, nint a6); // VIIIIIII: godotsharp_internal_script_debugger_send_error
-	[DllImport("godotsharp_signatures")] internal static extern void s64(nint a0, System.Int64 a1, System.Int32 a2, nint a3); // VILII: godotsharp_packed_byte_array_decompress
-	[DllImport("godotsharp_signatures")] internal static extern void s65(System.UInt64 a0); // VL: godotsharp_seed
+	[DllImport("godotsharp_signatures")] internal static extern System.Int64 s14(nint a0, System.Int32 a1); // LII: godotsharp_stack_info_vector_resize
+	[DllImport("godotsharp_signatures")] internal static extern System.Int64 s15(nint a0, nint a1, nint a2, nint a3); // LIIII: godotsharp_internal_signal_awaiter_connect
+	[DllImport("godotsharp_signatures")] internal static extern S24 s16(nint a0); // S(Aabb)I: godotsharp_variant_as_aabb
+	[DllImport("godotsharp_signatures")] internal static extern S36 s17(nint a0); // S(Basis)I: godotsharp_variant_as_basis
+	[DllImport("godotsharp_signatures")] internal static extern S16 s18(System.Single a0, System.Single a1, System.Single a2, System.Single a3); // S(Color)FFFF: godotsharp_color_from_ok_hsl
+	[DllImport("godotsharp_signatures")] internal static extern S16 s19(nint a0); // S(Color)I: godotsharp_variant_as_color
+	[DllImport("godotsharp_signatures")] internal static extern S8 s20(nint a0); // S(godot_array)I: godotsharp_variant_as_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s21(nint a0); // S(godot_callable)I: godotsharp_variant_as_callable
+	[DllImport("godotsharp_signatures")] internal static extern S8 s22(nint a0); // S(godot_dictionary)I: godotsharp_variant_as_dictionary
+	[DllImport("godotsharp_signatures")] internal static extern S16 s23(nint a0); // S(godot_packed_byte_array)I: godotsharp_variant_as_packed_byte_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s24(nint a0, System.Int32 a1); // S(godot_packed_byte_array)II: godotsharp_packed_byte_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s25(nint a0); // S(godot_packed_color_array)I: godotsharp_variant_as_packed_color_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s26(nint a0, System.Int32 a1); // S(godot_packed_color_array)II: godotsharp_packed_color_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s27(nint a0); // S(godot_packed_float32_array)I: godotsharp_variant_as_packed_float32_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s28(nint a0, System.Int32 a1); // S(godot_packed_float32_array)II: godotsharp_packed_float32_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s29(nint a0); // S(godot_packed_float64_array)I: godotsharp_variant_as_packed_float64_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s30(nint a0, System.Int32 a1); // S(godot_packed_float64_array)II: godotsharp_packed_float64_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s31(nint a0); // S(godot_packed_int32_array)I: godotsharp_variant_as_packed_int32_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s32(nint a0, System.Int32 a1); // S(godot_packed_int32_array)II: godotsharp_packed_int32_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s33(nint a0); // S(godot_packed_int64_array)I: godotsharp_variant_as_packed_int64_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s34(nint a0, System.Int32 a1); // S(godot_packed_int64_array)II: godotsharp_packed_int64_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s35(nint a0); // S(godot_packed_string_array)I: godotsharp_variant_as_packed_string_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s36(nint a0); // S(godot_packed_vector2_array)I: godotsharp_variant_as_packed_vector2_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s37(nint a0, System.Int32 a1); // S(godot_packed_vector2_array)II: godotsharp_packed_vector2_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s38(nint a0); // S(godot_packed_vector3_array)I: godotsharp_variant_as_packed_vector3_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s39(nint a0, System.Int32 a1); // S(godot_packed_vector3_array)II: godotsharp_packed_vector3_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s40(nint a0); // S(godot_packed_vector4_array)I: godotsharp_variant_as_packed_vector4_array
+	[DllImport("godotsharp_signatures")] internal static extern S16 s41(nint a0, System.Int32 a1); // S(godot_packed_vector4_array)II: godotsharp_packed_vector4_array_new_mem_copy
+	[DllImport("godotsharp_signatures")] internal static extern S16 s42(nint a0); // S(godot_signal)I: godotsharp_variant_as_signal
+	[DllImport("godotsharp_signatures")] internal static extern S24 s43(nint a0, nint a1, System.Int32 a2, nint a3); // S(godot_variant)IIII: godotsharp_callable_call
+	[DllImport("godotsharp_signatures")] internal static extern S24 s44(nint a0, nint a1, nint a2, System.Int32 a3, nint a4); // S(godot_variant)IIIII: godotsharp_method_bind_call
+	[DllImport("godotsharp_signatures")] internal static extern S16 s45(nint a0); // S(Plane)I: godotsharp_variant_as_plane
+	[DllImport("godotsharp_signatures")] internal static extern S64 s46(nint a0); // S(Projection)I: godotsharp_variant_as_projection
+	[DllImport("godotsharp_signatures")] internal static extern S16 s47(nint a0); // S(Quaternion)I: godotsharp_variant_as_quaternion
+	[DllImport("godotsharp_signatures")] internal static extern S16 s48(nint a0); // S(Rect2)I: godotsharp_variant_as_rect2
+	[DllImport("godotsharp_signatures")] internal static extern S16 s49(nint a0); // S(Rect2I)I: godotsharp_variant_as_rect2i
+	[DllImport("godotsharp_signatures")] internal static extern S24 s50(nint a0); // S(Transform2D)I: godotsharp_variant_as_transform2d
+	[DllImport("godotsharp_signatures")] internal static extern S48 s51(nint a0); // S(Transform3D)I: godotsharp_variant_as_transform3d
+	[DllImport("godotsharp_signatures")] internal static extern S8 s52(nint a0); // S(Vector2)I: godotsharp_variant_as_vector2
+	[DllImport("godotsharp_signatures")] internal static extern S8 s53(nint a0); // S(Vector2I)I: godotsharp_variant_as_vector2i
+	[DllImport("godotsharp_signatures")] internal static extern S12 s54(nint a0); // S(Vector3)I: godotsharp_variant_as_vector3
+	[DllImport("godotsharp_signatures")] internal static extern S12 s55(nint a0); // S(Vector3I)I: godotsharp_variant_as_vector3i
+	[DllImport("godotsharp_signatures")] internal static extern S16 s56(nint a0); // S(Vector4)I: godotsharp_variant_as_vector4
+	[DllImport("godotsharp_signatures")] internal static extern S16 s57(nint a0); // S(Vector4I)I: godotsharp_variant_as_vector4i
+	[DllImport("godotsharp_signatures")] internal static extern void s58(); // V: godotsharp_randomize
+	[DllImport("godotsharp_signatures")] internal static extern void s59(nint a0); // VI: godotsharp_stack_info_vector_destroy
+	[DllImport("godotsharp_signatures")] internal static extern void s60(nint a0, nint a1); // VII: godotsharp_internal_object_disposed
+	[DllImport("godotsharp_signatures")] internal static extern void s61(nint a0, nint a1, System.Byte a2); // VIII: godotsharp_internal_refcounted_disposed
+	[DllImport("godotsharp_signatures")] internal static extern void s62(nint a0, nint a1, nint a2, nint a3); // VIIII: godotsharp_initialize_marshaling_information
+	[DllImport("godotsharp_signatures")] internal static extern void s63(nint a0, nint a1, System.Int32 a2, nint a3, System.Byte a4); // VIIIII: ScriptManagerBridge_UpdateScriptTrampolines 인자
+	[DllImport("godotsharp_signatures")] internal static extern void s64(nint a0, System.Int32 a1, System.Int32 a2, System.Int32 a3, System.Byte a4, nint a5); // VIIIIII: godotsharp_array_slice
+	[DllImport("godotsharp_signatures")] internal static extern void s65(nint a0, nint a1, System.Int32 a2, nint a3, nint a4, System.Int32 a5, nint a6); // VIIIIIII: godotsharp_internal_script_debugger_send_error
+	[DllImport("godotsharp_signatures")] internal static extern void s66(nint a0, System.Int64 a1, System.Int32 a2, nint a3); // VILII: godotsharp_packed_byte_array_decompress
+	[DllImport("godotsharp_signatures")] internal static extern void s67(System.UInt64 a0); // VL: godotsharp_seed
 }
