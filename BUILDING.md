@@ -138,9 +138,14 @@ node misc/scripts/remote_build.mjs linux --status
 node misc/scripts/remote_build.mjs mac --status
 ```
 
-### Editor-only 4.8.0-1.3.0
+### 4.8.0-1.3.0
 
-The 1.3.0 editor ships GDX changes only. Both installers place the four published 1.2.0 web templates under the 1.3.0 editor folder. The independent .NET product stays at 1.2.0. Fetch the three 1.2.0 tags first. Run `npm run release -- --plan 4.8.0-1.2.0`, then `npm run release -- editor`. The release command rejects runtime source changes and unpublished dependencies. It verifies all 16 files and publishes only the new editor. Other releases retain the full three-product workflow.
+- Editor and C# kit = 1.3.0
+- GDScript web templates = published 1.2.0, reused by both installers
+- Before a release: fetch the three 1.2.0 tags, run `npm run release -- --plan 4.8.0-1.2.0`
+- Release: `npm run release -- editor csharp` = build missing files, check all 16, publish drafts
+- C# kit on GitHub: `gh workflow run enhanced_dotnet_release.yml` = upload to a draft
+- Changed GDScript web runtime = new web template release required
 
 ## 5. 릴리스 (관리자)
 
