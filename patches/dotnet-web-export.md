@@ -5,6 +5,8 @@
 - Size: 18 files, +686 / −36
 - Status: experimental. Applies cleanly to `4.7.2-stable` alone and together with the other two patches, in any order (checked with `git apply`). Full build and runtime check in this repository: see "Status" below.
 
+For current GE builds see [Mono and CoreCLR templates](dotnet-web-runtimes.md). The historical patch below targets Mono.
+
 ## What it does
 
 - Godot's official .NET editor refuses to export C# projects to the web. This patch lets it.

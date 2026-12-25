@@ -64,7 +64,9 @@
 #endif
 #endif
 
-#ifdef WEB_ENABLED
+#ifdef GD_WEB_CORECLR
+#include <emscripten/version.h>
+#elif defined(WEB_ENABLED)
 #include <mono/jit/jit.h>
 #include <mono/jit/mono-private-unstable.h>
 #include <mono/metadata/appdomain.h>
@@ -101,7 +103,7 @@ mono_image_open_from_data_with_name_fn mono_image_open_from_data_with_name = nul
 mono_assembly_load_from_full_fn mono_assembly_load_from_full = nullptr;
 #endif
 
-#ifdef WEB_ENABLED
+#if defined(WEB_ENABLED) && !defined(GD_WEB_CORECLR)
 extern "C" {
 // .NET 11 runtime pack (driver.c): AppContext properties are passed to monovm_initialize.
 void mono_wasm_load_runtime(int debug_level, int property_count, const char **property_keys, const char **property_values);
@@ -569,7 +571,7 @@ godot_plugins_initialize_fn try_load_native_aot_library(void *&r_aot_dll_handle)
 #endif // !WEB_ENABLED
 
 #ifndef TOOLS_ENABLED
-#if defined(ANDROID_ENABLED) || defined(WEB_ENABLED)
+#if defined(ANDROID_ENABLED) || (defined(WEB_ENABLED) && !defined(GD_WEB_CORECLR))
 MonoAssembly *load_assembly_from_pck(MonoAssemblyName *p_assembly_name, char **p_assemblies_path, void *p_user_data) {
 	constexpr bool ref_only = false;
 
@@ -669,7 +671,9 @@ godot_plugins_initialize_fn initialize_coreclr_and_godot_plugins(bool &r_runtime
 }
 #endif // !WEB_ENABLED
 
-#ifdef WEB_ENABLED
+#ifdef GD_WEB_CORECLR
+#include "web_coreclr.inc"
+#elif defined(WEB_ENABLED)
 MonoMethod *_initialize_method;
 
 godot_plugins_initialize_fn initialize_monovm_and_godot_plugins(bool &r_runtime_initialized) {
@@ -788,8 +792,10 @@ void GDMono::initialize() {
 	}
 #endif
 
-#ifdef WEB_ENABLED
-	// The web platform always uses Mono to initialize the .NET runtime.
+#ifdef GD_WEB_CORECLR
+	godot_plugins_initialize = initialize_web_coreclr(runtime_initialized);
+	ERR_FAIL_NULL_MSG(godot_plugins_initialize, ".NET: Failed to initialize CoreCLR browser runtime.");
+#elif defined(WEB_ENABLED)
 	godot_plugins_initialize = initialize_monovm_and_godot_plugins(runtime_initialized);
 	ERR_FAIL_NULL_MSG(godot_plugins_initialize, ".NET: Failed to initialize Mono runtime.");
 #else

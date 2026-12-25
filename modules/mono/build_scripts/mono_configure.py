@@ -103,6 +103,10 @@ def configure(env, env_mono):
             from build_assemblies import generate_sdk_package_versions
             generate_sdk_package_versions()
 
+        if env["dotnet_web_runtime"] == "coreclr":
+            configure_web_coreclr(env, env_mono, module_dir, get_runtime_pack_project_path)
+            return
+
         # NuGet packages with native browser-wasm code (mono_wasm_native_packages="Id@Version,...").
         native_packages_props = os.path.join(get_runtime_pack_project_path, "NativePackages.props")
         native_packages = [p.strip() for p in env.get("mono_wasm_native_packages", "").split(",") if p.strip()]
@@ -309,3 +313,35 @@ def add_mono_library(env, filename: str, mono_runtime_path: str):
             "-Wl,-no-whole-archive",
         ]
     )
+
+
+def configure_web_coreclr(env, env_mono, module_dir, project):
+    import subprocess
+
+    output = os.path.join(project, "bin", "coreclr")
+    import re
+
+    # .NET 11's signature mapper cannot describe arbitrary multi-field structs.
+    # Lower their wasm32 indirect returns to an explicit result pointer.
+    os.makedirs(output, exist_ok=True)
+    signatures = os.path.join(output, "CoreSignatures.cs")
+    with open(os.path.join(project, "GodotSharpSignatures.g.cs"), encoding="utf-8-sig") as src:
+        with open(signatures, "w", encoding="utf-8") as dst:
+            dst.write(re.sub(r"extern S[0-9]+ (s[0-9]+)\(", r"extern void \1(nint result, ", src.read()))
+    subprocess.run([
+        "dotnet", "publish", project, "-c", "Release", "-r", "browser-wasm", "--self-contained",
+        "-p:UseMonoRuntime=false", "-p:GodotWebThreads=false", "-p:InvariantGlobalization=true",
+        "-p:WasmEmitSymbolMap=false", "-p:EmccLinkOptimizationFlag=-O1", "-p:ArtifactsPath=" + output,
+    ], check=True)
+    # Use the SDK's list of native libraries, never its standalone browser boot script.
+    rsp = os.path.join(output, "obj", "GetRuntimePack", "release_browser-wasm", "wasm", "for-publish", "emcc-link.rsp")
+    with open(rsp, encoding="utf-8-sig") as source:
+        files = [line.strip().strip('"') for line in source if line.strip().strip('"').endswith((".o", ".a"))]
+    if not any(os.path.basename(f) == "libcoreclr_static.a" for f in files):
+        raise RuntimeError("Missing CoreCLR runtime in " + rsp)
+    env_mono.Append(CPPDEFINES=["GD_WEB_CORECLR"])
+    env.Append(LINKFLAGS=[f for f in files if f.endswith(".o")] + ["-sALLOW_TABLE_GROWTH=1"])
+    env.Append(WEB_LINK_DEPENDS=files)
+    env.Append(LIBS=[env.File(f) for f in files if f.endswith(".a")])
+    env["EXPORTED_FUNCTIONS"] += ["___coreclr_wasm_rtlrestorecontext_tag", "___async_continuation"]
+    env.AddJSLibraries([os.path.join(module_dir, "runtime", "library_coreclr.js")])

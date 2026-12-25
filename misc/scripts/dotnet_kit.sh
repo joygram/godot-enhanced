@@ -47,8 +47,15 @@ cp patches/dotnet-web-kit/{Program.cs,global.json,README.txt,install.sh,install.
 printf '%s' "$("$exe" --headless --version | tail -1 | tr -d '\r' | sed -E 's/\.[0-9a-f]{7,40}$//')" > "$d/version.txt"
 echo "── 템플릿 폴더 이름: $(cat "$d/version.txt")"
 echo "── 웹 템플릿 ($tag)"
-for pair in "godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_nothreads_release.zip" \
-	"godot.web.template_debug.wasm32.mono.zip:web_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_nothreads_debug.zip"; do
+pairs=("godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_nothreads_release.zip" \
+	"godot.web.template_debug.wasm32.mono.zip:web_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_nothreads_debug.zip")
+if [ "${INCLUDE_CORECLR:-0}" = 1 ]; then
+    pairs+=("godot.web.template_release.wasm32.nothreads.coreclr.zip:web_coreclr_nothreads_release.zip")
+    if [ "${INCLUDE_CORECLR_DEBUG:-0}" = 1 ]; then
+        pairs+=("godot.web.template_debug.wasm32.nothreads.coreclr.zip:web_coreclr_nothreads_debug.zip")
+    fi
+fi
+for pair in "${pairs[@]}"; do
 	# 이 머신이 지금 커밋으로 만든 템플릿이 있으면 그것을 씀 (엔진 버전 문자열의 커밋 해시로 확인)
 	if [ -f "bin/${pair%%:*}" ] && unzip -p "bin/${pair%%:*}" godot.wasm | LC_ALL=C grep -a -c "$(git rev-parse HEAD)" >/dev/null; then
 		cp "bin/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:} (이 머신의 빌드)"; continue
@@ -61,6 +68,10 @@ for pair in "godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.
 		sleep 5 # 네트워크(TLS) 일시 오류 재시도
 	done
 	if [ -n "$ok" ]; then mv "$work/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:}"; else echo "  (없음: ${pair%%:*}) $(head -1 "$work/gh.err")"; fi
+    if [[ "$pair" = *coreclr* && ! -s "$d/${pair##*:}" ]]; then
+        echo "Missing requested CoreCLR template: ${pair%%:*}" >&2
+        exit 1
+    fi
 done
 [ -f "$d/web_release.zip" ] || { echo "✘ 웹 릴리스 템플릿 없음 ($tag)"; exit 1; }
 # debug 템플릿이 없으면 release 로 대신 (설치 스크립트가 둘 다 요구)

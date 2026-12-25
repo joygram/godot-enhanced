@@ -6,6 +6,7 @@ def get_opts(platform):
     if platform != "web":
         return []
     return [
+        ("dotnet_web_runtime", "Web .NET runtime (mono or coreclr)", "mono"),
         (
             "mono_wasm_aot_dir",
             "Web only: the wasm/for-publish folder of a game's AOT publish (RunAOTCompilation=true). "
@@ -30,7 +31,12 @@ def configure(env):
         print("The 'mono' module does not currently support building for this platform. Aborting.")
         sys.exit(255)
 
-    env.add_module_version_string("mono")
+    runtime = env.get("dotnet_web_runtime", "mono")
+    if runtime not in ("mono", "coreclr"):
+        raise ValueError("dotnet_web_runtime must be mono or coreclr")
+    if runtime == "coreclr" and (env["threads"] or env["dlink_enabled"] or env.get("mono_wasm_aot_dir") or env.get("mono_wasm_native_packages")):
+        raise ValueError("CoreCLR web requires threads=no, dlink_enabled=no and no Mono AOT or native packages")
+    env.add_module_version_string(runtime)
 
 
 def get_doc_classes():

@@ -1,0 +1,11 @@
+---
+name: ge-dotnet-web
+description: Build, package, export or troubleshoot Godot Enhanced C# Web templates for Mono or CoreCLR. Use for GE browser-wasm, template ZIP and runtime selection requests.
+---
+
+Read patches/dotnet-web-runtimes.md in the GE checkout. Verify the requested configuration and editor version before building.
+Default to Mono. Use CoreCLR only with threads=no, dlink_enabled=no, no Mono AOT and no native package list.
+Use separate machines at the same revision for concurrent builds. Serialize builds within a checkout.
+Match the Web preset to the runtime, thread flag and debug or release ZIP. Re-export the game after switching.
+Use NO_UPLOAD=1 for local kit checks. Verify the ZIP and run the game through HTTP in Chromium.
+Record the engine banner, managed scene transitions, errors and untested features. Keep build success and gameplay verification separate.

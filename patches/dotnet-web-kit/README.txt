@@ -22,3 +22,8 @@ must send COOP / COEP headers (itch.io: enable "SharedArrayBuffer support").
 
 Based on work by Raul Santos (godotengine/godot#106125), ComplexRobot and Dom Finn.
 This work was made with AI assistance. / 본 작업은 AI와 함께함
+
+Optional .NET 11 CoreCLR preview
+If web_coreclr_nothreads_release.zip is included, select it under Web > Custom Template > Release.
+Enable dotnet/web_use_coreclr and disable Thread Support. Debug needs a separate CoreCLR debug zip.
+For Mono, clear the CoreCLR custom template and switch off dotnet/web_use_coreclr.

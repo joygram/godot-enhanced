@@ -1,0 +1,4 @@
+interface:
+  display_name: "GE .NET Web"
+  short_description: "Build and verify Godot Enhanced C# web templates"
+  default_prompt: "Use $ge-dotnet-web to build a matching runtime and test the exported C# game in Chromium."

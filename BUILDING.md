@@ -207,3 +207,5 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 - 에이전트 주소가 Tailscale 이면 Tailscale 도 시스템 데몬으로 떠야 로그인 없이 닿음
 - GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release -- <종류>` 재실행 (빠진 맥 자산만 빌드)
 - 릴리스 노트·로그에 주소 안 남김 (노트 = "Built on a build agent")
+
+C# 웹용 [Mono·CoreCLR 템플릿 빌드와 내보내기](patches/dotnet-web-runtimes.md)

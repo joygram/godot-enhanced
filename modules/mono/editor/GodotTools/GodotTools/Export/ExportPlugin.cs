@@ -20,6 +20,7 @@ namespace GodotTools.Export
     {
         public override string _GetName() => "C#";
 
+        private const string WebCoreClr = "dotnet/web_use_coreclr";
         private const string ProtectWeb = "dotnet/web_release_protection";
         private const string ExpandProtection = "dotnet/web_protect_game_logic";
         private bool _protectWeb;
@@ -45,7 +46,7 @@ namespace GodotTools.Export
 
             if (platform.GetOsName().Equals(OS.Platforms.Web, StringComparison.OrdinalIgnoreCase))
             {
-                foreach (string option in new[] { ProtectWeb, ExpandProtection })
+                foreach (string option in new[] { WebCoreClr, ProtectWeb, ExpandProtection })
                 {
                     exportOptionList.Add(new Godot.Collections.Dictionary
                     {
@@ -202,6 +203,16 @@ namespace GodotTools.Export
                 throw new NotSupportedException("Target platform not supported.");
 
             _protectWeb = !isDebug && platform == OS.Platforms.Web && (bool)GetOption(ProtectWeb);
+            bool coreClr = platform == OS.Platforms.Web && (bool)GetOption(WebCoreClr);
+            if (platform == OS.Platforms.Web)
+            {
+                string template = (string)GetOption(isDebug ? "custom_template/debug" : "custom_template/release");
+                bool coreTemplate = Path.GetFileName(template).Contains("coreclr", StringComparison.OrdinalIgnoreCase);
+                if (coreClr != coreTemplate)
+                    throw new InvalidOperationException("Match dotnet/web_use_coreclr with a custom web_coreclr_nothreads template for this configuration.");
+                if (coreClr && (bool)GetOption("variant/thread_support"))
+                    throw new InvalidOperationException("The .NET 11 CoreCLR web template requires Thread Support off.");
+            }
             bool useAndroidLinuxBionic = (bool)GetOption("dotnet/android_use_linux_bionic");
             PublishConfig publishConfig = new()
             {
@@ -308,7 +319,18 @@ namespace GodotTools.Export
                     // Web: threaded or single-threaded runtime, following the preset's "Thread Support".
                     var extraProperties = new List<string>();
                     if (platform == OS.Platforms.Web)
+                    {
+                        extraProperties.Add(coreClr ? "UseMonoRuntime=false" : "UseMonoRuntime=true");
+                        if (coreClr)
+                        {
+                            // A RID alone cannot distinguish the two browser runtime packs in incremental builds.
+                            string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, "coreclr", buildConfig, runtimeIdentifier);
+                            extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
+                            extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
+                            extraProperties.AddRange(new[] { "WasmBuildNative=false", "WasmEnableWebcil=false", "RunAOTCompilation=false", "InvariantGlobalization=true" });
+                        }
                         extraProperties.Add($"GodotWebThreads={((bool)GetOption("variant/thread_support") ? "true" : "false")}");
+                    }
                     if (_protectWeb)
                     {
                         // The protected DLL must never be paired with precompiled method tokens.
@@ -427,7 +449,7 @@ namespace GodotTools.Export
                             // We get called back for both directories and files, but we only package files for now.
                             if (isFile)
                             {
-                                if (path.EndsWith(".c") || path.EndsWith(".h") || path.EndsWith(".ts") || path.EndsWith(".js") || path.EndsWith(".js.map") || path.EndsWith(".js.symbols") || path.EndsWith(".rsp") || path.EndsWith(".wasm"))
+                                if (path.EndsWith(".cpp") || path.EndsWith(".hpp") || path.EndsWith(".c") || path.EndsWith(".h") || path.EndsWith(".ts") || path.EndsWith(".js") || path.EndsWith(".js.map") || path.EndsWith(".js.symbols") || path.EndsWith(".rsp") || path.EndsWith(".wasm"))
                                 {
                                     // Ignore source files and other output files that we don't use in the final build.
                                     // These files may be included by some runtime packs but we don't need them at this

@@ -11,7 +11,7 @@
 
   <!-- This plus a non-empty $(RuntimeIdentifier) are enough to choose Mono. -->
   <PropertyGroup>
-    <UseMonoRuntime>true</UseMonoRuntime>
+    <UseMonoRuntime Condition="'$(UseMonoRuntime)' == ''">true</UseMonoRuntime>
   </PropertyGroup>
 
   <!-- TODO: Hack to make the included stubs get the correct name in pinvoke-table.h -->
@@ -63,13 +63,13 @@
     pinvoke-table.h, and their native browser-wasm libraries (NativeFileReference) are listed for
     mono_configure.py to link.
   -->
-  <Import Project="NativePackages.props" Condition="Exists('NativePackages.props')" />
+  <Import Project="NativePackages.props" Condition="'$(UseMonoRuntime)' == 'true' and Exists('NativePackages.props')" />
   <Target Name="GodotKeepNativePackageAssemblies" BeforeTargets="PrepareForILLink">
     <ItemGroup>
       <TrimmerRootAssembly Include="@(ReferenceCopyLocalPaths->'%(Filename)')" Condition="'%(ReferenceCopyLocalPaths.Extension)' == '.dll' and '%(ReferenceCopyLocalPaths.NuGetPackageId)' != ''" />
     </ItemGroup>
   </Target>
-  <Target Name="GodotListNativeReferences" AfterTargets="Publish" Condition="'$(RuntimeIdentifier)' == 'browser-wasm'">
+  <Target Name="GodotListNativeReferences" AfterTargets="Publish" Condition="'$(UseMonoRuntime)' == 'true' and '$(RuntimeIdentifier)' == 'browser-wasm'">
     <WriteLinesToFile Overwrite="true" File="bin\$(RuntimeIdentifier)\native-references.txt" Lines="@(NativeFileReference->'%(FullPath)')" />
   </Target>
 
@@ -82,9 +82,19 @@
     <PropertyGroup>
       <LikelyMono>@(ProbablyMono)</LikelyMono>
     </PropertyGroup>
-    <Error Condition="!$(LikelyMono.Contains('Microsoft.NETCore.App.Runtime.Mono'))" Message="Expected '@(ProbablyMono)' to include 'Microsoft.NETCore.App.Runtime.Mono' in the name." />
+    <Error Condition="'$(UseMonoRuntime)' == 'false' and '$(LikelyMono)' != 'Microsoft.NETCore.App.Runtime.browser-wasm'" Text="Expected the .NET CoreCLR browser-wasm runtime pack, got $(LikelyMono)." />
+    <Error Condition="'$(UseMonoRuntime)' != 'false' and !$(LikelyMono.Contains('Microsoft.NETCore.App.Runtime.Mono'))" Message="Expected '@(ProbablyMono)' to include 'Microsoft.NETCore.App.Runtime.Mono' in the name." />
     <Message Importance="High" Text="Runtime pack %(ProbablyMono.Identity) is in: %(ProbablyMono.PackageDirectory)"/>
-    <WriteLinesToFile Overwrite="true" File="bin\$(RuntimeIdentifier)\runtime-pack-dir.txt" Lines="%(ProbablyMono.PackageDirectory)" />
+    <WriteLinesToFile Condition="'$(UseMonoRuntime)' == 'true'" Overwrite="true" File="bin\$(RuntimeIdentifier)\runtime-pack-dir.txt" Lines="%(ProbablyMono.PackageDirectory)" />
   </Target>
 
+  <ItemGroup Condition="'$(UseMonoRuntime)' == 'false'">
+    <Compile Remove="GodotSharpSignatures.g.cs" />
+    <Compile Include="bin/coreclr/CoreSignatures.cs" />
+  </ItemGroup>
+  <Target Name="GodotCoreCLRCallbacks" BeforeTargets="_CoreCLRGenerateManagedToNative">
+    <ItemGroup>
+      <WasmAssembliesToBundle Include="$(TargetPath);$(TargetDir)System.Runtime.dll;$(TargetDir)System.Runtime.InteropServices.dll" />
+    </ItemGroup>
+  </Target>
 </Project>
