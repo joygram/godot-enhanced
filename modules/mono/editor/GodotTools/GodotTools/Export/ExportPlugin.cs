@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Linq;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using System.Text;
 using GodotTools.Build;
@@ -21,6 +23,7 @@ namespace GodotTools.Export
         public override string _GetName() => "C#";
 
         private const string WebCoreClr = "dotnet/web_use_coreclr";
+        private const string CompactCoreClr = "dotnet/web_coreclr12_referenced_only";
         private const string ProtectWeb = "dotnet/web_release_protection";
         private const string ExpandProtection = "dotnet/web_protect_game_logic";
         private bool _protectWeb;
@@ -46,7 +49,7 @@ namespace GodotTools.Export
 
             if (platform.GetOsName().Equals(OS.Platforms.Web, StringComparison.OrdinalIgnoreCase))
             {
-                foreach (string option in new[] { WebCoreClr, ProtectWeb, ExpandProtection })
+                foreach (string option in new[] { WebCoreClr, CompactCoreClr, ProtectWeb, ExpandProtection })
                 {
                     exportOptionList.Add(new Godot.Collections.Dictionary
                     {
@@ -385,16 +388,22 @@ namespace GodotTools.Export
                         throw new InvalidOperationException("Failed to build project. Check MSBuild panel for details.");
                     }
 
+                    HashSet<string>? omittedFrameworkFiles = null;
                     // Build the game with the .NET 11 SDK, then pair it with the CI host's untrimmed BCL.
                     if (threadedBcl != null)
                     {
-                        foreach (string source in System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll"))
+                        var framework = System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll")
+                            .Where(path => Path.GetFileName(path) != "System.Runtime.InteropServices.JavaScript.dll")
+                            .ToDictionary(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
+                        if ((bool)GetOption(CompactCoreClr))
+                            omittedFrameworkFiles = FindUnusedFrameworkFiles(publishOutputDir, framework);
+                        foreach (string source in framework.Values)
                         {
                             string name = Path.GetFileName(source);
-                            if (name == "System.Runtime.InteropServices.JavaScript.dll")
-                                continue;
                             if (name.Equals(GodotSharpDirs.ProjectAssemblyName + ".dll", StringComparison.OrdinalIgnoreCase))
                                 throw new InvalidOperationException("Game assembly conflicts with the runtime pack.");
+                            if (omittedFrameworkFiles?.Contains(Path.Combine(publishOutputDir, name)) == true)
+                                continue;
                             System.IO.File.Copy(source, Path.Combine(publishOutputDir, name), overwrite: true);
                         }
                     }
@@ -459,6 +468,10 @@ namespace GodotTools.Export
                         },
                         filterFile: file =>
                         {
+                            // The SDK may already have published a .NET 11 copy of an unused DLL.
+                            if (omittedFrameworkFiles?.Contains(file) == true)
+                                return false;
+
                             if (_protectWeb && WebReleaseProtection.IsDevelopmentFile(file))
                                 return false;
 
@@ -634,6 +647,34 @@ namespace GodotTools.Export
 
                 AddAppleEmbeddedPlatformEmbeddedFramework(xcFrameworkPath);
             }
+        }
+
+        // Keep complete assemblies so interface implementations survive the ABI change.
+        // Opt in only for games that do not dynamically load unreferenced framework DLLs.
+        private static HashSet<string> FindUnusedFrameworkFiles(string output, Dictionary<string, string> framework)
+        {
+            var unused = new HashSet<string>(framework.Keys, StringComparer.OrdinalIgnoreCase);
+            var pending = new Queue<string>(System.IO.Directory.EnumerateFiles(output, "*.dll", SearchOption.AllDirectories)
+                .Where(path => !framework.ContainsKey(Path.GetFileName(path))));
+            void Require(string name)
+            {
+                if (unused.Remove(name))
+                    pending.Enqueue(framework[name]);
+            }
+
+            Require("System.Private.CoreLib.dll");
+            while (pending.TryDequeue(out string? path))
+            {
+                using var stream = System.IO.File.OpenRead(path);
+                using var pe = new PEReader(stream);
+                if (!pe.HasMetadata)
+                    continue;
+                var metadata = pe.GetMetadataReader();
+                foreach (var reference in metadata.AssemblyReferences)
+                    Require(metadata.GetString(metadata.GetAssemblyReference(reference).Name) + ".dll");
+            }
+
+            return unused.Select(name => Path.Combine(output, name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         private static void RecursePublishContents(string path, Func<string, bool> filterDir,

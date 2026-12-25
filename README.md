@@ -11,6 +11,10 @@
 <p align="center"><strong>The Godot you know. More power to build, playtest, and ship.</strong><br>
 <strong>Godot의 강점은 그대로. 게임 제작부터 출시까지 더 강력하게.</strong></p>
 
+<p align="center"><strong>We’re actively researching and improving C# on the web in Godot.</strong><br>
+<strong>Godot에서 C# 게임을 더 빠르고 가볍게 실행하기 위해 런타임과 엔진을 함께 연구하고 개선하고 있어요.</strong><br>
+<a href="patches/dotnet-web-runtimes.md">Mono &amp; CoreCLR benchmarks · 런타임 비교와 개선 기록</a></p>
+
 <p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
 
@@ -65,6 +69,8 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 **[YangVil](https://github.com/joygram/yangvil-godot-csharp)** moved from Unity to Enhanced with changes to **9 of 702 lines** of C# game rules for save serialization. All 28 images and 26 data tables carried over. [Play the port](https://yangvil-godot-csharp.deuklab.workers.dev)
 
 In the [0.3.0 comparison](ENHANCED_HISTORY.md), Enhanced C# transferred **12.2 MB** versus **21.8 MB** for Unity WebGL. Unity reached the first screen sooner, **3.10 s** versus **4.44 s**. These are medians of three uncached runs of this game.
+
+**What does a C# game actually need to ship?** We run the same 1,000 battles in Chromium to compare Mono and CoreCLR, track garbage collections, and measure browser memory separately from the managed heap. Mono finished these battles faster. In our experimental .NET 12 CoreCLR build, a new export option kept only the framework assemblies YangVil references. Its uncompressed Release PCK shrank from **28.91 to 17.90 MiB**. [See the tests and trade-offs](patches/dotnet-web-runtimes.md)
 
 For GDScript, choose [built-in SQLite](patches/sqlite-module.md) or dynamic linking for GDExtension. Both offer single-threaded and multi-threaded builds. [Choose a template](#export-a-web-game)
 
@@ -239,6 +245,8 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 **[YangVil](https://github.com/joygram/yangvil-godot-csharp)**을 Unity에서 Enhanced로 옮길 때 C# 게임 규칙 702줄 중 저장 직렬화 관련 **9줄**을 수정했어요. 이미지 28개와 데이터 테이블 26개는 그대로 썼어요. [브라우저에서 플레이](https://yangvil-godot-csharp.deuklab.workers.dev)
 
 [0.3.0 당시 측정](ENHANCED_HISTORY.md)에서 전송량은 Enhanced C# **12.2 MB**, Unity WebGL **21.8 MB**였어요. 첫 화면까지는 각각 **4.44초**, **3.10초**로 Unity가 빨랐어요. 같은 게임을 캐시 없이 세 번 실행한 중앙값이에요.
+
+**C# 게임을 배포할 때 어떤 DLL까지 필요할까요?** 같은 전투 1,000회를 Chromium에서 실행해 Mono와 CoreCLR의 처리 시간과 GC 횟수를 비교하고, 관리 힙과 브라우저 메모리도 따로 측정해요. 이번 전투에서는 Mono가 빨랐어요. 실험용 .NET 12 CoreCLR에서는 게임이 참조하는 프레임워크 DLL만 담는 옵션을 추가해 YangVil의 압축 전 Release PCK를 **28.91MiB에서 17.90MiB로** 줄였어요. [실험 조건과 적용 시 주의점](patches/dotnet-web-runtimes.md)
 
 ## 엔진 기능
 
