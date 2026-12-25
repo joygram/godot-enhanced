@@ -8,6 +8,18 @@
     "web": [
       ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_release", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"],
       ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_debug", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"]
+    ],
+    "web-single": [
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_release", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "threads=no", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"],
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_debug", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "threads=no", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"]
+    ],
+    "web-coreclr": [
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_release", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "threads=no", "dotnet_web_runtime=coreclr", "dlink_enabled=no", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"],
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_debug", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "threads=no", "dotnet_web_runtime=coreclr", "dlink_enabled=no", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"]
+    ],
+    "web-coreclr-threaded": [
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_release", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "threads=yes", "dotnet_web_runtime=coreclr", "dlink_enabled=no", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"],
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_debug", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "threads=yes", "dotnet_web_runtime=coreclr", "dlink_enabled=no", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"]
     ]
   }
 }
