@@ -29,8 +29,8 @@ const remote = (host, ...args) => node(join("misc", "scripts", "remote_build.mjs
 const flags = ["accesskit=no", "debug_symbols=no"];
 
 // 릴리스별 있어야 할 자산 (설치기 install.sh·install.ps1 와 소비 프로젝트가 찾는 이름)
-// 1.3.0 = GDScript 웹 템플릿만 1.2.0 재사용, 편집기와 C# 키트는 1.3.0
-const compatible = version === "4.8.0-1.3.0" ? "4.8.0-1.2.0" : null;
+// 1.3.x = GDScript 웹 템플릿만 1.2.0 재사용. 1.3.1 = C# 키트만 새로 빌드
+const compatible = version.startsWith("4.8.0-1.3.") ? "4.8.0-1.2.0" : null;
 const webVersion = compatible ?? version;
 const expected = {
 	[`editor-${version}`]: ["windows.editor.x86_64", "windows.editor.arm64", "linuxbsd.editor.x86_64", "linuxbsd.editor.arm64", "macos.editor.universal"]
