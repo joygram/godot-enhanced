@@ -31,6 +31,32 @@ On the separate C# combat fixture, 240 frames per version at the highest workloa
 
 The typed indexer checks the live vector size and reads the native slot by reference without retaining a pointer across iterations. The indexer and MoveNext request optimized JIT compilation. A separate integer specialization measured 0.357 ms and was dropped to keep the generic conversion rules. The GD iteration opcode and native array implementation were unchanged between these builds. The reason for the GD timing difference remains unconfirmed. The browser and combat results below predate this follow-up.
 
+### Windows frame logs and packed buffers
+
+[Frame data](ge-combat-frames.csv) from eight optimized C# headless runs (four per GE version, alternating order). The harness read the running engine settings without changing them. Each tier has 60 sampled frames per process after warm-up. Tier 0 runs ten battles, tier 1 adds 300 position updates, tier 2 adds a Callable read after each write, and tier 3 also traverses a dictionary every 16 steps. The fixture checks 300 steps and ten wins. Work covers the batch. Interval extends to the next ProcessFrame signal and includes scheduling. P95 is nearest rank. The GC column counts samples with a generation-zero collection between batch start and the next signal among the longest intervals.
+
+| GE | Logged settings | Tier | Frames | Work median / P95 ms | Interval median / P95 ms | B/frame median | GC overlap in slowest 5% |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 1.5.0.635eda5ff | sleep_usec=6900 max_fps=0 low_power=False | 0 | 240 | 0.2770 / 1.3555 | 6.8998 / 6.9239 | 489392 | 0/12 |
+| 1.5.0.635eda5ff | sleep_usec=6900 max_fps=0 low_power=False | 1 | 240 | 0.2775 / 1.4009 | 6.8998 / 6.9186 | 489392 | 1/12 |
+| 1.5.0.635eda5ff | sleep_usec=6900 max_fps=0 low_power=False | 2 | 240 | 0.3510 / 1.3536 | 6.8992 / 6.9304 | 489392 | 0/12 |
+| 1.5.0.635eda5ff | sleep_usec=6900 max_fps=0 low_power=False | 3 | 240 | 0.3751 / 1.6627 | 6.9000 / 6.9226 | 490152 | 0/12 |
+| 1.6.0.d0cb2e67d | sleep_usec=6900 max_fps=0 low_power=False | 0 | 240 | 0.2787 / 1.4118 | 6.8985 / 6.9441 | 489392 | 0/12 |
+| 1.6.0.d0cb2e67d | sleep_usec=6900 max_fps=0 low_power=False | 1 | 240 | 0.3114 / 1.4224 | 6.9002 / 12.6098 | 489392 | 1/12 |
+| 1.6.0.d0cb2e67d | sleep_usec=6900 max_fps=0 low_power=False | 2 | 240 | 0.3427 / 1.2351 | 6.8998 / 7.8614 | 489392 | 1/12 |
+| 1.6.0.d0cb2e67d | sleep_usec=6900 max_fps=0 low_power=False | 3 | 240 | 0.3556 / 1.5087 | 6.8997 / 6.9258 | 489392 | 1/12 |
+
+The earlier tier 3 interval spike did not recur at that tier. All 12 longest intervals at each of tiers 1 and 2 came from the same GE 1.6 process. Their median work times were 0.3952 and 0.3432 ms respectively. Tier 1 also had a 20.1874 ms work outlier. Frame pacing remains unresolved. Tier 0 already allocates 489,392 bytes per batch at the median on both versions. Tier 3 adds no median allocation on GE 1.6. This comparison cannot attribute the baseline allocations to specific constructors.
+
+Use the following commands to preserve raw samples and append the generated table to this history after each comparison. Supply complete engine logs with FRAME rows containing tier, work ms, interval ms, bytes and optional Gen0 delta. SETTINGS rows are metadata only.
+
+    python misc/scripts/summarize_ge_frames.py --csv frames.csv <run1.log> <run2.log>
+    python misc/scripts/compare_ge_bindings.py <previous-editor> <current-editor> --candidate-api --out bindings.csv
+
+[Packed array measurements](ge-packed-check.csv) cover 12 samples of 10,000 operations each on 1,024 integers in the candidate. AsInt32Array produced a new owned array in 2.194 ms and allocated 41,200,000 bytes per sample. CopyPackedArrayTo(buffer.AsSpan()) used a reusable destination in 0.702 ms with zero measured managed allocation. ReadPackedArray inspected a borrowed view in 0.413 ms with zero measured allocation. Reuse requires callers to opt in. These operations are separate from the combat workload.
+
+The GE GDScript VM uses Dictionary::next to advance by key. The C# mutable enumerator captures initial keys and reads live values, preserving deletion and update behavior. Replacing this with a raw iterator across calls would need mutation handling. The packed copy reuses the existing native packed-array owner and span reader.
+
 ## Mono web validation after the binding changes
 
 Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran three times per configuration with SwiftShader and cross-origin isolation. All 12 runs passed SQLite restore, shared memory mode and six 500-battle batches each. Four loads of 60 measured frames per run yielded 2,880 frames. The mixed load below uses medians across runs, with frame metrics reduced to a median within each run. Linear memory and renderer RSS measure different scopes.

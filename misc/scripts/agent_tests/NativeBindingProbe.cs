@@ -357,6 +357,10 @@ public partial class NativeBindingProbe : SceneTree
     {
         using (packed)
         {
+            var copy = new T[expected.Length + 1];
+            packed.CopyPackedArrayTo(copy.AsSpan());
+            if (!copy.AsSpan(0, expected.Length).SequenceEqual(expected) || !copy[^1].Equals(default(T)))
+                throw new Exception("packed copy");
             packed.ReadPackedArray<T, T[]>(expected, static (span, values) => {
                 if (!span.SequenceEqual(values)) throw new Exception("packed content");
             });
@@ -670,6 +674,17 @@ public partial class NativeBindingProbe : SceneTree
             using var packed = Variant.From(list.ToArray());
             Measure("packed", 10000, () => packed.AsInt32Array()[n - 1], n - 1);
 #if !GE_BASELINE
+            Span<int> tiny = stackalloc int[1];
+            tiny[0] = -1;
+            try { packed.CopyPackedArrayTo(tiny); throw new Exception("short destination"); }
+            catch (ArgumentException) { if (tiny[0] != -1) throw new Exception("partial write"); }
+            try { packed.CopyPackedArrayTo(stackalloc float[n]); throw new Exception("packed type"); }
+            catch (InvalidCastException) { }
+            var reusable = new int[n];
+            Measure("reuse", 10000, () => {
+                packed.CopyPackedArrayTo(reusable.AsSpan());
+                return reusable[n - 1];
+            }, n - 1);
             Measure("view", 10000, () => {
                 packed.ReadPackedArray<int, int>(n, static (span, size) => {
                     if (span.Length != size || span[^1] != size - 1) throw new Exception("view");

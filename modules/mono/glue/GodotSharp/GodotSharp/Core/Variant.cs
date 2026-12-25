@@ -294,6 +294,15 @@ public partial struct Variant : IDisposable
         VariantUtils.ConvertToSignal((godot_variant)NativeVar);
 
     /// <summary>
+    /// Copies all packed elements into caller-owned storage. Any remaining destination
+    /// elements are unchanged. The destination can be reused or stack allocated.
+    /// </summary>
+    /// <exception cref="ArgumentException">The destination is too short.</exception>
+    /// <exception cref="InvalidCastException">The packed element type does not match T.</exception>
+    public void CopyPackedArrayTo<T>(Span<T> destination) where T : unmanaged
+        => ReadPackedArray<T, Span<T>>(destination, static (source, target) => source.CopyTo(target));
+
+    /// <summary>
     /// Reads an exact-type packed array without copying its elements to a managed array.
     /// The view is valid only during the synchronous callback. A static callback with
     /// explicit state avoids allocating a closure.
@@ -301,6 +310,7 @@ public partial struct Variant : IDisposable
     /// <exception cref="InvalidCastException">The packed element type does not match T.</exception>
     public unsafe void ReadPackedArray<T, TState>(TState state, System.Buffers.ReadOnlySpanAction<T, TState> read)
         where T : unmanaged
+        where TState : allows ref struct
     {
         ArgumentNullException.ThrowIfNull(read);
         switch (VariantType)

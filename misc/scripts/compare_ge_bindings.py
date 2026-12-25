@@ -15,7 +15,7 @@ CASES = {"array": 50, "concat": 500, "dict": 50, "mixed": 100}
 LANGUAGES = {"gd": ("native_binding_probe.gd", "GD_BIND"), "cs": ("NativeBindingProbe.cs", "BIND")}
 
 
-def prepare(editor, work):
+def prepare(editor, work, candidate_api=False):
     banner = subprocess.check_output([editor, "--version"], text=True).strip()
     if ".mono.enhanced-" not in banner:
         raise ValueError(f"Expected a GE .NET editor, got {banner}")
@@ -31,9 +31,10 @@ def prepare(editor, work):
     (work / "project.godot").write_text(
         'config_version=5\n[application]\nconfig/name="NativeCheck"\n[dotnet]\nproject/assembly_name="NativeCheck"\n'
     )
+    constants = "" if candidate_api else ";GE_BASELINE"
     (work / "NativeCheck.csproj").write_text(
         f'<Project Sdk="Godot.NET.Sdk/{sdk}"><PropertyGroup><TargetFramework>net11.0</TargetFramework>'
-        '<EnableDynamicLoading>true</EnableDynamicLoading><DefineConstants>$(DefineConstants);GE_BASELINE</DefineConstants>'
+        f'<EnableDynamicLoading>true</EnableDynamicLoading><DefineConstants>$(DefineConstants){constants}</DefineConstants>'
         '<Optimize>true</Optimize></PropertyGroup></Project>'
     )
     (work / "nuget.config").write_text(
@@ -74,14 +75,23 @@ def main():
     cli.add_argument("previous", type=Path)
     cli.add_argument("current", type=Path)
     cli.add_argument("--out", type=Path, default=ROOT / "bin/ge-binding-comparison.csv")
+    cli.add_argument("--candidate-api", action="store_true", help="Exercise current-only packed buffer APIs on the second editor")
     args = cli.parse_args()
     rows = []
     with tempfile.TemporaryDirectory(dir=ROOT / "bin", prefix="compare-") as temp:
-        jobs = [prepare(p.resolve(), Path(temp) / str(i)) for i, p in enumerate((args.previous, args.current))]
+        jobs = [prepare(p.resolve(), Path(temp) / str(i), i == 1 and args.candidate_api) for i, p in enumerate((args.previous, args.current))]
         for run in range(4):
             for job in jobs[::1 if run % 2 == 0 else -1]:
                 for language in LANGUAGES:
-                    rows.extend(measure(job, language, run))
+                    batch = list(measure(job, language, run))
+                    if args.candidate_api and job is jobs[1] and language == "cs":
+                        for case in ("packed", "view", "reuse"):
+                            selected = [r for r in batch if r[3] == case]
+                            if len(selected) != 3 or any(r[4] != 10000 for r in selected):
+                                raise RuntimeError(f"Incomplete {case} samples")
+                            if case != "packed" and any(r[6] != 0 for r in selected):
+                                raise RuntimeError(f"Managed allocation in {case}")
+                    rows.extend(batch)
     with args.out.open("w", newline="", encoding="utf8") as stream:
         writer = csv.writer(stream)
         writer.writerow(("engine", "language", "run", "case", "iterations", "ms", "managed_bytes"))
