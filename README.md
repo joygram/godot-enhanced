@@ -14,6 +14,12 @@
 <p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
 
+<p align="center">
+  <a href="doc/gdx-ui.md"><img src="enhanced/gdx-ui-deuki.png" width="29%" alt="Deuki introduces GDX UI by DeukLab · 득랩의 GDX UI를 소개하는 득이"></a>
+  &nbsp;&nbsp;
+  <a href="doc/gdx-yangvil.md"><img src="enhanced/gdx-yangvil-inspect.png" width="54.5%" alt="YangVil UI inspection illustration · 냥빌의 상점 버튼을 114 × 104로 측정한 예시"></a>
+</p>
+
 <p align="center"><a href="doc/gdx-yangvil.md">냥빌 C#으로 GDX 실습</a> · <a href="doc/gdx-yangvil.md#english">Hands-on GDX with YangVil</a> · <a href="https://github.com/joygram/yangvil-godot-csharp">Game source · 게임 소스</a></p>
 
 <a id="english"></a>
