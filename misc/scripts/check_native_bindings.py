@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "misc/scripts/agent_tests"
 
 
-def run(editor):
+def run(editor, *, correctness_only=False):
     # A separate process enables editor reload semantics without changing the running game's GC policy.
     with TemporaryDirectory(dir=ROOT / "bin", prefix="handle-check-") as work:
         project = Path(work)
@@ -51,6 +51,9 @@ def run(editor):
         manifest.write_text("\n".join(sorted(signatures)), encoding="utf-8")
         checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK", "NativeTextProbe.cs": "NATIVE_TEXT_OK",
                   "native_binding_probe.gd": "GD_BINDINGS_OK"}
+        if correctness_only:
+            checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK"}
+            env["GE_CHECK_CORRECTNESS_ONLY"] = "1"
         for name in ["BindingTarget.cs", *checks]:
             shutil.copy(TESTS / name, project)
         # Exercise both metadata callbacks above the 2 KiB stack limit.
@@ -75,4 +78,4 @@ def run(editor):
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]).resolve(strict=True))
+    run(Path(sys.argv[1]).resolve(strict=True), correctness_only="--correctness-only" in sys.argv[2:])

@@ -49,6 +49,11 @@ public partial class NativeBindingProbe : SceneTree
 
     private static void Measure(string label, int repeats, Func<int> run, int expected)
     {
+        if (System.Environment.GetEnvironmentVariable("GE_CHECK_CORRECTNESS_ONLY") == "1")
+        {
+            if (run() != expected) throw new Exception(label);
+            return;
+        }
         for (int i = 0; i < 3; i++)
             if (run() != expected) throw new Exception(label);
         for (int pass = 0; pass < 3; pass++)

@@ -119,7 +119,8 @@ namespace Godot
                     someDelegatesSerialized |= TrySerializeDelegate(oneDelegate, multiCastData);
                 if (!someDelegatesSerialized)
                     return false;
-                serializedData.Add(multiCastData);
+                using Variant nested = multiCastData;
+                serializedData.Add(nested);
                 return true;
             }
 
@@ -243,35 +244,38 @@ namespace Godot
             return true;
         }
 
+        // The cache must not keep script assemblies alive across reloads.
+        private static readonly ConditionalWeakTable<Type, SerializedType> SerializedTypes = new();
+
+        private sealed class SerializedType
+        {
+            internal readonly Type[] Arguments;
+            internal readonly string AssemblyName;
+            internal readonly string Name;
+
+            internal SerializedType(Type type)
+            {
+                Arguments = type.IsGenericType ? type.GetGenericArguments() : Type.EmptyTypes;
+                var definition = type.IsGenericType ? type.GetGenericTypeDefinition() : type;
+                AssemblyName = definition.Assembly.GetName().Name ?? "";
+                Name = definition.FullName ?? definition.ToString();
+            }
+        }
+
         private static void SerializeType(BinaryWriter writer, Type? type)
         {
             if (type == null)
             {
-                int genericArgumentsCount = -1;
-                writer.Write(genericArgumentsCount);
+                writer.Write(-1);
+                return;
             }
-            else if (type.IsGenericType)
-            {
-                Type genericTypeDef = type.GetGenericTypeDefinition();
-                Type[] genericArgs = type.GetGenericArguments();
 
-                int genericArgumentsCount = genericArgs.Length;
-                writer.Write(genericArgumentsCount);
-
-                writer.Write(genericTypeDef.Assembly.GetName().Name ?? "");
-                writer.Write(genericTypeDef.FullName ?? genericTypeDef.ToString());
-
-                for (int i = 0; i < genericArgs.Length; i++)
-                    SerializeType(writer, genericArgs[i]);
-            }
-            else
-            {
-                int genericArgumentsCount = 0;
-                writer.Write(genericArgumentsCount);
-
-                writer.Write(type.Assembly.GetName().Name ?? "");
-                writer.Write(type.FullName ?? type.ToString());
-            }
+            var info = SerializedTypes.GetValue(type, static t => new SerializedType(t));
+            writer.Write(info.Arguments.Length);
+            writer.Write(info.AssemblyName);
+            writer.Write(info.Name);
+            foreach (var argument in info.Arguments)
+                SerializeType(writer, argument);
         }
 
         [UnmanagedCallersOnly]
@@ -280,7 +284,7 @@ namespace Godot
         {
             try
             {
-                var serializedData = Collections.Array.CreateTakingOwnershipOfDisposableValue(
+                using var serializedData = Collections.Array.CreateTakingOwnershipOfDisposableValue(
                     NativeFuncs.godotsharp_array_new_copy(*nSerializedData));
 
                 var @delegate = (Delegate)GCHandle.FromIntPtr(delegateGCHandle).Target!;
@@ -301,7 +305,7 @@ namespace Godot
         {
             try
             {
-                var serializedData = Collections.Array.CreateTakingOwnershipOfDisposableValue(
+                using var serializedData = Collections.Array.CreateTakingOwnershipOfDisposableValue(
                     NativeFuncs.godotsharp_array_new_copy(*nSerializedData));
 
                 if (TryDeserializeDelegate(serializedData, out Delegate? @delegate))
@@ -369,12 +373,18 @@ namespace Godot
             return true;
         }
 
+        // Scope the assembly snapshot to one payload so a reload cannot reuse stale assemblies.
+        private sealed class CallbackReader(Stream input) : BinaryReader(input)
+        {
+            internal readonly Assembly[] Assemblies = AppDomain.CurrentDomain.GetAssemblies();
+        }
+
         private static bool TryDeserializeSingleDelegate(byte[] buffer, [MaybeNullWhen(false)] out Delegate @delegate)
         {
             @delegate = null;
 
             using (var stream = new MemoryStream(buffer, writable: false))
-            using (var reader = new BinaryReader(stream))
+            using (var reader = new CallbackReader(stream))
             {
                 var targetKind = (TargetKind)reader.ReadUInt64();
 
@@ -473,7 +483,7 @@ namespace Godot
             }
         }
 
-        private static bool TryDeserializeMethodInfo(BinaryReader reader,
+        private static bool TryDeserializeMethodInfo(CallbackReader reader,
             [MaybeNullWhen(false)] out MethodInfo methodInfo)
         {
             methodInfo = null;
@@ -491,6 +501,8 @@ namespace Godot
             Type? returnType = hasReturn ? DeserializeType(reader) : typeof(void);
 
             int parametersCount = reader.ReadInt32();
+            if ((uint)parametersCount > (reader.BaseStream.Length - reader.BaseStream.Position) / sizeof(int))
+                return false;
             var parameterTypes = parametersCount == 0 ? Type.EmptyTypes : new Type[parametersCount];
 
             for (int i = 0; i < parametersCount; i++)
@@ -509,7 +521,7 @@ namespace Godot
             return methodInfo != null && methodInfo.ReturnType == returnType;
         }
 
-        private static Type? DeserializeType(BinaryReader reader)
+        private static Type? DeserializeType(CallbackReader reader)
         {
             int genericArgumentsCount = reader.ReadInt32();
 
@@ -525,13 +537,15 @@ namespace Godot
             }
 
             string typeFullName = reader.ReadString();
-            var type = ReflectionUtils.FindTypeInLoadedAssemblies(assemblyName, typeFullName);
+            var type = ReflectionUtils.FindTypeInLoadedAssemblies(assemblyName, typeFullName, reader.Assemblies);
 
             if (type == null)
                 return null; // Type not found
 
             if (genericArgumentsCount != 0)
             {
+                if (!type.IsGenericTypeDefinition || genericArgumentsCount != SerializedTypes.GetValue(type, static t => new SerializedType(t)).Arguments.Length)
+                    return null;
                 var genericArgumentTypes = new Type[genericArgumentsCount];
 
                 for (int i = 0; i < genericArgumentsCount; i++)

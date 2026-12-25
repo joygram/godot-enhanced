@@ -1,7 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text;
 
 #nullable enable
@@ -57,11 +58,17 @@ internal class ReflectionUtils
         };
     }
 
-    public static Type? FindTypeInLoadedAssemblies(string assemblyName, string typeFullName)
+    private static readonly ConditionalWeakTable<Assembly, string> AssemblyNames = new();
+
+    public static Type? FindTypeInLoadedAssemblies(string assemblyName, string typeFullName,
+        Assembly[]? assemblies = null)
     {
-        return AppDomain.CurrentDomain.GetAssemblies()
-            .FirstOrDefault(a => a.GetName().Name == assemblyName)?
-            .GetType(typeFullName);
+        foreach (var assembly in assemblies ?? AppDomain.CurrentDomain.GetAssemblies())
+        {
+            if (AssemblyNames.GetValue(assembly, static a => a.GetName().Name ?? "") == assemblyName)
+                return assembly.GetType(typeFullName);
+        }
+        return null;
     }
 
     public static string ConstructTypeName(Type type)
@@ -76,6 +83,13 @@ internal class ReflectionUtils
             return GetSimpleTypeName(type);
         }
 
+        return DisplayNames.GetValue(type, static t => FormatTypeName(t));
+    }
+
+    private static readonly ConditionalWeakTable<Type, string> DisplayNames = new();
+
+    private static string FormatTypeName(Type type)
+    {
         using var lease = new StringBuilderLease();
         var typeNameBuilder = lease.Builder;
         AppendType(typeNameBuilder, type);
@@ -186,11 +200,11 @@ internal class ReflectionUtils
                 AppendType(sb, genericArgs[n]);
             }
         }
+    }
 
-        static string GetSimpleTypeName(Type type)
-        {
-            Debug.Assert(_builtinTypeNameDictionary != null);
-            return _builtinTypeNameDictionary.TryGetValue(type, out string? name) ? name : type.Name;
-        }
+    private static string GetSimpleTypeName(Type type)
+    {
+        Debug.Assert(_builtinTypeNameDictionary != null);
+        return _builtinTypeNameDictionary.TryGetValue(type, out string? name) ? name : type.Name;
     }
 }

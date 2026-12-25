@@ -241,7 +241,7 @@ namespace Godot.Bridge
 
             if (outIconPath != null)
             {
-                IconAttribute? iconAttr = scriptType.GetCustomAttribute<IconAttribute>(inherit: false);
+                var iconAttr = GetScriptMetadata(scriptType).Icon;
 
                 if (!string.IsNullOrEmpty(iconAttr?.Path))
                 {
@@ -285,7 +285,7 @@ namespace Godot.Bridge
 
             if (outIsTool != null)
             {
-                *outIsTool = Attribute.IsDefined(scriptType, typeof(ToolAttribute)).ToGodotBool();
+                *outIsTool = GetScriptMetadata(scriptType).InheritedTool.ToGodotBool();
             }
 
             if (!IsGlobalClass(scriptType))
@@ -300,7 +300,7 @@ namespace Godot.Bridge
             *outClassName = Marshaling.ConvertStringToNative(scriptType.Name);
 
             static bool IsGlobalClass(Type scriptType) =>
-                scriptType.IsDefined(typeof(GlobalClassAttribute), inherit: false);
+                GetScriptMetadata(scriptType).IsGlobal;
         }
 
         [UnmanagedCallersOnly]
@@ -776,35 +776,41 @@ namespace Godot.Bridge
                 ? NativeFuncs.godotsharp_string_name_new_copy((godot_string_name)nativeBase.NativeValue)
                 : default;
 
-            bool isTool = scriptType.IsDefined(typeof(ToolAttribute), inherit: false);
-
-            // If the type is nested and the parent type is a tool script,
-            // consider the nested type a tool script as well.
-            if (!isTool && scriptType.IsNested)
-            {
-                isTool = scriptType.DeclaringType?.IsDefined(typeof(ToolAttribute), inherit: false) ?? false;
-            }
-
-            // Every script in the GodotTools assembly is a tool script.
-            if (!isTool && scriptType.Assembly.GetName().Name == "GodotTools")
-            {
-                isTool = true;
-            }
-
-            bool isGlobalClass = scriptType.IsDefined(typeof(GlobalClassAttribute), inherit: false);
-
-            var iconAttr = scriptType.GetCustomAttribute<IconAttribute>(inherit: false);
-
-            godot_string iconPath = Marshaling.ConvertStringToNative(iconAttr?.Path);
+            var metadata = GetScriptMetadata(scriptType);
+            godot_string iconPath = Marshaling.ConvertStringToNative(metadata.Icon?.Path);
 
             outTypeInfo->ClassName = className;
             outTypeInfo->NativeBaseName = nativeBaseName;
             outTypeInfo->IconPath = iconPath;
-            outTypeInfo->IsTool = isTool.ToGodotBool();
-            outTypeInfo->IsGlobalClass = isGlobalClass.ToGodotBool();
+            outTypeInfo->IsTool = metadata.IsTool.ToGodotBool();
+            outTypeInfo->IsGlobalClass = metadata.IsGlobal.ToGodotBool();
             outTypeInfo->IsAbstract = scriptType.IsAbstract.ToGodotBool();
             outTypeInfo->IsGenericTypeDefinition = scriptType.IsGenericTypeDefinition.ToGodotBool();
             outTypeInfo->IsConstructedGenericType = scriptType.IsConstructedGenericType.ToGodotBool();
+        }
+
+        private static readonly ConditionalWeakTable<Type, ScriptMetadata> ScriptMetadataCache = new();
+
+        private static ScriptMetadata GetScriptMetadata(Type type) =>
+            ScriptMetadataCache.GetValue(type, static t => new ScriptMetadata(t));
+
+        private sealed class ScriptMetadata
+        {
+            internal readonly IconAttribute? Icon;
+            internal readonly bool IsGlobal;
+            internal readonly bool IsTool;
+            internal readonly bool InheritedTool;
+
+            internal ScriptMetadata(Type type)
+            {
+                Icon = type.GetCustomAttribute<IconAttribute>(inherit: false);
+                IsGlobal = type.IsDefined(typeof(GlobalClassAttribute), inherit: false);
+                InheritedTool = Attribute.IsDefined(type, typeof(ToolAttribute));
+                // Nested scripts and GodotTools also run in the editor without an explicit attribute.
+                IsTool = type.IsDefined(typeof(ToolAttribute), inherit: false)
+                    || (type.IsNested && type.DeclaringType?.IsDefined(typeof(ToolAttribute), inherit: false) == true)
+                    || type.Assembly.GetName().Name == "GodotTools";
+            }
         }
 
         [ThreadStatic] private static TrampolineCollectorPool? _cachedTrampolineCollectorPool;
@@ -842,17 +848,32 @@ namespace Godot.Bridge
                     _cachedTrampolineCollectorPool = pool;
                 }
 
+                *outShouldFallbackToLegacyTrampolines = LegacyBindings.GetValue(scriptType,
+                    static t => new LegacyBindingInfo(t)).LegacyTrampolines.ToGodotBool();
+            }
+            catch (Exception e)
+            {
+                ExceptionUtils.LogException(e);
+            }
+        }
+
+        private static readonly ConditionalWeakTable<Type, LegacyBindingInfo> LegacyBindings = new();
+
+        private sealed class LegacyBindingInfo
+        {
+            internal readonly bool LegacyTrampolines;
+
+            internal LegacyBindingInfo(Type scriptType)
+            {
                 Type native = GodotObject.InternalGetClassNativeBase(scriptType);
 
                 // No need to check for "HasGodotClassMethod" nor "HasGodotClassSignal",
                 // as these always accompany "InvokeGodotClassMethod" and "RaiseGodotClassSignalCallbacks".
-                *outShouldFallbackToLegacyTrampolines =
+                LegacyTrampolines =
                     (DoesUserScriptContainMethod("InvokeGodotClassMethod")
                      || DoesUserScriptContainMethod("SetGodotClassPropertyValue")
                      || DoesUserScriptContainMethod("GetGodotClassPropertyValue")
-                     || DoesUserScriptContainMethod("RaiseGodotClassSignalCallbacks")).ToGodotBool();
-
-                return;
+                     || DoesUserScriptContainMethod("RaiseGodotClassSignalCallbacks"));
 
                 bool DoesUserScriptContainMethod(string methodName)
                 {
@@ -870,10 +891,6 @@ namespace Godot.Bridge
 
                     return false;
                 }
-            }
-            catch (Exception e)
-            {
-                ExceptionUtils.LogException(e);
             }
         }
 

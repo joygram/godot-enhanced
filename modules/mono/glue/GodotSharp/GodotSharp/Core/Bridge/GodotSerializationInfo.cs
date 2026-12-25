@@ -42,11 +42,12 @@ public sealed class GodotSerializationInfo : IDisposable
 
     public void AddSignalEventDelegate(StringName name, Delegate eventDelegate)
     {
-        var serializedData = new Collections.Array();
+        using var serializedData = new Collections.Array();
 
         if (DelegateUtils.TrySerializeDelegate(eventDelegate, serializedData))
         {
-            _signalEvents[name] = serializedData;
+            using Variant payload = serializedData;
+            _signalEvents[name] = payload;
         }
         else if (OS.IsStdOutVerbose())
         {
@@ -59,7 +60,9 @@ public sealed class GodotSerializationInfo : IDisposable
     {
         if (_signalEvents.TryGetValue(name, out Variant serializedData))
         {
-            if (DelegateUtils.TryDeserializeDelegate(serializedData.AsGodotArray(), out var eventDelegate))
+            using var payload = serializedData;
+            using var data = payload.AsGodotArray();
+            if (DelegateUtils.TryDeserializeDelegate(data, out var eventDelegate))
             {
                 value = eventDelegate as T;
 
