@@ -4,13 +4,24 @@
 기본 CoreCLR 구성은 .NET 11의 단일 스레드 브라우저 런타임을 정적으로 연결하는 실험 기능이다.
 각 템플릿은 완전한 엔진이며 게임 하나에는 한 런타임만 들어간다.
 
+### GE 패키지 식별
+
+GE 4.8.0 / 1.4.0의 바인딩 이름은 `godotEnhancedSharp.dll`이고 내부 식별자는 `ge-4.8.0-1.4.0`이다.
+NuGet 버전은 `4.8.0-ge.1.4.0`이다. 키트의 nuget 폴더를 패키지 소스로 등록하고 GE 편집기로 프로젝트를 열면
+기존 csproj를 백업한 뒤 `Godot.NET.Sdk/4.8.0-ge.1.4.0`으로 갱신한다. CI에서는 이 SDK 버전을 직접 지정한다.
+이전 GodotSharp.dll을 직접 참조하는 라이브러리는 새 바인딩으로 다시 빌드한다. 전역 NuGet 캐시 삭제는 필요 없다.
+
+Mono와 CoreCLR은 같은 C# API를 사용한다. 네이티브 콜백은 어셈블리 이름을 사용하므로 **템플릿도 함께 갱신한다**.
+편집기는 ZIP의 godotEnhancedSharp.props, Wasm 런타임 문자열과 게시된 DLL의 이름·버전을 대조한다.
+같은 이름으로 바꾼 구형 ZIP도 거부한다. 설치 시 Mono는 엔진의 기본 탐색 이름 web_release.zip 등으로도 복사한다.
+
 이미 편집기와 해당 버전의 웹 템플릿을 설치했다면 [게임 내보내기](#게임-내보내기)로 이동한다.
 
 ## 어떤 구성을 선택할까?
 
 - **웹에서 전투나 경로 탐색을 독립적인 작업으로 나눌 수 있다면 Mono 멀티스레드**를 우선 검토한다. 아래 전투 실험에서는 같은 워커 수로 비교했을 때 병렬 실행이 가장 빨랐다.
 - **병렬 작업이 없거나 메모리와 호스팅 제약이 크다면 Mono 단일 스레드**가 적합하다. 이 구성은 Wasm 용량이 가장 작고 교차 출처 격리 헤더가 필요 없다.
-- **CoreCLR 12 멀티스레드는 호환성 시험용**으로 유지한다. GE 안에서 관리 스레드를 사용할 수 있고 이 전투의 관리 힙 관측값도 작았다. 전체 메모리와 실행 시간은 Mono가 유리했다. 게임 배포 기본값을 바꿀 근거는 없다.
+- **CoreCLR 12 멀티스레드는 호환성 시험용**으로 유지한다. GE 안에서 관리 스레드를 사용할 수 있고 이 전투의 관리 힙 관측값도 작았다. 이 실험에서 Mono는 렌더러 최대 관측 메모리가 작고 전투 처리량이 높았다. 게임 배포 기본값을 바꿀 근거는 없다.
 
 ## 로컬에서 템플릿 빌드
 
@@ -34,8 +45,8 @@ SQLite가 필요하면 선택한 명령에
 
 | 런타임 | bin 산출물 | 키트 파일 |
 |---|---|---|
-| Mono | godot.web.template_release.wasm32.mono.zip | web_release.zip |
-| Mono 단일 스레드 | godot.web.template_release.wasm32.nothreads.mono.zip | web_nothreads_release.zip |
+| Mono | godot.web.template_release.wasm32.mono.zip | web_mono_release.zip |
+| Mono 단일 스레드 | godot.web.template_release.wasm32.nothreads.mono.zip | web_mono_nothreads_release.zip |
 | CoreCLR | godot.web.template_release.wasm32.nothreads.coreclr.zip | web_coreclr_nothreads_release.zip |
 
 ## 배포 키트 만들기 (선택)
@@ -100,6 +111,99 @@ SDK에 WasmEnableThreads=true를 지정해도 CoreCLR 11.0.0의 Wasm은 공유 �
 GodotTools는 mono-single, mono-threads, coreclr별로 publish 중간 파일을 분리한다.
 단일 스레드 Mono에서 트리밍 시 예약 작업의 콜백 토큰을 보존하도록 Godot.NET.Sdk가 System.Private.CoreLib을 유지한다.
 이 변경을 사용하려면 편집기 도구와 SDK 패키지를 함께 갱신한 후 게임을 다시 내보낸다.
+
+<a id="ge-frame-audit"></a>
+
+## GE 코드 검증과 측정 범위
+
+**전투 1,000회의 합계 시간은 C# 시뮬레이션 처리량을 비교하는 지표다.** 게임 시작 시간과 실제 화면의 프레임 간격은 별도로 측정해야 한다.
+YangVil의 동일 마을 씬에서 두 Release 구성을 번갈아 3회 실행했다. Chromium 159, WebGL 소프트웨어 렌더링, 960×540,
+Emscripten 워커 16개와 Godot 워커 4개를 사용했다. CoreCLR 12는 전체 프레임워크를 포함했다. 이 표는 GE 1d2af2ebf1과 godotEnhancedSharp.dll로 다시 측정했다.
+
+| 측정 구간 | Mono 11 MT | CoreCLR 12 MT |
+|---|---:|---:|
+| 마을 ProcessFrame 간격 중앙값 | 16.53 ms | 16.57 ms |
+| 마을 ProcessFrame 간격 95백분위 | 17.68 ms | 17.73 ms |
+| Node.GetChildCount() 10만 회 | 11.12 ms | 17.80 ms |
+| C# 전투 1,000회 직렬 합계 | 800 ms | 3,671 ms |
+| 병렬 시작 요청부터 첫 작업 진입까지 | 1.98 ms | 1.07 ms |
+| 첫 작업 진입부터 두 작업 계산 종료까지 | 499.05 ms | 2,173.61 ms |
+| 계산 종료부터 메인 스레드의 완료 확인까지 | 6.73 ms | 3.05 ms |
+
+[실행별 기록](dotnet-web-engine-trials.csv)의 각 열을 독립적으로 집계했다. 항목별 중앙값을 더하면 총시간의 중앙값과 다를 수 있다.
+
+- **마을 화면**에서는 30프레임을 예열하고 연속 120개 ProcessFrame 사이의 경과 시간을 Stopwatch로 쟀다.
+  실행별로 정렬한 60번째와 114번째 값을 사용했다. 화면 갱신 주기의 영향을 받으므로 최대 FPS나 GPU 처리 여유는 알 수 없다.
+- **엔진 호출**은 자식 노드가 3개인 상태에서 GetChildCount를 1,000회 예열하고 10만 회 호출한 결과 합계가 300,000인지 검사했다.
+  이 값에는 C# 반복문과 네이티브 호출, 반환 처리가 포함된다. 다른 API에 이 수치를 일괄 적용할 수 없다.
+- **전투**는 Game, Battle, Tables의 C# 코드로만 계산했다. DB 초기화, 로그, 씬 전환을 직렬 타이머에서 제외했다.
+  병렬 실험은 두 작업에 500회씩 배분하고 Stopwatch.GetTimestamp로 진입과 종료를 기록했다. 모든 실행에서 30,000스텝과 1,000승을 확인했다.
+- **결과 확인**은 매 ProcessFrame에 완료 개수를 읽는다. [CSharpLanguage::frame](../modules/mono/csharp_script.cpp#L536)은
+  [ScriptManagerBridge.FrameCallback](../modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/ScriptManagerBridge.cs#L78)을 호출하고,
+  [GodotTaskScheduler.Activate](../modules/mono/glue/GodotSharp/GodotSharp/Core/GodotTaskScheduler.cs#L73)는 대기 작업과 후속 처리를 실행한다.
+  표의 완료 확인 시간에는 다음 프레임까지의 대기가 포함된다. 스케줄러 자체의 CPU 사용 시간은 이 수치로 알 수 없다.
+
+### C++과 C# 바인딩 검사
+
+GE 5f3f12d40a의 Mono 11·CoreCLR 12 멀티스레드 Release 템플릿에서 [바인딩 검사 도구](../misc/scripts/web_binding_audit)를 실행했다.
+생성된 코어 C# 래퍼의 조회 18,429개에서 중복을 제거한 클래스·메서드·호환성 해시 조합은 16,231개였다.
+
+| 항목 | 양쪽 런타임에서 각각 확인한 개수 |
+|---|---:|
+| 네이티브 MethodBind 조회 성공 | 15,313 |
+| 클래스 자체가 없는 조합 | 916 (87개 클래스) |
+| 클래스가 있으나 메서드가 없음 | 2 |
+| 메서드 이름이 있으나 호환성 조회 실패 | 0 |
+
+[미제공 목록](dotnet-web-unavailable.csv)에는 OpenXR, 렌더링 장치 관련 클래스, Gdx 등이 포함된다.
+RenderingServer.get_rendering_device와 create_local_rendering_device는 C++에서 RD_ENABLED일 때만 등록된다.
+기존 일반 GodotSharp 4.8.0이 섞인 테스트에서는 누락된 메서드 때문에 RenderingServer 초기화가 실패했다.
+GE 바인딩에서는 같은 조건에서 RenderLoopEnabled를 정상적으로 읽고 변경했다.
+
+조회 성공은 인수와 반환값의 메모리 배치까지 보장하지 않는다. 별도로 객체, StringName, NodePath, Vector2, Transform2D,
+Color, RID, 64비트 정수 Variant, 신호와 RenderingServer 설정을 실제 호출했다.
+검사 범위는 C#에서 네이티브로 요청하는 코어 메서드다. C#에 노출되지 않은 네이티브 API 전체나 모든 시그니처의 실행을 검증한 것은 아니다.
+
+### 알림 호출 경로
+
+[C++ 알림 처리](../modules/mono/csharp_script.cpp)에서 스크립트 등록과 재로딩 시 처리기를 저장한다.
+처리기와 기존 호환 경로가 모두 없을 때는 인수 생성과 메서드 표 조회를 생략한다.
+[변경 전후 측정](dotnet-web-notifications.csv)은 500회 예열 뒤 사용자 알림 50,000회를 순방향과 역방향으로 번갈아 보낸 시간이다.
+처리기가 없을 때 세 실행의 중앙값은 Mono 9.41 → 8.50 ms, CoreCLR 11.41 → 10.84 ms였다.
+직접 구현과 상속 모두 예열 포함 50,500회 수신했다. Mono 직접 구현은 21.25 → 22.08 ms로 늘었다.
+모든 호출에서 빨라졌다는 근거는 없다.
+
+### 전투 계산 구간별 검증
+
+[진단용 측정](dotnet-web-battle-phases.csv)에서는 각 구성마다 브라우저를 세 번 열고 한 세션에서 두 번씩 실행했다.
+아래 값은 1,000전 합계의 중앙값이다. 구간별 시계와 스레드 할당량 측정 비용이 포함되어 위의 일괄 측정과 직접 비교할 수 없다.
+
+| 구간 | Mono 11 ms | CoreCLR 12 ms |
+|---|---:|---:|
+| 전투 생성 BuildBattle | 238 | 1,319 |
+| 웨이브 전환 AdvanceWave | 5 | 7 |
+| 자동 선택 AutoPick | 118 | 330 |
+| 명령 확정 Commit | 98 | 300 |
+| 행동 처리 Step | 455 | 1,736 |
+
+진단용 게임 복사본에서 공격 대상 선택 중 임시 목록과 정렬을 한 번의 순회로 바꿨다.
+우선 대상과 동률일 때의 첫 대상 규칙은 유지했다. Step 구간 중앙값이 Mono 218 ms, CoreCLR 1,297 ms로 줄었다.
+같은 구간의 누적 관리 할당량은 각각 25.73 → 9.58 MB, 16.89 → 8.80 MB였다.
+모든 실행에서 6,000개 명령, 30,000스텝, 1,000승을 확인했다. 유닛 수를 늘린 실험이나 모든 행동의 일치 검사는 수행하지 않았다.
+이 변경은 원본 게임과 GE 배포 코드에는 포함하지 않았다. 전투 생성 비용과 두 런타임의 나머지 차이는 더 분석해야 한다.
+
+### 렌더링과 계산의 관계
+
+[렌더링 전환 실험](dotnet-web-render-trials.csv)에서는 바인딩 개명 전 GE 패키지의 RenderingServer.RenderLoopEnabled를
+켬 → 끔 → 끔 → 켬 순서로 전환했다. 각 전환 후 두 프레임을 기다리고 전투 1,000회를 두 작업으로 나누었다.
+3회 실행에서 상태별 작업 구간 6개의 중앙값은 Mono 518.93 → 436.44 ms, CoreCLR 2,254.82 → 1,883.17 ms였다.
+소프트웨어 렌더링을 끄면 두 구성 모두 작업 시간이 약 16% 감소했다. 실제 GPU에서 같은 차이를 가정할 수 없다.
+
+### 엔진 외부에서 같은 전투 코드 실행
+
+바인딩 교체 전 CoreCLR 12의 PCK에서 YangVil.dll과 GodotSharp.dll을 추출하고 동일 CI 팩의 브라우저 호스트에서 같은 Batch 메서드를 호출했다.
+GE 씬을 실행하지 않은 세 번의 직렬 합계는 7,300 / 7,003 / 6,921 ms, 병렬 합계는 1,768 / 1,773 / 1,900 ms였다.
+브라우저 호스트의 실행 스레드와 네이티브 빌드, 완료 대기 방식(Thread.Join)이 달라 두 환경의 차이를 GE 오버헤드로 환산할 수 없다.
 
 ## .NET 11 전투 부하 측정
 

@@ -11,7 +11,8 @@ find / -xdev -maxdepth 6 \( -type d \( -name ndk -o -name cmdline-tools -o -name
 echo "java: $(command -v java) $(java -version 2>&1 | head -1)"
 echo "sdkmanager: $(command -v sdkmanager || echo -)"
 echo "dotnet workloads: $(dotnet workload list 2>/dev/null | tail -n +4 | tr '\n' ' ')"
-ver=$(basename "$(ls bin/nuget/Godot.NET.Sdk.*.nupkg 2>/dev/null | head -1)" .nupkg); ver=${ver#Godot.NET.Sdk.}
+ver=$(sed -n 's:.*<PackageVersion_Godot_NET_Sdk>\([^<]*\)</PackageVersion_Godot_NET_Sdk>.*:\1:p' modules/mono/SdkPackageVersions.props 2>/dev/null || true)
+[[ "$ver" == *-ge.* && -f "bin/nuget/Godot.NET.Sdk.$ver.nupkg" ]] || ver=""
 [ -n "$ver" ] || { echo "(bin/nuget 없음 → publish 시도 생략)"; exit 0; }
 w="${JOB_DIR:-/tmp}/aot-android"; rm -rf "$w"; mkdir -p "$w"
 cat > "$w/nuget.config" <<EOF

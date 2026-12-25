@@ -41,14 +41,17 @@ fi
 work="$(mktemp -d)"
 name="godot-$version-enhanced.dotnet-web.$os-$arch"
 d="$work/$name"; mkdir -p "$d/nuget"
-cp bin/nuget/*.nupkg "$d/nuget/"
+ge_pkg="$godot-ge.$(tr -d '[:space:]' < ENHANCED_VERSION)"
+for package in godotEnhancedSharp GodotSharpEditor Godot.NET.Sdk Godot.SourceGenerators; do
+	cp "bin/nuget/$package.$ge_pkg.nupkg" "$d/nuget/"
+done
 cp patches/dotnet-web-kit/{Program.cs,global.json,README.txt,install.sh,install.bat} "$d/"
 # 편집기가 템플릿을 찾는 폴더 이름 = 버전에서 커밋 해시를 뺀 것. 설치 스크립트가 읽는다.
 printf '%s' "$("$exe" --headless --version | tail -1 | tr -d '\r' | sed -E 's/\.[0-9a-f]{7,40}$//')" > "$d/version.txt"
 echo "── 템플릿 폴더 이름: $(cat "$d/version.txt")"
 echo "── 웹 템플릿 ($tag)"
-pairs=("godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_nothreads_release.zip" \
-	"godot.web.template_debug.wasm32.mono.zip:web_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_nothreads_debug.zip")
+pairs=("godot.web.template_release.wasm32.mono.zip:web_mono_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_mono_nothreads_release.zip" \
+	"godot.web.template_debug.wasm32.mono.zip:web_mono_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_mono_nothreads_debug.zip")
 if [ "${INCLUDE_CORECLR:-0}" = 1 ]; then
     pairs+=("godot.web.template_release.wasm32.nothreads.coreclr.zip:web_coreclr_nothreads_release.zip")
     if [ "${INCLUDE_CORECLR_DEBUG:-0}" = 1 ]; then
@@ -73,9 +76,19 @@ for pair in "${pairs[@]}"; do
         exit 1
     fi
 done
-[ -f "$d/web_release.zip" ] || { echo "✘ 웹 릴리스 템플릿 없음 ($tag)"; exit 1; }
-# debug 템플릿이 없으면 release 로 대신 (설치 스크립트가 둘 다 요구)
-[ -f "$d/web_debug.zip" ] || cp "$d/web_release.zip" "$d/web_debug.zip"
+[ -f "$d/web_mono_release.zip" ] || { echo "✘ 웹 릴리스 템플릿 없음 ($tag)"; exit 1; }
+# Do not ship a template from a pre-GE binding build under a new name.
+"$py" - "$d" "ge-$version" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+import zipfile
+for template in Path(sys.argv[1]).glob("web_*.zip"):
+    with zipfile.ZipFile(template) as z:
+        props = ET.fromstring(z.read("godotEnhancedSharp.props"))
+        if props.findtext("PropertyGroup/GodotEnhancedIdentity") != sys.argv[2]:
+            raise SystemExit(f"Wrong GE version in {template.name}")
+PY
 
 if [ "$os" = macos ]; then
 	app="$d/Godot.app"

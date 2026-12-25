@@ -1,0 +1,13 @@
+case,trial,absent_ms,direct_ms,inherited_ms
+coreclr12-mt-after,1,10.7097,31.4498,31.275
+coreclr12-mt-after,2,18.3651,31.9098,31.14
+coreclr12-mt-after,3,10.8449,31.1201,30.935
+coreclr12-mt-before,1,12.0051,32.1999,33.11
+coreclr12-mt-before,2,11.4099,31.3848,31.8197
+coreclr12-mt-before,3,10.7847,32.0302,34.5249
+mono-mt-after,1,8.4951,22.0751,17.7648
+mono-mt-after,2,13.4599,25.9499,17.0652
+mono-mt-after,3,8.355,20.6,17.355
+mono-mt-before,1,9.41,22.39,20.9548
+mono-mt-before,2,15.18,20.28,18.0349
+mono-mt-before,3,9.27,21.2451,17.5797

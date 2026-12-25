@@ -5,7 +5,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
-for file in version.txt web_release.zip web_debug.zip nuget; do
+for file in version.txt web_mono_release.zip nuget; do
   [[ -e "$here/$file" ]] || { echo "Error: '$here/$file' not found." >&2; exit 1; }
 done
 command -v dotnet >/dev/null || { echo "Error: 'dotnet' not found. Install the .NET 11 SDK first." >&2; exit 1; }
@@ -19,9 +19,14 @@ nuget_dir="$HOME/.nuget/NuGet/nuget"
 
 echo "Copying export templates to '$template_dir'..."
 mkdir -p "$template_dir"
-cp -f "$here/web_release.zip" "$here/web_debug.zip" "$template_dir/"
-# Single-threaded templates (Thread Support off: no COOP / COEP headers needed)
-for f in web_nothreads_release.zip web_nothreads_debug.zip web_coreclr_nothreads_release.zip web_coreclr_nothreads_debug.zip; do [[ -e "$here/$f" ]] && cp -f "$here/$f" "$template_dir/"; done
+for file in "$here"/web_mono_*.zip "$here"/web_coreclr_*.zip; do
+  [[ -f "$file" ]] || continue
+  name=$(basename "$file")
+  cp -f "$file" "$template_dir/$name"
+  if [[ "$name" == web_mono_* ]]; then
+    cp -f "$file" "$template_dir/web_${name#web_mono_}"
+  fi
+done
 
 echo "Copying NuGet packages to '$nuget_dir'..."
 mkdir -p "$nuget_dir"

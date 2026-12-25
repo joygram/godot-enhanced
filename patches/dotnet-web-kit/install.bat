@@ -1,17 +1,19 @@
 @echo off
 rem Installs the C# web export files on Windows. Run from the extracted folder.
 set /p VERSION=<"%~dp0version.txt"
-if not defined VERSION echo Error: version.txt not found next to install.bat. & exit /b 1
+if not defined VERSION (echo Missing version.txt & exit /b 1)
 set "TEMPLATE_FOLDER=%AppData%\Godot\export_templates\%VERSION%"
 set "NUGET_FOLDER=%AppData%\NuGet\nuget"
 
 echo Copying export templates to "%TEMPLATE_FOLDER%"...
 md "%TEMPLATE_FOLDER%" 2>nul
-copy /y "%~dp0web_release.zip" "%TEMPLATE_FOLDER%" >nul
-copy /y "%~dp0web_debug.zip" "%TEMPLATE_FOLDER%" >nul
-rem Single-threaded templates (Thread Support off: no COOP / COEP headers needed)
-if exist "%~dp0web_nothreads_release.zip" copy /y "%~dp0web_nothreads_release.zip" "%TEMPLATE_FOLDER%" >nul
-if exist "%~dp0web_nothreads_debug.zip" copy /y "%~dp0web_nothreads_debug.zip" "%TEMPLATE_FOLDER%" >nul
+if not exist "%~dp0web_mono_release.zip" (echo Missing Mono release template & exit /b 1)
+for %%F in (release debug nothreads_release nothreads_debug) do (
+    if exist "%~dp0web_mono_%%F.zip" (
+        copy /y "%~dp0web_mono_%%F.zip" "%TEMPLATE_FOLDER%\web_mono_%%F.zip" >nul || exit /b 1
+        copy /y "%~dp0web_mono_%%F.zip" "%TEMPLATE_FOLDER%\web_%%F.zip" >nul || exit /b 1
+    )
+)
 if exist "%~dp0web_coreclr_nothreads_release.zip" copy /y "%~dp0web_coreclr_nothreads_release.zip" "%TEMPLATE_FOLDER%" >nul
 if exist "%~dp0web_coreclr_nothreads_debug.zip" copy /y "%~dp0web_coreclr_nothreads_debug.zip" "%TEMPLATE_FOLDER%" >nul
 

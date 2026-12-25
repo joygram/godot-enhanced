@@ -17,12 +17,12 @@ echo "── glue·어셈블리·NuGet"
 "$exe" --headless --quit --generate-mono-glue modules/mono/glue >/dev/null 2>&1
 rm -rf bin/nuget
 "$py" modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget >/dev/null
-sdk=$(ls bin/nuget/Godot.NET.Sdk.*.nupkg | head -1); ver=$(basename "$sdk" .nupkg); ver=${ver#Godot.NET.Sdk.}
+ver=$(sed -n 's:.*<PackageVersion_Godot_NET_Sdk>\([^<]*\)</PackageVersion_Godot_NET_Sdk>.*:\1:p' modules/mono/SdkPackageVersions.props 2>/dev/null || true)
+[[ "$ver" == *-ge.* && -f "bin/nuget/Godot.NET.Sdk.$ver.nupkg" ]] || { echo "Missing matching GE SDK"; exit 1; }
 echo "Godot.NET.Sdk $ver"
-# 같은 버전 번호로 캐시된 옛 패키지를 쓰지 않게 비움
-rm -rf "$HOME/.nuget/packages/godot.net.sdk/$ver" "$HOME/.nuget/packages/godotsharp/$ver" "$HOME/.nuget/packages/godot.sourcegenerators/$ver"
 
 work="${JOB_DIR:-/tmp}/trim"; rm -rf "$work"; mkdir -p "$work/p"
+export NUGET_PACKAGES="$work/ge-nuget"
 cat > "$work/p/nuget.config" <<EOF
 <configuration><packageSources><clear /><add key="local" value="$root/bin/nuget" /><add key="nuget.org" value="https://api.nuget.org/v3/index.json" /></packageSources></configuration>
 EOF

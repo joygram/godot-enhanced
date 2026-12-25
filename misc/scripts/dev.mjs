@@ -175,7 +175,11 @@ function installLocal(mono) {
 	let n = 0;
 	for (const [src, dst] of Object.entries(names)) {
 		const p = join(root, "bin", `godot.web.${src}`);
-		if (existsSync(p)) { cpSync(p, join(tdir, dst)); n++; }
+		if (existsSync(p)) {
+			cpSync(p, join(tdir, dst));
+			if (mono) cpSync(p, join(tdir, dst.replace(/^web_/, "web_mono_")));
+			n++;
+		}
 	}
 	say(`✔ 로컬 설치 ${installed}\n      웹 템플릿 ${n}/${Object.keys(names).length} → ${tdir}${n < 4 ? ` (빠진 것 = npm run build:web${mono ? " (C#: release_all csharp)" : ""})` : ""}`);
 	return true;

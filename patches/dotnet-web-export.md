@@ -27,7 +27,7 @@ The patch is mixed, so building it needs more than SCons:
 | MSBuild | 8 (`.csproj`, `.props`, `.targets`) | `Godot.NET.Sdk` Browser settings, runtime pack project |
 | Python / SCons | 5 (`mono_configure.py`, `config.py`, `SCsub`, `detect.py`, `emscripten_helpers.py`) | Build options, mono support on web, JS post step |
 
-- Besides the engine binary the build produces managed output: the `GodotSharp` assemblies and NuGet packages. They must be built after the C# glue is generated and shipped with the editor.
+- Besides the engine binary the build produces managed output: the `godotEnhancedSharp` assemblies and NuGet packages. They must be built after the C# glue is generated and shipped with the editor.
 - Build tools needed: SCons, Emscripten 6.0.2 (web), .NET 11 SDK and the `wasm-tools` workload.
 - Applying only this patch to a stock tree is not enough for users: they also need the matching NuGet packages (built from the patched SDK files) and `.mono` web templates.
 
@@ -56,7 +56,7 @@ Our own addition: it is kept as one patch file so it can be applied alone or wit
 - .NET 11 SDK with the `wasm-tools` workload.
 - A `Program.cs` with at least one top-level statement in the project root; `{}` is enough.
 - Web templates `web_release.zip` / `web_debug.zip` in `export_templates/<version>.stable.mono`.
-- The NuGet packages built with the editor (`GodotSharp` etc.) in a local NuGet source.
+- The NuGet packages built with the editor (`godotEnhancedSharp` etc.) in a local NuGet source.
 - You may need this in the `.csproj`:
 
 ```xml
@@ -122,7 +122,7 @@ scons platform=web target=template_debug module_mono_enabled=yes module_sqlite_e
 | MSBuild | 8 | `Godot.NET.Sdk`의 Browser 설정, 런타임 팩 프로젝트 |
 | Python / SCons | 5 | 빌드 옵션, 웹의 mono 지원, JS 후처리 |
 
-- 결과물이 엔진 바이너리 하나로 끝나지 않습니다. `GodotSharp` 어셈블리와 NuGet 패키지도 함께 만들어야 하고, C# 글루를 먼저 생성한 뒤에 빌드해서 편집기와 함께 배포합니다.
+- 결과물이 엔진 바이너리 하나로 끝나지 않습니다. `godotEnhancedSharp` 어셈블리와 NuGet 패키지도 함께 만들어야 하고, C# 글루를 먼저 생성한 뒤에 빌드해서 편집기와 함께 배포합니다.
 - 필요한 도구: SCons, Emscripten 6.0.2(웹), .NET 11 SDK, `wasm-tools` 워크로드.
 - 패치만 일반 소스에 적용해서는 사용자가 쓸 수 없습니다. 패치된 SDK로 만든 NuGet 패키지와 `.mono` 웹 템플릿이 함께 있어야 합니다.
 
@@ -149,7 +149,7 @@ scons platform=web target=template_debug module_mono_enabled=yes module_sqlite_e
 - .NET 11 SDK와 `wasm-tools` 워크로드가 필요합니다.
 - 프로젝트 루트에 최상위 문장이 하나 이상 있는 `Program.cs`가 필요합니다. `{}`만 있어도 됩니다.
 - `export_templates/<버전>.stable.mono` 폴더에 `web_release.zip` / `web_debug.zip`을 둡니다.
-- 편집기와 함께 빌드한 NuGet 패키지(`GodotSharp` 등)를 로컬 NuGet 소스로 등록합니다.
+- 편집기와 함께 빌드한 NuGet 패키지(`godotEnhancedSharp` 등)를 로컬 NuGet 소스로 등록합니다.
 
 ### 한계
 

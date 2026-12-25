@@ -5,13 +5,15 @@ Experimental. See https://github.com/joygram/godot-enhanced/blob/main/patches/do
 
 1. Extract this zip.
 2. Run install.bat (Windows) or `bash install.sh` (macOS / Linux).
-   It copies web_release.zip / web_debug.zip to the export templates folder
+   It installs web_mono_release.zip as web_release.zip and adds optional templates in the folder
    named in version.txt, registers ./nuget as a local NuGet source and
    installs the .NET workload wasm-tools (.NET 11 SDK required).
 3. In your project's .csproj set <TargetFramework>net11.0</TargetFramework>.
    It must match the framework the web templates were built for (net11.0).
 4. Copy Program.cs (a single `{}`) to your project root if it has none.
 5. Open the project with the editor from this zip and export for the web.
+   Use the GE SDK and godotEnhancedSharp.dll from the same kit. Rebuild third-party
+   assemblies that reference GodotSharp.dll. Older web templates are incompatible.
 
 Limits: no GDExtension in C# web builds; threaded template, so the web server
 must send COOP / COEP headers (itch.io: enable "SharedArrayBuffer support").
