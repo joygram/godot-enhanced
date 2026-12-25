@@ -32,6 +32,7 @@
 
 #include "gdscript.h"
 #include "gdscript_aot.h"
+#include "gdscript_ast.h"
 #include "gdscript_cache.h"
 #include "gdscript_parser.h"
 #include "gdscript_prebuild.h"
@@ -244,6 +245,7 @@ void initialize_gdscript_module(ModuleInitializationLevel p_level) {
 		memnew(GDScriptEditorLanguage);
 
 		GDREGISTER_CLASS(GDScriptSyntaxHighlighter);
+		GDREGISTER_CLASS(GDScriptAst);
 #ifndef GDSCRIPT_NO_LSP
 		register_lsp_types();
 		memnew(GDScriptLanguageProtocol);
