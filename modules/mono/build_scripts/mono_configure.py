@@ -247,6 +247,8 @@ def configure(env, env_mono):
         )
 
         env.AddJSLibraries([os.path.join(mono_runtime_path, "src", "es6", "dotnet.es6.lib.js")])
+        if not env["threads"]:
+            env.AddJSLibraries([os.path.join(module_dir, "runtime", "library_dotnet_schedule.js")])
 
 
 """

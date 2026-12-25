@@ -181,6 +181,14 @@ jobs:
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget
       - name: Build web template
         run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags=-sMALLOC=mimalloc
+      # Left as .NET's empty stubs, these calls make every await on a timer or the thread pool hang
+      - name: .NET timers run without threads
+        if: matrix.suffix == '.nothreads'
+        run: |
+          unzip -p "bin/godot.web.${{ matrix.target }}.wasm32.nothreads.mono.zip" godot.js > nothreads.js
+          grep -q "_SystemJS_ExecuteTimerCallback()" nothreads.js
+          grep -q "_SystemJS_ExecuteBackgroundJobCallback()" nothreads.js
+          if grep -E "SystemJS_Schedule(Timer|BackgroundJob)Impl ?\([^)]*\) ?\{ ?return" nothreads.js; then exit 1; fi
       # Crash stacks: debug templates carry function names, release templates get a separate name table
       - name: Function name table
         if: matrix.target == 'template_release'
