@@ -12,6 +12,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
+import { distribute, idleLinux, runPinned } from "./release_workers.mjs";
 import { plan, products } from "./release_plan.mjs";
 import { releaseAsset, releaseName } from "./release_name.mjs";
 
@@ -21,11 +22,7 @@ const ver = readFileSync(join(root, "version.py"), "utf8");
 const pick = (k) => ver.match(new RegExp(`^${k}\\s*=\\s*(\\d+)`, "m"))[1];
 const version = `${pick("major")}.${pick("minor")}.${pick("patch")}-${readFileSync(join(root, "ENHANCED_VERSION"), "utf8").trim()}`;
 const node = (...args) => spawnSync(process.execPath, args, { cwd: root, stdio: "inherit" }).status === 0;
-// C# 은 편집기 → 템플릿 → 키트가 같은 머신에 있어야 함 → 처음에 한 대를 골라 끝까지 씀 (순서 = remote_build.mjs)
-const pickMachine = (host) => {
-	const r = spawnSync(process.execPath, [join("misc", "scripts", "remote_build.mjs"), host, "--pick"], { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
-	return r.status === 0 ? r.stdout.trim() : null;
-};
+const commit = () => spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
 const remote = (host, ...args) => node(join("misc", "scripts", "remote_build.mjs"), host, ...args, "--wait");
 const flags = ["accesskit=no", "debug_symbols=no"];
 
@@ -58,20 +55,21 @@ const steps = {
 		["wasm32.dlink.zip", ["dlink_enabled=yes"]], ["wasm32.nothreads.dlink.zip", ["dlink_enabled=yes", "threads=no"]],
 	].filter(([a]) => missing.includes(`godot.web.template_release.${a}`))
 		.map(([, v]) => remote("linux", "platform=web", "target=template_release", ...v, "--release", "web-template")).every(Boolean),
-	csharp: (missing) => {
+	csharp: async (missing) => {
 		const results = [];
-		// linux: C# 편집기 + glue → 빠진 웹 템플릿 하나씩 빌드·업로드 → linux 키트. 키트는 릴리스의 템플릿을 받아 묶음 → 템플릿 먼저
+		// 머신별 편집기·glue 준비 → 빠진 템플릿 병렬 빌드 → 업로드 완료 후 키트 생성
 		// (템플릿 = 빌드 단계로: 검사 단계 제한 1800s 로는 4종 못 끝냄)
 		const tpls = [["template_release", ""], ["template_debug", ""], ["template_release", ".nothreads"], ["template_debug", ".nothreads"]]
 			.filter(([t, s]) => missing.includes(`godot.web.${t}.wasm32${s}.mono.zip`));
 		const lin = missing.some(has(".dotnet-web.linux-x86_64.zip"));
 		if (tpls.length || lin) {
-			const linux = pickMachine("linux");
-			if (!linux) return false;
-			if (!remote(linux, "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
-			for (const [t, s] of tpls) results.push(remoteTemplate(linux, t, s));
-			if (results.includes(false)) return false;
-			if (lin) results.push(remoteKit(linux, "linux-x86_64", "--test", "dotnet-kit"));
+			const sha = commit();
+			const linux = await distribute(idleLinux(), tpls,
+				host => runPinned(host, sha, "platform=linuxbsd", "arch=x86_64", "target=editor",
+					"module_mono_enabled=yes", ...flags, "--test", "dotnet-glue"),
+				(host, [target, suffix]) => remoteTemplate(host, sha, target, suffix));
+			if (!linux || commit() !== sha) return false;
+			if (lin) results.push(remoteKit(linux, "linux-x86_64", "--pin", "--commit", sha, "--test", "dotnet-kit"));
 		}
 		if (results.includes(false)) return false;
 		// mac: C# 편집기 arm64 → 키트
@@ -86,17 +84,19 @@ const tagOf = Object.fromEntries(Object.entries(products).map(([key, prefix]) =>
 
 // C# 웹 템플릿 = 에이전트가 빌드, 이 PC 가 업로드 (에이전트의 GitHub 로그인에 기대지 않음).
 // 릴리스 템플릿은 함수 이름표도 함께 올림 (오류 위치 추적용)
-function remoteTemplate(host, target, suffix) {
+async function remoteTemplate(host, sha, target, suffix) {
 	const name = `godot.web.${target}.wasm32${suffix}.mono`;
 	const dir = join(root, "bin", "remote", host);
-	for (const file of [`${name}.zip`, `${name}.js.symbols`]) rmSync(join(dir, file), { force: true });
-	if (!remote(host, "platform=web", `target=${target}`, "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin",
-		...(suffix ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc")) return false;
+	for (const file of [`${name}.zip`, `${name}.js.symbols`, `${name}.js.symbols.txt`]) rmSync(join(dir, file), { force: true });
+	if (!await runPinned(host, sha, "platform=web", `target=${target}`, "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin",
+		...(suffix ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template")) return false;
+	if (commit() !== sha) throw Error("HEAD changed during template build");
 	const files = [join(dir, `${name}.zip`)];
 	if (!existsSync(files[0])) { console.error(`[release-all] ✘ ${host} 가 ${name}.zip 을 돌려주지 않음`); return false; }
 	if (target === "template_release") {
 		const symbols = join(dir, `${name}.symbols.gz`);
-		writeFileSync(symbols, gzipSync(readFileSync(join(dir, `${name}.js.symbols`)), { level: 9 }));
+		const raw = join(dir, `${name}.js.symbols`);
+		writeFileSync(symbols, gzipSync(readFileSync(existsSync(raw) ? raw : raw + ".txt"), { level: 9 }));
 		files.push(symbols);
 	}
 	ensureDraft("dotnet-web");
@@ -162,7 +162,7 @@ if (args.includes("--plan") || args.includes("--build-changed")) {
 	for (const key of requested.length ? new Set(requested) : Object.keys(targets)) {
 		if (!targets[key].build) continue;
 		const missing = missingOf(tagOf[key]);
-		if (missing.length && !steps[key](missing)) process.exit(1);
+		if (missing.length && !await steps[key](missing)) process.exit(1);
 		if (missingOf(tagOf[key]).length) process.exit(1);
 	}
 	console.log("Selected build complete. Publication requires the full release check.");
@@ -190,7 +190,7 @@ if (!args.includes("--check")) {
 		const missing = missingOf(tagOf[s]);
 		if (!missing.length) { console.log(`\n[release-all] ── ${s}: ${tagOf[s]} 자산 다 있음 → 건너뜀`); continue; }
 		console.log(`\n[release-all] ── ${s}: 빠진 ${missing.length}개 빌드·업로드\n  ${missing.join("\n  ")}`);
-		if (!steps[s](missing)) console.error(`[release-all] ✘ ${s} 일부 실패 — 실패한 산출물은 안 올림, 다음 단계 계속`);
+		if (!await steps[s](missing)) console.error(`[release-all] ✘ ${s} 일부 실패 — 실패한 산출물은 안 올림, 다음 단계 계속`);
 	}
 }
 // 공개 = 세 릴리스가 다 찼을 때만 한꺼번에. 하나라도 비면 전부 초안으로 남아 설치기와 게임이 받지 않음

@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# SCons can reuse an unchanged ZIP. The agent normally returns only files newer than the job.
+set -euo pipefail
+cd "$(dirname "$0")/../../.."
+case " $SCONS_ARGS " in
+  *" target=template_release "*) target=template_release ;;
+  *" target=template_debug "*) target=template_debug ;;
+  *) echo "Missing web template target" >&2; exit 2 ;;
+esac
+suffix=""
+if [[ " $SCONS_ARGS " == *" threads=no "* ]]; then suffix=".nothreads"; fi
+name="godot.web.$target.wasm32$suffix.mono"
+python3 - "bin/$name.zip" "$(git rev-parse HEAD)" <<'PY'
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as archive:
+    if sys.argv[2].encode() not in archive.read("godot.wasm"):
+        sys.exit("Web template does not match the requested commit")
+    if not archive.read("godot.js"):
+        sys.exit("Missing Godot web loader")
+PY
+if [[ ! -s "$JOB_DIR/$name.zip" ]]; then cp "bin/$name.zip" "$JOB_DIR/"; fi
+if [[ $target == template_release ]]; then
+    test -s "bin/$name.js.symbols"
+    # Existing agents return text files from tests. Keep their usual name for fresh builds.
+    if [[ ! -s "$JOB_DIR/$name.js.symbols" ]]; then
+        cp "bin/$name.js.symbols" "$JOB_DIR/$name.js.symbols.txt"
+    fi
+fi

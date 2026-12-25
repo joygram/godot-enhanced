@@ -9,7 +9,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { homedir, tmpdir } from "node:os";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -34,10 +34,12 @@ if (!host || rest.length === 0 || !token) {
 }
 const port = process.env.BUILD_AGENT_PORT || 8790;
 // 머신 순서 = 별칭 본체 → 예비 BUILD_AGENT_<별칭>_<이름>_HOST, _TOKEN (이름순). 앞 머신이 바쁘거나 꺼져 있으면 다음 머신
+const pinned = rest.includes("--pin");
+if (pinned) rest.splice(rest.indexOf("--pin"), 1);
 const machines = [{ alias: host, address, token }];
 for (const k of Object.keys(process.env).sort()) {
 	const spare = k.match(new RegExp(`^BUILD_AGENT_(${key}_\\w+)_HOST$`))?.[1];
-	if (spare) machines.push({ alias: spare.toLowerCase(), address: process.env[k], token: process.env[`BUILD_AGENT_${spare}_TOKEN`] || token });
+	if (!pinned && spare && process.env[k]) machines.push({ alias: spare.toLowerCase(), address: process.env[k], token: process.env[`BUILD_AGENT_${spare}_TOKEN`] || token });
 }
 for (const m of machines) { m.base = `http://${m.address}:${port}`; m.auth = { Authorization: `Bearer ${m.token}` }; }
 const ask = async (m, path) => {
@@ -85,6 +87,23 @@ async function download(result) {
 	console.log(`[remote-build] ✔ ${result.files.length}개 → bin/remote/${host}/\n  ${result.files.join("\n  ")}`);
 	if (result.checks && Object.keys(result.checks).length) console.log(`[remote-build] 검사: ${Object.entries(result.checks).map(([k, v]) => `${k}=${v}`).join(", ")}`);
 	if (result.release) console.log(`[remote-build] 릴리스 업로드: ${result.release}`);
+}
+
+// Parallel releases use explicit aliases. Never move a later step to a different build tree.
+if (rest[0] === "--idle") {
+	const seen = new Set();
+	const available = await Promise.all(machines.filter(m => {
+		if (seen.has(m.base)) return false;
+		seen.add(m.base);
+		return true;
+	}).map(async m => {
+		const s = await ask(m, "/status");
+		if (s.code === 200 && s.text.startsWith("idle")) return m.alias;
+		console.error(`[remote-build] ${m.alias}: ${s.code === 200 ? s.text : s.code || "offline"}`);
+		return null;
+	}));
+	console.log(JSON.stringify(available.filter(Boolean)));
+	process.exit(0);
 }
 
 // 상태·취소
@@ -146,12 +165,16 @@ use(machine);
 if (machines.length > 1) console.log(`[remote-build] 머신: ${machine.alias}`);
 
 // 푸시 전 커밋만 묶음
-const sha = git("rev-parse", "HEAD").stdout.trim();
+const commit = rest.indexOf("--commit");
+const sha = commit < 0 ? git("rev-parse", "HEAD").stdout.trim() : rest.splice(commit, 2)[1];
+if (!/^[a-f0-9]{40}$/.test(sha ?? "") || git("cat-file", "-e", sha + "^{commit}").status !== 0) throw Error("Invalid build commit");
 git("fetch", "-q", "origin");
-const pushed = git("merge-base", "--is-ancestor", "HEAD", "origin/main").status === 0;
+const pushed = git("merge-base", "--is-ancestor", sha, "origin/main").status === 0;
 let body = Buffer.alloc(0);
 if (!pushed) {
-	const bundle = join(tmpdir(), `godot-enhanced-${process.pid}.bundle`);
+	if (sha !== git("rev-parse", "HEAD").stdout.trim()) throw Error("Unpublished build commit changed during dispatch");
+	const bundle = join(root, "bin", "remote", host, `godot-enhanced-${process.pid}.bundle`);
+	mkdirSync(dirname(bundle), { recursive: true });
 	const b = spawnSync("git", ["bundle", "create", bundle, "origin/main..HEAD"], { cwd: root, stdio: ["ignore", "ignore", "inherit"] });
 	if (b.status !== 0) process.exit(1);
 	body = readFileSync(bundle);
