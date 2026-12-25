@@ -134,7 +134,7 @@ Linux arm64:
 2. `npm run local` = 편집기 빌드 → 웹 템플릿 빌드 → 로컬 설치
 3. `godot-enhanced` 로 실제 프로젝트 확인 (로컬 설치 = `~/.godot-enhanced/local`)
 4. [버전 기준](#버전-기준)에 따라 제품 배포 전에 `ENHANCED_VERSION` 올림 → 커밋·푸시
-5. `npm run release`로 새 버전의 빠진 자산을 빌드·업로드해요.
+5. `npm run release -- <editor|web|csharp>`로 바뀐 종류만 빌드해서 공개해요.
 6. 사용자 쪽 = install 명령 재실행 → 최신 릴리스
 
 - 편집기만: `npm run build && npm run install:local`
@@ -154,25 +154,23 @@ node misc/scripts/remote_build.mjs linux --status
 node misc/scripts/remote_build.mjs mac --status
 ```
 
-### 4.8.0-1.3.0
+### Current versions (Godot 4.8.0)
 
-- Editor and C# kit = 1.3.0
-- GDScript web templates = published 1.2.0, reused by both installers
-- Before a release: fetch the three 1.2.0 tags, run `npm run release -- --plan 4.8.0-1.2.0`
-- Release: `npm run release -- editor csharp` = build missing files, check all 16, publish drafts
-- Changed GDScript web runtime = new web template release required
+- Editor = 1.3.0, C# web templates and kit = 1.3.1, GDScript web templates = 1.2.0
+- What changed since a release: `npm run release -- --plan 4.8.0-1.2.0`
+- Release one kind: `npm run release -- csharp`
 
 ## 5. 릴리스 (관리자)
 
 - `npm run release -- --plan 4.8.0-1.0.1`로 이전 배포의 에디터·웹·C# 태그 각각과 현재 커밋을 비교해요. 기준 태그 세 개가 로컬에 있어야 해요. 알려지지 않은 경로는 전체 빌드로 분류해요.
 - `npm run release -- --build-changed 4.8.0-1.0.1 editor`로 변경 대상으로 판정된 에디터의 누락 파일만 빌드하고 초안에 올려요. 마지막 제품명을 생략하면 변경 대상 전부를 처리해요. 이 명령은 공개하지 않아요.
-- 템플릿 소스에 변경이 없다는 판정만으로 새 버전에서의 호환성이 보장되지는 않아요. 공개 전에 설치와 내보내기를 검증하고 아래 전체 검사를 통과해야 해요.
+- 템플릿 소스에 변경이 없다는 판정만으로 새 버전에서의 호환성이 보장되지는 않아요. 공개 전에 설치와 내보내기를 검증하고 아래 검사를 통과해야 해요.
 
-- `npm run release` = 3종 릴리스에서 빠진 자산만 빌드 → 초안에 업로드 → 전체 확인 → 셋을 함께 공개
-- 공개 조건 = 편집기, 웹, C# 자산 전부. 하나라도 빠지면 초안 유지, 설치기와 게임은 이전 릴리스 사용
-- `npm run release -- editor` (또는 `web`, `csharp`) = 선택한 종류의 누락 파일만 빌드해요. 이미 있는 파일을 다시 빌드하지 않으며 최종 검사는 세 종류 모두에 적용해요.
-- `npm run release:check` = 빌드 없이 빠진 자산 확인
-- 기본 배포에서 세 릴리스 = 같은 `ENHANCED_VERSION` (편집기 ↔ 템플릿 폴더 일치)
+- 편집기, 웹 템플릿, C# 템플릿 = 버전 따로 관리. 메이저와 마이너가 그대로면 `ENHANCED_VERSION` 패치만 올리고 바뀐 종류만 배포
+- `npm run release -- csharp` (또는 `editor`, `web`) = 그 종류의 빠진 자산만 빌드 → 초안에 업로드 → 확인 → 공개
+- 공개 조건 = 지정한 종류의 자산 전부. 하나라도 빠지면 초안 유지, 설치기와 게임은 이전 릴리스 사용
+- `npm run release:check -- csharp` = 빌드 없이 빠진 자산 확인
+- 편집기만 올릴 때 = 설치기(`install.sh`, `install.ps1`)에 새 편집기가 쓸 웹 템플릿 버전 기록
 
 | 릴리스 | 자산 | 빌드 위치 |
 |---|---|---|
@@ -203,5 +201,5 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 - macOS 에이전트 = launchd 데몬 (`/Library/LaunchDaemons`) → 부팅 때 시작, 로그인 불필요. 설치 때 sudo 한 번
 - 기존 로그인 세션 에이전트 → 설치 명령 재실행으로 데몬 전환. sudo 없이 두려면 `BUILD_AGENT_LOGIN_ONLY=1`
 - 에이전트 주소가 Tailscale 이면 Tailscale 도 시스템 데몬으로 떠야 로그인 없이 닿음
-- GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release` 재실행 (빠진 맥 자산만 빌드)
+- GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release -- <종류>` 재실행 (빠진 맥 자산만 빌드)
 - 릴리스 노트·로그에 주소 안 남김 (노트 = "Built on a build agent")

@@ -1,7 +1,7 @@
 // 한 버전(ENHANCED_VERSION)의 릴리스 3종을 로컬·빌드 에이전트로 전부 빌드·업로드하고, 빠진 자산이 없는지 확인
-// 사용: npm run release [-- editor web csharp]   (기본 = 셋 다) · npm run release:check (빌드 없이 확인만)
-//   릴리스에 빠진 자산만 빌드 → 성공한 것만 초안에 업로드 → 끝에 전체 확인 (빠진 것 남으면 종료 코드 1)
-//   편집기, 웹, C# 자산이 다 있어야 셋을 함께 공개 (한 종류만 돌려도 나머지가 비면 초안으로 남음)
+// 사용: npm run release -- <editor|web|csharp ...> · npm run release:check -- <종류 ...> (빌드 없이 확인만)
+//   릴리스에 빠진 자산만 빌드 → 성공한 것만 초안에 업로드 → 끝에 확인 (빠진 것 남으면 종료 코드 1)
+//   종류마다 버전을 따로 관리: 바뀐 종류만 패치 버전을 올려(ENHANCED_VERSION) 그 종류만 공개
 //   editor  → editor-<버전>      편집기 Windows·Linux(x86_64·arm64) + macOS universal   (build_editors.mjs)
 //   web     → web-template-<버전> GDScript 웹 템플릿 4종 (threads·nothreads × 정적+SQLite·dlink) — linux 에이전트
 //   csharp  → dotnet-web-<버전>  C# 웹 템플릿 4종 + 키트 (windows-x86_64·linux-x86_64·macos-arm64)
@@ -27,13 +27,10 @@ const remote = (host, ...args) => node(join("misc", "scripts", "remote_build.mjs
 const flags = ["accesskit=no", "debug_symbols=no"];
 
 // 릴리스별 있어야 할 자산 (설치기 install.sh·install.ps1 와 소비 프로젝트가 찾는 이름)
-// 1.3.x = GDScript 웹 템플릿만 1.2.0 재사용. 1.3.1 = C# 키트만 새로 빌드
-const compatible = version.startsWith("4.8.0-1.3.") ? "4.8.0-1.2.0" : null;
-const webVersion = compatible ?? version;
 const expected = {
 	[`editor-${version}`]: ["windows.editor.x86_64", "windows.editor.arm64", "linuxbsd.editor.x86_64", "linuxbsd.editor.arm64", "macos.editor.universal"]
 		.map((p) => `godot-${version}-enhanced.${p}.zip`),
-	[`web-template-${webVersion}`]: ["", ".nothreads", ".dlink", ".nothreads.dlink"].map((s) => `godot.web.template_release.wasm32${s}.zip`),
+	[`web-template-${version}`]: ["", ".nothreads", ".dlink", ".nothreads.dlink"].map((s) => `godot.web.template_release.wasm32${s}.zip`),
 	[`dotnet-web-${version}`]: [
 		...["template_release", "template_debug"].flatMap((t) => ["", ".nothreads"].map((s) => `godot.web.${t}.wasm32${s}.mono.zip`)),
 		...["windows-x86_64", "linux-x86_64", "macos-arm64"].map((k) => `godot-${version}-enhanced.dotnet-web.${k}.zip`),
@@ -139,7 +136,7 @@ function missingOf(tag) {
 function check() {
 	let ok = true;
 	console.log(`\n[release-all] 자산 확인 (${version})`);
-	for (const [tag, names] of Object.entries(expected)) {
+	for (const [tag, names] of selected.map((s) => [tagOf[s], expected[tagOf[s]]])) {
 		// 조회 실패가 네트워크(TLS) 탓일 수 있어 3번까지
 		let r;
 		for (let i = 0; i < 3; i++) if ((r = spawnSync("gh", ["release", "view", tag, "--repo", REPO, "--json", "assets", "--jq", ".assets[].name"], { encoding: "utf8" })).status === 0) break;
@@ -165,38 +162,29 @@ if (args.includes("--plan") || args.includes("--build-changed")) {
 		if (missing.length && !await steps[key](missing)) process.exit(1);
 		if (missingOf(tagOf[key]).length) process.exit(1);
 	}
-	console.log("Selected build complete. Publication requires the full release check.");
+	console.log("Selected build complete, still a draft. Publish with: npm run release -- <kind>");
 	process.exit(0);
 }
-if (compatible) {
-	const targets = plan(root, version, compatible);
-	if (targets.web.build) throw Error("Web runtime changes require a new web template release");
-	const info = spawnSync("gh", ["release","view",targets.web.tag,"--repo",REPO,"--json","isDraft,isPrerelease"], {encoding:"utf8"});
-	if (info.status !== 0 || Object.values(JSON.parse(info.stdout)).some(Boolean))
-		throw Error("Expected published dependency " + targets.web.tag);
-	for (const file of ["install.sh","install.ps1"]) {
-		const source = readFileSync(join(root,file),"utf8");
-		if (!source.includes(tagOf.editor) || !source.includes(targets.web.tag))
-			throw Error("Missing template mapping in " + file);
-	}
-}
 if (args.some(a => a.startsWith("--") && a !== "--check")) throw Error("Unknown release option");
-const only = args.filter((a) => !a.startsWith("--"));
-const unknown = only.filter((s) => !steps[s]);
-if (unknown.length) { console.error(`알 수 없는 단계: ${unknown.join(", ")} (가능: editor · web · csharp)`); process.exit(2); }
-if (compatible && only.includes("web")) throw Error("This version reuses the web templates of " + compatible);
+const selected = args.filter((a) => !a.startsWith("--"));
+const unknown = selected.filter((s) => !steps[s]);
+if (unknown.length || !selected.length) { console.error(`배포할 종류를 지정: editor, web, csharp${unknown.length ? ` (알 수 없음: ${unknown.join(", ")})` : ""}`); process.exit(2); }
+// 편집기만 새 버전이면 설치기가 쓸 웹 템플릿 버전이 설치기에 적혀 있어야 함
+if (selected.includes("editor") && !selected.includes("web") && missingOf(tagOf.web).length)
+	for (const file of ["install.sh", "install.ps1"])
+		if (!readFileSync(join(root, file), "utf8").includes(tagOf.editor)) throw Error("Missing template mapping in " + file);
 if (!args.includes("--check")) {
-	for (const s of only.length ? only : compatible ? ["editor", "csharp"] : Object.keys(steps)) {
+	for (const s of selected) {
 		const missing = missingOf(tagOf[s]);
 		if (!missing.length) { console.log(`\n[release-all] ── ${s}: ${tagOf[s]} 자산 다 있음 → 건너뜀`); continue; }
 		console.log(`\n[release-all] ── ${s}: 빠진 ${missing.length}개 빌드·업로드\n  ${missing.join("\n  ")}`);
 		if (!await steps[s](missing)) console.error(`[release-all] ✘ ${s} 일부 실패 — 실패한 산출물은 안 올림, 다음 단계 계속`);
 	}
 }
-// 공개 = 세 릴리스가 다 찼을 때만 한꺼번에. 하나라도 비면 전부 초안으로 남아 설치기와 게임이 받지 않음
+// 공개 = 지정한 종류의 자산이 다 찼을 때. 비면 초안으로 남아 설치기와 게임이 받지 않음
 function publish() {
 	const isDraft = (tag) => spawnSync("gh", ["release", "view", tag, "--repo", REPO, "--json", "isDraft", "--jq", ".isDraft"], { encoding: "utf8" }).stdout?.trim() === "true";
-	const drafts = (compatible ? [tagOf.editor, tagOf.csharp] : Object.keys(expected)).filter(isDraft).reverse(); // 편집기를 마지막에 = 저장소 첫 화면의 최신
+	const drafts = Object.keys(steps).filter((s) => selected.includes(s)).map((s) => tagOf[s]).filter(isDraft).reverse(); // 편집기를 마지막에 = 저장소 첫 화면의 최신
 	return drafts.every((tag) => {
 		const done = spawnSync("gh", ["release", "edit", tag, "--repo", REPO, "--draft=false", ...(tag === tagOf.editor ? ["--latest"] : [])], { stdio: "inherit" }).status === 0;
 		console.log(`[release-all] ${done ? "✔ 공개" : "✘ 공개 실패"}: ${tag}`);
