@@ -243,3 +243,33 @@ CoreCLR Web remains outside the 1.6.0 build and release matrix. Retain the histo
 - Compare actual .NET 12 WebAssembly interpreter SIMD execution with scalar results, including boundary cases.
 - Evaluate repeated call and branch overhead using identical DLLs and inputs.
 - Trace SIMD instructions, inlining, call stubs and generic cache hits before enabling acceleration claims.
+
+## Native math and signal bindings
+
+GE 1.6 development builds generate Godot.NativeMath from the engine's built-in method registry during --generate-mono-glue. The source of truth is modules/mono/editor/bindings_generator.cpp and the runtime lookup lives in modules/mono/glue/runtime_interop.cpp. Rebuild the editor and templates together with the managed packages. The native callback table changed. Earlier templates cannot load these assemblies.
+
+```csharp
+double dot = NativeMath.Vector3Dot(direction, normal);
+Vector3 cross = NativeMath.Vector3Cross(direction, normal);
+Color tint = NativeMath.ColorHtml("dd7722");
+transform.TransformBatch(positions, positions);
+var signal = new Signal(node, Node.SignalName.Ready);
+Error status = signal.Connect(handler, GodotObject.ConnectFlags.OneShot);
+```
+
+NativeMath takes the receiver first for instance methods and requires explicit values for all arguments. Each generated method resolves its type, name and signature hash once and caches the native function address. The ptrcall ABI widens scalar floats to double and scalar integers to long. Math structs use the engine build's layout. String arguments and string or Variant results use the existing ownership helpers.
+
+The 369 entries cover registered methods on Vector2/3/4, their integer variants, Rect2, Rect2I, Transform2D, Transform3D, Basis, Projection, Quaternion, Plane, Aabb and Color. Operators, constructors, global utility functions and rendering server APIs are separate surfaces. Existing scalar C# methods retain their implementations. Call NativeMath explicitly for direct scalar engine calls. The new Basis.IsConformal, Basis.IsOrthonormal, Transform2D.IsConformal and Transform2D.LookingAt use the engine when initialized.
+
+Transform2D and Transform3D array multiplication now uses the batch bridge in both directions. TransformBatch also accepts Basis with Vector3 and Projection with Vector4. It pins caller storage for one synchronous call, supports identical input/output and rejects partial overlap or short output. The inverse flag uses the right-multiplication convention, including transpose for Projection. Use an explicit affine inverse where required. Standalone math before engine initialization uses managed batch arithmetic.
+
+Signal now exposes Connect, Disconnect, IsConnected, HasConnections, GetConnections, Emit, IsNull and GetObjectId. Owner and Name remain properties. An unavailable owner yields ID zero and Emit returns InvalidData.
+
+Re-run both checks after regenerating the editor glue and local NuGet packages.
+
+```powershell
+python misc/scripts/check_ge_api_coverage.py bin/godot.windows.editor.x86_64.mono.console.exe
+python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mono.console.exe --correctness-only --vulkan
+```
+
+Windows x86-64 checks matched 369 signatures to the live extension API and resolved all 369 addresses. Value tests sample scalar, vector, string, boolean, Variant intersection, batch transforms, overlap and signal lifecycle. They do not execute every possible argument combination. The web and double-precision configurations have not been verified for this ABI.

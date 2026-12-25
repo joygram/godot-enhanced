@@ -367,7 +367,7 @@ namespace Godot.NativeInterop
 
         public static godot_signal ConvertSignalToNative(scoped in Signal p_managed_signal)
         {
-            ulong ownerId = p_managed_signal.Owner.GetInstanceId();
+            ulong ownerId = p_managed_signal.GetObjectId();
             godot_string_name name;
 
             if (p_managed_signal.Name != null && !p_managed_signal.Name.IsEmpty)

@@ -1,3 +1,4 @@
+using Godot.NativeInterop;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -19,6 +20,32 @@ namespace Godot
     [StructLayout(LayoutKind.Sequential)]
     public struct Projection : IEquatable<Projection>
     {
+        /// <summary>
+        /// Transforms a batch in one native call. Source and destination may be identical.
+        /// Inverse uses the same transpose convention as right multiplication.
+        /// </summary>
+        public readonly unsafe void TransformBatch(ReadOnlySpan<Vector4> source, Span<Vector4> destination, bool inverse = false)
+        {
+            if (destination.Length < source.Length)
+                throw new ArgumentException("Destination is too short.", nameof(destination));
+            if (source.IsEmpty)
+                return;
+            if (source.Overlaps(destination, out int offset) && offset != 0)
+                throw new ArgumentException("Partial overlap is unsupported.", nameof(destination));
+
+            // Standalone tools can use the math structs before the engine loads.
+            if (!NativeFuncs.IsInitialized)
+            {
+                for (int i = 0; i < source.Length; i++)
+                    destination[i] = inverse ? source[i] * this : this * source[i];
+                return;
+            }
+
+            fixed (Vector4* src = source)
+            fixed (Vector4* dst = destination)
+                NativeFuncs.godotsharp_projection_xform_batch(this, src, dst, source.Length, inverse.ToGodotBool());
+        }
+
         /// <summary>
         /// Enumerated index values for the planes.
         /// </summary>

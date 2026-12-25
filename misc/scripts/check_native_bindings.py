@@ -1,5 +1,6 @@
 """Exercise the generated bindings with an editor and its local NuGet packages."""
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -55,6 +56,16 @@ def run(editor, *, correctness_only=False, vulkan=False):
             checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK"}
             env["GE_CHECK_CORRECTNESS_ONLY"] = "1"
         checks.update({"ObjectFilterProbe.cs": "OBJECT_FILTER_OK", "engine_dispatch_probe.gd": "ENGINE_DISPATCH_OK"})
+        math_source = ROOT / "modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeMath.cs"
+        methods = re.findall(r'Resolve\(ref _\w+, (\d+), "(\w+)", (\d+)u\);',
+                             math_source.read_text(encoding="utf-8-sig"))
+        if not methods:
+            raise ValueError("Native math glue is missing")
+        (project / "MathManifest.cs").write_text(
+            "internal static class MathManifest { internal static readonly (int, string, uint)[] Methods = {\n"
+            + "".join(f'({index}, "{method}", {signature}u),\n' for index, method, signature in methods)
+            + "}; }\n")
+        checks["NativeMathProbe.cs"] = "NATIVE_MATH_SIGNAL_OK"
         if vulkan:
             checks["material_uniform_probe.gd"] = "MATERIAL_UNIFORMS_OK"
         for name in ["BindingTarget.cs", "FrameReceiver.cs", "RemovingReceiver.cs", *checks]:

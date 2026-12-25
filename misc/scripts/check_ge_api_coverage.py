@@ -12,9 +12,40 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def check_math(api):
+    """Match generated ptrcall signatures, including scalar width and receiver placement."""
+    aliases = {"float": "double", "int": "long", "String": "string", "AABB": "Aabb",
+               "Vector2i": "Vector2I", "Vector3i": "Vector3I", "Vector4i": "Vector4I", "Rect2i": "Rect2I"}
+    owners = "Vector2 Vector2i Rect2 Rect2i Vector3 Vector3i Transform2D Vector4 Vector4i Plane Quaternion AABB Basis Transform3D Projection Color".split()
+    ids = {v["name"]: v["value"] for enum in api["global_enums"] if enum["name"] == "Variant.Type"
+           for v in enum["values"]}
+    expected = {}
+    for cls in api["builtin_classes"]:
+        owner = cls["name"]
+        if owner not in owners:
+            continue
+        index = ids["TYPE_" + owner.upper()]
+        for method in cls["methods"]:
+            params = [] if method["is_static"] else [owner]
+            params.extend(a["type"] for a in method.get("arguments", []))
+            types = [method["return_type"], *params]
+            expected[index, method["name"], method["hash"]] = [aliases.get(t, t) for t in types]
+    generated = ROOT / "modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeMath.cs"
+    actual = {}
+    pattern = r'public static (\w+) \w+\(([^)]*)\)\s*\{\s*var fn = [^;]+Resolve\(ref _\w+, (\d+), "(\w+)", (\d+)u\);'
+    for ret, args, index, name, signature in re.findall(pattern, generated.read_text(encoding="utf-8-sig")):
+        actual[int(index), name, int(signature)] = [ret] + [a.split()[0] for a in args.split(",") if a]
+    if expected != actual or len({key[0] for key in expected}) != len(owners):
+        raise ValueError([(k, expected.get(k), actual.get(k)) for k in expected.keys() | actual.keys()
+                          if expected.get(k) != actual.get(k)][:10])
+    print(f"Native math signatures {len(actual)} across {len(owners)} built-ins")
+
+
 def audit(editor, temp, output):
     subprocess.run([editor, "--headless", "--dump-extension-api"], cwd=temp, timeout=90, check=True)
-    classes = json.loads((temp / "extension_api.json").read_text(encoding="utf8"))["classes"]
+    api = json.loads((temp / "extension_api.json").read_text(encoding="utf8"))
+    check_math(api)
+    classes = api["classes"]
     lookups = set()
     names = defaultdict(set)
     for api in ("GodotSharp", "GodotSharpEditor"):

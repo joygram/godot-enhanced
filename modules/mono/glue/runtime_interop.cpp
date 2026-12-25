@@ -84,7 +84,41 @@ static void filter_object_array(const Array &p_input, Array *r_output, Predicate
 	}
 }
 
+template <typename Transform, typename VectorType>
+static void xform_batch(const Transform &p_transform, const VectorType *p_src, VectorType *r_dest, int32_t p_count, bool p_inverse) {
+	if (p_inverse) {
+		for (int32_t i = 0; i < p_count; ++i) {
+			r_dest[i] = p_transform.xform_inv(p_src[i]);
+		}
+	} else {
+		for (int32_t i = 0; i < p_count; ++i) {
+			r_dest[i] = p_transform.xform(p_src[i]);
+		}
+	}
+}
+
 extern "C" {
+
+Variant::PTRBuiltInMethod godotsharp_math_method(int32_t p_type, const StringName *p_name, uint32_t p_hash) {
+	ERR_FAIL_COND_V(p_type < Variant::VECTOR2 || p_type > Variant::COLOR, nullptr);
+	return Variant::get_ptr_builtin_method_with_compatibility(Variant::Type(p_type), *p_name, p_hash);
+}
+
+void godotsharp_transform2d_xform_batch(const Transform2D *p_transform, const Vector2 *p_src, Vector2 *r_dest, int32_t p_count, bool p_inverse) {
+	xform_batch(*p_transform, p_src, r_dest, p_count, p_inverse);
+}
+
+void godotsharp_transform3d_xform_batch(const Transform3D *p_transform, const Vector3 *p_src, Vector3 *r_dest, int32_t p_count, bool p_inverse) {
+	xform_batch(*p_transform, p_src, r_dest, p_count, p_inverse);
+}
+
+void godotsharp_basis_xform_batch(const Basis *p_transform, const Vector3 *p_src, Vector3 *r_dest, int32_t p_count, bool p_inverse) {
+	xform_batch(*p_transform, p_src, r_dest, p_count, p_inverse);
+}
+
+void godotsharp_projection_xform_batch(const Projection *p_transform, const Vector4 *p_src, Vector4 *r_dest, int32_t p_count, bool p_inverse) {
+	xform_batch(*p_transform, p_src, r_dest, p_count, p_inverse);
+}
 #endif
 
 // For ArrayPrivate and DictionaryPrivate
@@ -1808,6 +1842,11 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_dictionary_snapshot,
 	(void *)godotsharp_dictionary_try_assign,
 	(void *)godotsharp_dictionary_refill,
+	(void *)godotsharp_transform2d_xform_batch,
+	(void *)godotsharp_transform3d_xform_batch,
+	(void *)godotsharp_basis_xform_batch,
+	(void *)godotsharp_projection_xform_batch,
+	(void *)godotsharp_math_method,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

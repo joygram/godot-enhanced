@@ -1,3 +1,4 @@
+using Godot.NativeInterop;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -19,6 +20,43 @@ namespace Godot
     [StructLayout(LayoutKind.Sequential)]
     public struct Transform2D : IEquatable<Transform2D>
     {
+        /// <summary>
+        /// Transforms a batch in one native call. Source and destination may be identical.
+        /// Inverse uses the same transpose convention as right multiplication.
+        /// </summary>
+        public readonly unsafe void TransformBatch(ReadOnlySpan<Vector2> source, Span<Vector2> destination, bool inverse = false)
+        {
+            if (destination.Length < source.Length)
+                throw new ArgumentException("Destination is too short.", nameof(destination));
+            if (source.IsEmpty)
+                return;
+            if (source.Overlaps(destination, out int offset) && offset != 0)
+                throw new ArgumentException("Partial overlap is unsupported.", nameof(destination));
+
+            // Standalone tools can use the math structs before the engine loads.
+            if (!NativeFuncs.IsInitialized)
+            {
+                for (int i = 0; i < source.Length; i++)
+                    destination[i] = inverse ? source[i] * this : this * source[i];
+                return;
+            }
+
+            fixed (Vector2* src = source)
+            fixed (Vector2* dst = destination)
+                NativeFuncs.godotsharp_transform2d_xform_batch(this, src, dst, source.Length, inverse.ToGodotBool());
+        }
+
+        /// <summary>Checks whether the basis preserves angles, including reflections.</summary>
+        public readonly bool IsConformal() =>
+            NativeFuncs.IsInitialized ? NativeMath.Transform2DIsConformal(this) :
+            (Mathf.IsEqualApprox(X.X, Y.Y) && Mathf.IsEqualApprox(X.Y, -Y.X)) ||
+            (Mathf.IsEqualApprox(X.X, -Y.Y) && Mathf.IsEqualApprox(X.Y, Y.X));
+
+        /// <summary>Returns a unit transform facing the target from the current origin.</summary>
+        public readonly Transform2D LookingAt(Vector2 target = default) =>
+            NativeFuncs.IsInitialized ? NativeMath.Transform2DLookingAt(this, target) :
+            new Transform2D(Rotation + ((AffineInverse() * target) * Scale).Angle(), Origin);
+
         /// <summary>
         /// The basis matrix's X vector (column 0). Equivalent to array index <c>[0]</c>.
         /// </summary>
@@ -546,10 +584,7 @@ namespace Godot
         {
             Vector2[] newArray = new Vector2[array.Length];
 
-            for (int i = 0; i < array.Length; i++)
-            {
-                newArray[i] = transform * array[i];
-            }
+            transform.TransformBatch(array, newArray);
 
             return newArray;
         }
@@ -568,10 +603,7 @@ namespace Godot
         {
             Vector2[] newArray = new Vector2[array.Length];
 
-            for (int i = 0; i < array.Length; i++)
-            {
-                newArray[i] = array[i] * transform;
-            }
+            transform.TransformBatch(array, newArray, inverse: true);
 
             return newArray;
         }

@@ -1,3 +1,4 @@
+using Godot.NativeInterop;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
@@ -20,6 +21,32 @@ namespace Godot
     [StructLayout(LayoutKind.Sequential)]
     public struct Transform3D : IEquatable<Transform3D>
     {
+        /// <summary>
+        /// Transforms a batch in one native call. Source and destination may be identical.
+        /// Inverse uses the same transpose convention as right multiplication.
+        /// </summary>
+        public readonly unsafe void TransformBatch(ReadOnlySpan<Vector3> source, Span<Vector3> destination, bool inverse = false)
+        {
+            if (destination.Length < source.Length)
+                throw new ArgumentException("Destination is too short.", nameof(destination));
+            if (source.IsEmpty)
+                return;
+            if (source.Overlaps(destination, out int offset) && offset != 0)
+                throw new ArgumentException("Partial overlap is unsupported.", nameof(destination));
+
+            // Standalone tools can use the math structs before the engine loads.
+            if (!NativeFuncs.IsInitialized)
+            {
+                for (int i = 0; i < source.Length; i++)
+                    destination[i] = inverse ? source[i] * this : this * source[i];
+                return;
+            }
+
+            fixed (Vector3* src = source)
+            fixed (Vector3* dst = destination)
+                NativeFuncs.godotsharp_transform3d_xform_batch(this, src, dst, source.Length, inverse.ToGodotBool());
+        }
+
         /// <summary>
         /// The <see cref="Godot.Basis"/> of this transform. Contains the X, Y, and Z basis
         /// vectors (columns 0 to 2) and is responsible for rotation and scale.
@@ -569,10 +596,7 @@ namespace Godot
         {
             Vector3[] newArray = new Vector3[array.Length];
 
-            for (int i = 0; i < array.Length; i++)
-            {
-                newArray[i] = transform * array[i];
-            }
+            transform.TransformBatch(array, newArray);
 
             return newArray;
         }
@@ -591,10 +615,7 @@ namespace Godot
         {
             Vector3[] newArray = new Vector3[array.Length];
 
-            for (int i = 0; i < array.Length; i++)
-            {
-                newArray[i] = array[i] * transform;
-            }
+            transform.TransformBatch(array, newArray, inverse: true);
 
             return newArray;
         }

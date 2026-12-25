@@ -20,7 +20,8 @@ namespace Godot.NativeInterop
     [StackTraceHidden]
     public static unsafe partial class NativeFuncs
     {
-        private static bool initialized;
+        private static volatile bool initialized;
+        internal static bool IsInitialized => initialized;
 
         // ReSharper disable once ParameterOnlyUsedForPreconditionCheck.Global
         public static void Initialize(IntPtr unmanagedCallbacks, int unmanagedCallbacksSize)
@@ -645,5 +646,19 @@ namespace Godot.NativeInterop
 
         internal static partial godot_bool godotsharp_dictionary_refill(scoped in godot_dictionary p_self,
             scoped ref godot_array p_scratch, godot_bool p_values);
+
+        internal static partial void godotsharp_transform2d_xform_batch(scoped in Transform2D transform,
+            Vector2* source, Vector2* destination, int count, godot_bool inverse);
+
+        internal static partial void godotsharp_transform3d_xform_batch(scoped in Transform3D transform,
+            Vector3* source, Vector3* destination, int count, godot_bool inverse);
+
+        internal static partial void godotsharp_basis_xform_batch(scoped in Basis transform,
+            Vector3* source, Vector3* destination, int count, godot_bool inverse);
+
+        internal static partial void godotsharp_projection_xform_batch(scoped in Projection transform,
+            Vector4* source, Vector4* destination, int count, godot_bool inverse);
+
+        internal static partial IntPtr godotsharp_math_method(int type, scoped in godot_string_name name, uint hash);
     }
 }

@@ -1,3 +1,4 @@
+using Godot.NativeInterop;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
@@ -25,6 +26,54 @@ namespace Godot
     [StructLayout(LayoutKind.Sequential)]
     public struct Basis : IEquatable<Basis>
     {
+        /// <summary>
+        /// Transforms a batch in one native call. Source and destination may be identical.
+        /// Inverse uses the same transpose convention as right multiplication.
+        /// </summary>
+        public readonly unsafe void TransformBatch(ReadOnlySpan<Vector3> source, Span<Vector3> destination, bool inverse = false)
+        {
+            if (destination.Length < source.Length)
+                throw new ArgumentException("Destination is too short.", nameof(destination));
+            if (source.IsEmpty)
+                return;
+            if (source.Overlaps(destination, out int offset) && offset != 0)
+                throw new ArgumentException("Partial overlap is unsupported.", nameof(destination));
+
+            // Standalone tools can use the math structs before the engine loads.
+            if (!NativeFuncs.IsInitialized)
+            {
+                for (int i = 0; i < source.Length; i++)
+                    destination[i] = inverse ? source[i] * this : this * source[i];
+                return;
+            }
+
+            fixed (Vector3* src = source)
+            fixed (Vector3* dst = destination)
+                NativeFuncs.godotsharp_basis_xform_batch(this, src, dst, source.Length, inverse.ToGodotBool());
+        }
+
+        /// <summary>Checks orthogonality and uniform scale.</summary>
+        public readonly bool IsConformal()
+        {
+            if (NativeFuncs.IsInitialized)
+                return NativeMath.BasisIsConformal(this);
+            var x = X; var y = Y; var z = Z;
+            var length = x.LengthSquared();
+            return Mathf.IsEqualApprox(length, y.LengthSquared()) && Mathf.IsEqualApprox(length, z.LengthSquared())
+                && Mathf.IsZeroApprox(x.Dot(y)) && Mathf.IsZeroApprox(x.Dot(z)) && Mathf.IsZeroApprox(y.Dot(z));
+        }
+
+        /// <summary>Checks for mutually perpendicular unit axes.</summary>
+        public readonly bool IsOrthonormal()
+        {
+            if (NativeFuncs.IsInitialized)
+                return NativeMath.BasisIsOrthonormal(this);
+            var x = X; var y = Y; var z = Z;
+            return Mathf.IsEqualApprox(x.LengthSquared(), 1) && Mathf.IsEqualApprox(y.LengthSquared(), 1)
+                && Mathf.IsEqualApprox(z.LengthSquared(), 1) && Mathf.IsZeroApprox(x.Dot(y))
+                && Mathf.IsZeroApprox(x.Dot(z)) && Mathf.IsZeroApprox(y.Dot(z));
+        }
+
         // NOTE: x, y and z are public-only. Use Column0, Column1 and Column2 internally.
 
         /// <summary>
