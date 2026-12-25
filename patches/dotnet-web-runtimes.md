@@ -26,7 +26,9 @@ python -m SCons platform=web target=template_release module_mono_enabled=yes dot
 ```
 
 공통 중간 산출물을 사용하므로 한 작업 폴더에서는 순서대로 빌드한다.
-별도 머신에서는 같은 커밋으로 나누어 빌드할 수 있다. SQLite가 필요하면 선택한 명령에
+여러 머신에서 같은 커밋의 템플릿을 나눠 빌드할 때는 [DeukBuilder (`dbuilder`)](https://github.com/joygram/deuk-builder)를 사용하면 작업을 쉽게 배분할 수 있다.
+
+SQLite가 필요하면 선택한 명령에
 `module_sqlite_enabled=yes`를 추가한다. 디버그가 필요할 때 해당 명령의 target만
 `template_debug`로 바꾼다. C# 모듈 이름은 모든 구성에서 mono다.
 
