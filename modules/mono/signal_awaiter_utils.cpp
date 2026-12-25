@@ -106,11 +106,8 @@ void SignalAwaiterCallable::call(const Variant **p_arguments, int p_argcount, Va
 	bool awaiter_is_null = false;
 	GDMonoCache::managed_callbacks.SignalAwaiter_SignalCallback(awaiter_handle.get_intptr(), p_arguments, p_argcount, &awaiter_is_null);
 
-	if (awaiter_is_null) {
-		r_call_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
-		return;
-	}
-
+	// A collectible script may have unloaded since registration. The one-shot
+	// connection has already been removed and its native owner releases the handle.
 	r_call_error.error = Callable::CallError::CALL_OK;
 }
 

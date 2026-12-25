@@ -54,7 +54,7 @@ def run(editor, *, correctness_only=False):
         if correctness_only:
             checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK"}
             env["GE_CHECK_CORRECTNESS_ONLY"] = "1"
-        for name in ["BindingTarget.cs", "FrameReceiver.cs", *checks]:
+        for name in ["BindingTarget.cs", "FrameReceiver.cs", "RemovingReceiver.cs", *checks]:
             shutil.copy(TESTS / name, project)
         # Exercise both metadata callbacks above the 2 KiB stack limit.
         (project / "ExtraExports.cs").write_text(

@@ -202,6 +202,13 @@ namespace Godot
             return new SignalAwaiter(source, signal, this);
         }
 
+        /// <summary>
+        /// Waits for one signal emission without copying its arguments. The result is empty.
+        /// Use this when the continuation needs only the notification.
+        /// </summary>
+        public SignalAwaiter ToSignalWithoutArgs(GodotObject source, StringName signal)
+            => new SignalAwaiter(source, signal, this, false);
+
         internal static bool IsNativeClass(Type t)
         {
             if (ReferenceEquals(t.Assembly, typeof(GodotObject).Assembly))

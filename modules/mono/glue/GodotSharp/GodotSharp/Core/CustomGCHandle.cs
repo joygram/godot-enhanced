@@ -63,8 +63,15 @@ public static class CustomGCHandle
                 return;
 
             state.Unloading = true;
-            foreach (var handle in state.Values.Keys)
+            foreach (var pair in state.Values)
+            {
+                var handle = pair.Key;
+                // Never run a pending continuation from the unloading script, even
+                // if another managed reference keeps the awaiter alive until GC.
+                if (pair.Value is SignalAwaiter)
+                    handle.Target = null;
                 Owners.Remove(handle);
+            }
             _hasOwners = Owners.Count != 0;
             state.Values.Clear();
             // Native owners still hold the weak tokens and release them exactly once.

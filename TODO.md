@@ -65,9 +65,11 @@
 - [x] [aa58164687 웹 8개 구성 검증](patches/dotnet-binding-audit.md#browser-matrix)에서 시작 시간, 전투 시간, 유휴 프레임 간격, 메모리와 GC를 기록했다. 전투 중 프레임 검증은 별도 항목이다.
 - [x] [프레임 대기와 할당](patches/dotnet-binding-audit.md#native-frame-scheduling-and-allocation-attribution)을 구간별로 기록하고, Windows 대기 초과 보정과 공통 지연 단위·기한 계산을 수정했다. 개별 프레임 지연은 여전히 발생할 수 있다.
 - [x] [프레임 콜백과 시그널](patches/dotnet-binding-audit.md#frame-callbacks-and-signal-fan-out) 실행·중지, 구독 해제와 동시 대기 512개를 검증했다.
-- [ ] C# 노드 수를 늘려 프레임과 물리 콜백의 처리 시간·할당을 분리 측정하고, 처리 중 노드 추가·해제와 비활성화, 재진입을 검증한다. 현재 단일 노드 검사는 실행 여부만 확인한다.
-- [ ] 시그널 대기 취소·발신자 해제와 리로드 중 남은 연결을 검증하고, 인자가 있는 대기 완료 경로의 결과 배열·핸들 할당을 측정한다.
-- [ ] 최종 콜백 변경을 포함한 동일 GE 빌드에서 대기 초과와 콜백 단계 P95 악화를 재검증하고 단계별 로그를 남긴다.
+- [x] [노드 2,048개 순회](patches/ge-node-loop.csv)와 내부 처리 중 제거·추가, 비활성화, 신호 재진입을 검증했다.
+- [x] [시그널 대기 할당](patches/ge-signal-waits.csv)을 연결과 완료로 분리했다. 발신자 해제 시 회수, 리로드 시 이전 대기 무효화와 신규 콜백 실행을 확인했다.
+- [x] [전투 1,920프레임](patches/ge-final-frames.csv)과 별도 대기 진단에서 콜백 단계 P95와 대기 초과를 재검증했다. 일시적인 지연은 남는다.
+- [x] [렌더링 9,600프레임](patches/ge-render-comparison.md)과 최신 GE 네이티브 API 역방향 매핑을 확인했다.
+- [ ] 최종 시그널·프레임 변경을 포함한 Mono 웹 단일·멀티스레드 Debug/Release 브라우저 검증을 완료한다.
 <!-- release-optimizations:end -->
 
 [보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.6.0의 빌드·배포 범위에서 제외한다.

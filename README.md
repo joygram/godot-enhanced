@@ -68,6 +68,8 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 
 ### Faster C# bindings in GE 1.6
 
+[2D, 3D, shaders, lights and particles](patches/ge-render-comparison.md) · [2,048-node process loops and signal lifetime](patches/dotnet-binding-audit.md#current-ge-desktop-verification)
+
 These results and new APIs apply to development builds from main. The published kits are GE 1.5.0.
 
 Existing C# `foreach` loops and array joins benefit from the updated engine bindings. Typed arrays read native slots directly and dictionaries reuse key buffers. Both traversal tests recorded **zero managed bytes** on the calling thread.
@@ -269,6 +271,8 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 <a id="csharp-ko"></a>
 
 ### GE 1.6에서 빨라진 C# 바인딩
+
+[2D·3D 셰이더·조명·파티클 비교](patches/ge-render-comparison.md) · [노드 2,048개 처리와 시그널 수명 검사](patches/dotnet-binding-audit.md#current-ge-desktop-verification)
 
 아래 수치와 신규 API는 main의 개발 빌드 기준이에요. 현재 공개된 키트는 GE 1.5.0이에요.
 

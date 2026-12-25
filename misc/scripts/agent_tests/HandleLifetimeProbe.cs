@@ -51,6 +51,10 @@ public static class HandleLifetimeProbe
             handles[i] = CustomGCHandle.AllocStrong(callback);
         });
         RequireCollected(ReleaseForeignTarget(type));
+        // A pending signal may still be strongly reachable while its script is unloading.
+        var waiter = (SignalAwaiter)RuntimeHelpers.GetUninitializedObject(typeof(SignalAwaiter));
+        var token = CustomGCHandle.AllocStrong(waiter, type);
+        if (!ReferenceEquals(token.Target, waiter)) throw new Exception("missing waiter");
         // Disjoint native owners release their tokens while the context drops its strong roots.
         Parallel.Invoke(context.Unload, () => Parallel.For(0, handles.Length / 2, i =>
         {
@@ -58,6 +62,9 @@ public static class HandleLifetimeProbe
             CustomGCHandle.Free(handles[index]);
             handles[index] = default;
         }));
+        if (token.Target != null) throw new Exception("stale signal token");
+        GC.KeepAlive(waiter);
+        CustomGCHandle.Free(token);
         if (!CustomGCHandle.IsAlcBeingUnloaded(context))
             throw new Exception("missing unload notification");
         handles[0] = CustomGCHandle.AllocStrong(callback);

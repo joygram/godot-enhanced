@@ -1214,14 +1214,14 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 	}
 
 	// Make a copy, so if nodes are added/removed from process, this does not break
-	Vector<Node *> nodes_copy = nodes;
+	const Vector<Node *> nodes_copy = nodes;
 
 	uint32_t node_count = nodes_copy.size();
-	Node **nodes_ptr = (Node **)nodes_copy.ptr(); // Force cast, pointer will not change.
+	Node *const *nodes_ptr = nodes_copy.ptr();
 
 	for (uint32_t i = 0; i < node_count; i++) {
 		Node *n = nodes_ptr[i];
-		if (nodes_removed_on_group_call.has(n)) {
+		if (unlikely(!nodes_removed_on_group_call.is_empty()) && nodes_removed_on_group_call.has(n)) {
 			// Node may have been removed during process, skip it.
 			// Keep in mind removals can only happen on the main thread.
 			continue;
@@ -1234,6 +1234,10 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 		if (p_physics) {
 			if (n->is_physics_processing_internal()) {
 				n->notification(Node::NOTIFICATION_INTERNAL_PHYSICS_PROCESS);
+				// Internal notification can remove this node before the public callback.
+				if (unlikely(!nodes_removed_on_group_call.is_empty()) && nodes_removed_on_group_call.has(n)) {
+					continue;
+				}
 			}
 			if (n->is_physics_processing()) {
 				n->notification(Node::NOTIFICATION_PHYSICS_PROCESS);
@@ -1241,6 +1245,10 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 		} else {
 			if (n->is_processing_internal()) {
 				n->notification(Node::NOTIFICATION_INTERNAL_PROCESS);
+				// Internal notification can remove this node before the public callback.
+				if (unlikely(!nodes_removed_on_group_call.is_empty()) && nodes_removed_on_group_call.has(n)) {
+					continue;
+				}
 			}
 			if (n->is_processing()) {
 				n->notification(Node::NOTIFICATION_PROCESS);

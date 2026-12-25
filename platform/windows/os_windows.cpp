@@ -2703,7 +2703,10 @@ void OS_Windows::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 	const uint64_t dynamic_delay = FramePacing::interval_usec(idle_usec, engine->get_max_fps(), engine->is_editor_hint());
 	if (dynamic_delay > 0) {
 		target_ticks += dynamic_delay;
-		uint64_t current_ticks = get_ticks_usec();
+		static const bool trace_waits = get_environment("GE_FRAME_WAIT_TRACE") == "1";
+		const uint64_t current_ticks = get_ticks_usec();
+		uint64_t requested = 0;
+		uint64_t woke = current_ticks;
 
 		if (!is_in_low_processor_usage_mode()) {
 			// Schedule from the observed wake-up error, independently of the
@@ -2716,8 +2719,9 @@ void OS_Windows::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 				const uint64_t available = target_ticks - current_ticks - reserve;
 				const uint64_t delay_time = (available / delay_resolution) * delay_resolution;
 				if (delay_time > 0) {
+					requested = delay_time;
 					delay_usec(delay_time);
-					const uint64_t woke = get_ticks_usec();
+					woke = get_ticks_usec();
 					const uint64_t expected = current_ticks + delay_time;
 					error = woke > expected ? woke - expected : 0;
 				}
@@ -2731,11 +2735,19 @@ void OS_Windows::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 			// Use a more relaxed approach for low processor usage mode.
 			// This has worse frame pacing but is more power efficient.
 			if (current_ticks < target_ticks) {
-				delay_usec(target_ticks - current_ticks);
+				requested = target_ticks - current_ticks;
+				delay_usec(requested);
 			}
 		}
 
-		target_ticks = FramePacing::resync(target_ticks, get_ticks_usec(), dynamic_delay);
+		const uint64_t finished = get_ticks_usec();
+		if (unlikely(trace_waits && finished > target_ticks)) {
+			if (is_in_low_processor_usage_mode()) {
+				woke = finished;
+			}
+			print_line(vformat("GE_FRAME_WAIT %d %d %d %d %d %d", engine->get_process_frames(), current_ticks, target_ticks, requested, woke, finished));
+		}
+		target_ticks = FramePacing::resync(target_ticks, finished, dynamic_delay);
 	}
 }
 

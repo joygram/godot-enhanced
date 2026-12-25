@@ -15,7 +15,7 @@ CASES = {"array": 50, "concat": 500, "dict": 50, "mixed": 100}
 LANGUAGES = {"gd": ("native_binding_probe.gd", "GD_BIND"), "cs": ("NativeBindingProbe.cs", "BIND")}
 
 
-def prepare(editor, work, candidate_api=False):
+def prepare(editor, work, candidate_api=False, *, files=None):
     banner = subprocess.check_output([editor, "--version"], text=True).strip()
     if ".mono.enhanced-" not in banner:
         raise ValueError(f"Expected a GE .NET editor, got {banner}")
@@ -26,7 +26,9 @@ def prepare(editor, work, candidate_api=False):
     if not (feed / f"Godot.NET.Sdk.{sdk}.nupkg").is_file():
         raise FileNotFoundError(f"Missing GE SDK {sdk} in {feed}")
     work.mkdir()
-    for name in ("BindingTarget.cs", "NativeBindingProbe.cs", "native_binding_probe.gd"):
+    if files is None:
+        files = ("BindingTarget.cs", "NativeBindingProbe.cs", "native_binding_probe.gd")
+    for name in files:
         shutil.copy(TESTS / name, work)
     (work / "project.godot").write_text(
         'config_version=5\n[application]\nconfig/name="NativeCheck"\n[dotnet]\nproject/assembly_name="NativeCheck"\n'

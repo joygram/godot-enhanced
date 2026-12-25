@@ -8,11 +8,16 @@ namespace Godot
     public class SignalAwaiter : IAwaiter<Variant[]>, IAwaitable<Variant[]>
     {
         private static readonly Action Completed = static () => { };
+        private readonly bool _ignoreArguments;
         private Variant[] _result;
         private Action _continuation;
 
         public SignalAwaiter(GodotObject source, StringName signal, GodotObject target)
+            : this(source, signal, target, true) { }
+
+        internal SignalAwaiter(GodotObject source, StringName signal, GodotObject target, bool captureArguments)
         {
+            _ignoreArguments = !captureArguments;
             ArgumentNullException.ThrowIfNull(source);
             ArgumentNullException.ThrowIfNull(target);
             var sourcePtr = GodotObject.GetPtr(source);
@@ -75,7 +80,7 @@ namespace Godot
 
                 *outAwaiterIsNull = godot_bool.False;
 
-                if (argCount > 0)
+                if (!awaiter._ignoreArguments && argCount > 0)
                 {
                     Variant[] signalArgs = new Variant[argCount];
 

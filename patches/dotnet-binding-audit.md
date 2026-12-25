@@ -80,9 +80,33 @@ Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran
 | MT Debug | 22.997 | 29.965 | 449848 | 191.750 | 653.871 |
 | ST Debug | 22.375 | 29.335 | 449848 | 191.750 | 567.449 |
 
-## Verification scope before release
+## Current GE desktop verification
 
-The frame probe verifies one node entering and leaving both process loops. It does not measure throughput with many live nodes or mutations during traversal. The dispatch allocation result covers paired integer emissions and managed calls. The separate 512-waiter timing excludes allocation accounting. SignalAwaiter still creates a strong handle and an owned Variant array for nonempty results. Sender destruction, pending waits across reload and callback-tier tail latency need additional checks. The browser measurements below predate the latest callback work.
+The development editor was built on 996da4da7 with the changes in this revision. [Rendering comparison](ge-render-comparison.md) covers 9,600 timed frames in 160 combinations. Both Godot Enhanced versions used their own compiled C# API. All results here are desktop checks. The earlier browser matrix predates the final callback changes.
+
+### Native API coverage
+
+The reverse check dumps the running GE extension API, compares nonvirtual method names and hashes to the generated local core and editor bindings, then checks virtual and signal names. Of 16,479 nonvirtual methods, 16,475 have exact lookups. Object.to_string uses GodotObject.ToString and godotsharp_object_to_string. Three nonvirtual pointer APIs are intentionally unsupported by the generator (two OpenXR functions and GDExtensionManager.load_extension_from_function). Of 1,449 virtual methods, 1,390 have generated names and 59 use pointer signatures. All 539 signal names were found. [Exceptions](ge-api-exceptions.csv) list the unsupported entries and manual mapping. Names alone cannot verify virtual argument conversions.
+
+Exact matches include 542 RenderingServer, 136 RenderingDevice, 130 Viewport, 12 SubViewport, 290 DisplayServer, 93 CanvasItem and 12 VisualInstance3D methods. The opposite direction checks 16,773 generated lookups including compatibility hashes against ClassDB. The GPU probe pairs pre/post-draw signals, reads alternating colors from the root viewport and verifies disconnect. It exercises a subset of the API.
+
+### Processing and signal lifecycle
+
+[Node samples](ge-node-loop.csv) cover 2,048 C# nodes in each GE version with 16 samples per loop in each of four fresh processes. The interval starts in the first node callback and ends in the last. It excludes most of the rest of the frame. Idle medians were 0.13465 → 0.08240 ms and physics medians were 0.19795 → 0.08690 ms. Both versions measured zero managed bytes in those windows. Version comparisons include all intervening changes.
+
+The native scene traversal checks removals again after internal notifications before dereferencing the node for public processing. Regression tests cover node removal and replacement in both loops, disabled processing, nested one-shot emission and collection of an abandoned awaiter after sender destruction. On reload the handle table clears pending awaiter targets without freeing the native token prematurely. The editor probe arms a wait on the old revision, reloads, fires the signal, then arms and fires a new wait. Only the new continuation ran and the exported value remained 73.
+
+[Signal allocation samples](ge-signal-waits.csv) separate registration from completion. With 512 simultaneous waiters on an integer signal, both modes allocated 20,480 managed bytes during registration. Completion allocated 32,768 bytes with ToSignal and zero with ToSignalWithoutArgs. Use the latter when the caller only needs a notification. It returns an empty result. Sender destruction releases the connection without resuming the abandoned wait.
+
+    python misc/scripts/check_ge_api_coverage.py CURRENT
+    python misc/scripts/compare_ge_frames.py PREVIOUS CURRENT
+    python misc/scripts/check_ge_signal_reload.py CURRENT
+
+### Latest headless combat recheck
+
+[1,920 frame samples](ge-final-frames.csv) use the final managed API and native scene changes before the optional trace was added. The same optimized combat fixture ran in alternating order with the logged project settings. Median tier 3 work went from 0.3836 to 0.3459 ms, work P95 from 1.5582 to 1.2528 ms and interval P95 from 6.9337 to 6.9236 ms. Tier 2 interval P95 was 6.9228 versus 6.9271 ms. The earlier tier 2 spike did not recur at P95. One candidate interval reached 19.9479 ms with 0.314 ms of batch work and no observed Gen0 collection. That specific interval cannot be attributed to a single cause from the batch log.
+
+On Windows set GE_FRAME_WAIT_TRACE=1 before startup to log missed dynamic wait deadlines. GE_FRAME_WAIT fields are the process frame counter at wait entry, entry time, target deadline, requested sleep duration, wake time and finish time. Times are microseconds. Match a ProcessFrame sample to the next native counter because the engine increments it before waiting. [Separate diagnostic run](ge-wait-diagnostics.csv) lists misses joined to timed batches, excluding warm-up. Run 0, frame 555 spent 0.427 ms in the batch. A requested 5 ms sleep took 10.126 ms. The trace is off by default because printing may affect subsequent frames. These Windows headless results and the VSync display measurements cover different paths.
 
 ## Frame callbacks and signal fan-out
 
