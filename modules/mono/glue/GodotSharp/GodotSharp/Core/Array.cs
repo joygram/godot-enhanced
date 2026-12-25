@@ -1566,10 +1566,17 @@ namespace Godot.Collections
         /// <value>The <see cref="Variant"/> item at the given <paramref name="index"/>.</value>
         public unsafe T this[int index]
         {
+            [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
             get
             {
-                _underlyingArray.GetVariantBorrowElementAt(index, out godot_variant borrowElem);
-                return VariantUtils.ConvertTo<T>(borrowElem);
+                // Reload the vector after any COW detach or resize between reads.
+                ref var array = ref _underlyingArray.NativeValue.DangerousSelfRef;
+                if ((uint)index >= (uint)array.Size)
+                    throw new ArgumentOutOfRangeException(nameof(index));
+
+                T value = VariantUtils.ConvertTo<T>(in array.Elements[index]);
+                GC.KeepAlive(_underlyingArray);
+                return value;
             }
             set
             {
@@ -2031,6 +2038,7 @@ namespace Godot.Collections
             object? IEnumerator.Current => Current;
 
             /// <inheritdoc/>
+            [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
             public bool MoveNext()
             {
                 if (_index >= _count)

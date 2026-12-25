@@ -487,6 +487,19 @@ public partial class NativeBindingProbe : SceneTree
             CheckArgumentBuffers();
             CheckRepeatedDispose();
             CheckArrayOwnership();
+            var numbers = new G.Array<long> { long.MinValue, long.MaxValue };
+            using var numbersOwner = (G.Array)numbers;
+            using (var cursor = numbers.GetEnumerator())
+            {
+                if (!cursor.MoveNext() || cursor.Current != long.MinValue)
+                    throw new Exception("First integer slot");
+                using var snapshot = (G.Array)numbers.Duplicate();
+                numbers.Add(0);
+                numbers[1] = long.MaxValue - 1;
+                if (!cursor.MoveNext() || cursor.Current != long.MaxValue - 1 ||
+                    snapshot[1].AsInt64() != long.MaxValue || cursor.MoveNext())
+                    throw new Exception("Stale array storage or changed iteration limit");
+            }
             var left = new G.Array<string> { "first" };
             using var leftStorage = (G.Array)left;
             var assigned = new G.Array<string>((IEnumerable<string>)left);

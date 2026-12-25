@@ -21,9 +21,15 @@ Use two GE .NET editor paths with matching local NuGet packages in each editor's
 | 50 traversals of 1,024 typed array elements | 0.7025 | 2.2425 | 0.7740 | 1.0065 | 2,000 → 0 |
 | 100 batches of 300 position writes and calls, with 19 dictionary scans per batch | 7.1310 | 10.7440 | 7.3735 | 7.3090 | 76,000 → 0 |
 
-Dictionary and array traversal check the same sums. The mixed test reads each position through a native Callable and sums 32 values every 16 steps. The current languages finished within 1% of one another on three tests. Typed array traversal still took C# 30% longer. Allocation counters cover the calling managed thread only. Owned packed int array conversions still allocated 41.2 MB per 10,000 conversions. A separate unoptimized C# debug probe took 26.172 ms for the mixed case. Do not apply optimized results to ordinary debug sessions.
+Dictionary and array traversal check the same sums. The mixed test reads each position through a native Callable and sums 32 values every 16 steps. In the initial run the two languages finished within 1% of one another on three tests. Before the follow-up below, typed array traversal took C# 30% longer. Allocation counters cover the calling managed thread only. Owned packed int array conversions still allocated 41.2 MB per 10,000 conversions. A separate unoptimized C# debug probe took 26.172 ms for the mixed case. Do not apply optimized results to ordinary debug sessions.
 
 On the separate C# combat fixture, 240 frames per version at the highest workload gave median work of 0.4051 → 0.3856 ms and managed bytes of 490,152 → 489,392 per frame. Median frame intervals stayed near 6.90 ms. The 95th percentile interval rose from 6.95 to 11.23 ms, so these samples do not establish smoother frame pacing. There is no GDScript port of this fixture in the comparison.
+
+### Typed array follow-up on Windows
+
+[Repeated comparison](ge-array-recheck.csv) with the same workloads and an additional resize and mutation check. Medians in ms for 50 passes over 1,024 integers were 0.7300 (GE 1.5 GD), 1.8755 (GE 1.5 C#), 0.7775 (GE 1.6 GD) and 0.3680 (GE 1.6 C#). All 12 current C# traversal samples allocated zero managed bytes on the calling thread.
+
+The typed indexer checks the live vector size and reads the native slot by reference without retaining a pointer across iterations. The indexer and MoveNext request optimized JIT compilation. A separate integer specialization measured 0.357 ms and was dropped to keep the generic conversion rules. The GD iteration opcode and native array implementation were unchanged between these builds. The reason for the GD timing difference remains unconfirmed. The browser and combat results below predate this follow-up.
 
 ## Mono web validation after the binding changes
 
