@@ -15,6 +15,7 @@ MONO = ROOT / "modules/mono"
 GLUE = MONO / "glue/GodotSharp"
 # Keep the broad inventory informational. Only fail on known regressions in the runtime.
 REGRESSIONS = {
+    "implicit_variant_return": r"\bpartial\s+godot_variant\s+godotsharp_\w+\(",
     "reflection_arguments": r"\bnew object\??\[(?:paramCount|argc)\]",
     "metadata_invoke": r"\bgetGodot\w+\.Invoke\(null,",
     "delegate_list": r"\.GetInvocationList\s*\(",

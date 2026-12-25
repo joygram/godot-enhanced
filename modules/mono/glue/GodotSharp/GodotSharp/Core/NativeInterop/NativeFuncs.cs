@@ -165,7 +165,14 @@ namespace Godot.NativeInterop
         internal static partial godot_bool godotsharp_callable_get_data_for_marshalling(scoped in godot_callable p_callable,
             out IntPtr r_delegate_handle, out IntPtr r_trampoline, out IntPtr r_object, out godot_string_name r_name);
 
-        internal static partial godot_variant godotsharp_callable_call(scoped in godot_callable p_callable,
+        internal static godot_variant godotsharp_callable_call(scoped in godot_callable callable,
+            godot_variant** args, int count, out godot_variant_call_error error)
+        {
+            godotsharp_callable_call(out godot_variant result, callable, args, count, out error);
+            return result;
+        }
+
+        internal static partial void godotsharp_callable_call(out godot_variant result, scoped in godot_callable p_callable,
             godot_variant** p_args, int p_arg_count, out godot_variant_call_error p_call_error);
 
         internal static partial void godotsharp_callable_call_deferred(in godot_callable p_callable,
@@ -186,8 +193,16 @@ namespace Godot.NativeInterop
         public static partial void godotsharp_method_bind_ptrcall(IntPtr p_method_bind, IntPtr p_instance, void** p_args,
             void* p_ret);
 
-        public static partial godot_variant godotsharp_method_bind_call(IntPtr p_method_bind, IntPtr p_instance,
+        // Keep the wasm callback scalar-only. CoreCLR 11 cannot dispatch the implicit Variant return.
+        public static partial void godotsharp_method_bind_call(out godot_variant result, IntPtr p_method_bind, IntPtr p_instance,
             godot_variant** p_args, int p_arg_count, out godot_variant_call_error p_call_error);
+
+        public static godot_variant godotsharp_method_bind_call(IntPtr method, IntPtr instance,
+            godot_variant** args, int count, out godot_variant_call_error error)
+        {
+            godotsharp_method_bind_call(out godot_variant result, method, instance, args, count, out error);
+            return result;
+        }
 
         // variant.h
 

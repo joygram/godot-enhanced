@@ -487,15 +487,9 @@ bool godotsharp_callable_get_data_for_marshalling(const Callable *p_callable,
 	}
 }
 
-godot_variant godotsharp_callable_call(Callable *p_callable, const Variant **p_args, const int32_t p_arg_count, Callable::CallError *p_call_error) {
-	godot_variant ret;
-	memnew_placement(&ret, Variant);
-
-	Variant *ret_val = (Variant *)&ret;
-
-	p_callable->callp(p_args, p_arg_count, *ret_val, *p_call_error);
-
-	return ret;
+void godotsharp_callable_call(godot_variant *r_ret, Callable *p_callable, const Variant **p_args, const int32_t p_arg_count, Callable::CallError *p_call_error) {
+	memnew_placement(r_ret, Variant);
+	p_callable->callp(p_args, p_arg_count, *reinterpret_cast<Variant *>(r_ret), *p_call_error);
 }
 
 void godotsharp_callable_call_deferred(Callable *p_callable, const Variant **p_args, const int32_t p_arg_count) {
@@ -529,10 +523,8 @@ void godotsharp_method_bind_ptrcall(MethodBind *p_method_bind, Object *p_instanc
 	p_method_bind->ptrcall(p_instance, p_args, p_ret);
 }
 
-godot_variant godotsharp_method_bind_call(MethodBind *p_method_bind, Object *p_instance, const godot_variant **p_args, const int32_t p_arg_count, Callable::CallError *p_call_error) {
-	alignas(Variant) godot_variant ret;
-	memnew_placement(&ret, Variant(p_method_bind->call(p_instance, (const Variant **)p_args, p_arg_count, *p_call_error)));
-	return ret;
+void godotsharp_method_bind_call(godot_variant *r_ret, MethodBind *p_method_bind, Object *p_instance, const godot_variant **p_args, const int32_t p_arg_count, Callable::CallError *p_call_error) {
+	memnew_placement(r_ret, Variant(p_method_bind->call(p_instance, (const Variant **)p_args, p_arg_count, *p_call_error)));
 }
 
 // variant.h
