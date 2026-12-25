@@ -286,12 +286,12 @@ namespace Godot.NativeInterop
         {
             if (p_managed_callable.Delegate != null)
             {
-                var gcHandle = CustomGCHandle.AllocStrong(p_managed_callable.Delegate);
-
                 IntPtr objectPtr = p_managed_callable.Target != null ?
                     GodotObject.GetPtr(p_managed_callable.Target) :
                     IntPtr.Zero;
 
+                // A disposed target throws above, before a handle is allocated.
+                var gcHandle = CustomGCHandle.AllocStrong(p_managed_callable.Delegate);
                 unsafe
                 {
                     NativeFuncs.godotsharp_callable_new_with_delegate(
@@ -375,59 +375,55 @@ namespace Godot.NativeInterop
 
         // Array
 
-        internal static T[] ConvertNativeGodotArrayToSystemArrayOfGodotObjectType<T>(in godot_array p_array)
+        internal static unsafe T[] ConvertNativeGodotArrayToSystemArrayOfGodotObjectType<T>(in godot_array p_array)
             where T : GodotObject
         {
-            var array = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                NativeFuncs.godotsharp_array_new_copy(p_array));
-
-            int length = array.Count;
+            int length = p_array.Size;
+            if (length == 0)
+                return Array.Empty<T>();
             var ret = new T[length];
 
             for (int i = 0; i < length; i++)
-                ret[i] = (T)array[i].AsGodotObject();
+                ret[i] = (T)VariantUtils.ConvertToGodotObject(p_array.Elements[i]);
 
             return ret;
         }
 
-        internal static StringName[] ConvertNativeGodotArrayToSystemArrayOfStringName(in godot_array p_array)
+        internal static unsafe StringName[] ConvertNativeGodotArrayToSystemArrayOfStringName(in godot_array p_array)
         {
-            var array = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                NativeFuncs.godotsharp_array_new_copy(p_array));
-
-            int length = array.Count;
+            int length = p_array.Size;
+            if (length == 0)
+                return Array.Empty<StringName>();
             var ret = new StringName[length];
 
             for (int i = 0; i < length; i++)
-                ret[i] = array[i].AsStringName();
+                ret[i] = VariantUtils.ConvertToStringName(p_array.Elements[i]);
 
             return ret;
         }
 
-        internal static NodePath[] ConvertNativeGodotArrayToSystemArrayOfNodePath(in godot_array p_array)
+        internal static unsafe NodePath[] ConvertNativeGodotArrayToSystemArrayOfNodePath(in godot_array p_array)
         {
-            var array = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                NativeFuncs.godotsharp_array_new_copy(p_array));
-
-            int length = array.Count;
+            int length = p_array.Size;
+            if (length == 0)
+                return Array.Empty<NodePath>();
             var ret = new NodePath[length];
 
             for (int i = 0; i < length; i++)
-                ret[i] = array[i].AsNodePath();
+                ret[i] = VariantUtils.ConvertToNodePath(p_array.Elements[i]);
 
             return ret;
         }
 
-        internal static Rid[] ConvertNativeGodotArrayToSystemArrayOfRid(in godot_array p_array)
+        internal static unsafe Rid[] ConvertNativeGodotArrayToSystemArrayOfRid(in godot_array p_array)
         {
-            var array = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                NativeFuncs.godotsharp_array_new_copy(p_array));
-
-            int length = array.Count;
+            int length = p_array.Size;
+            if (length == 0)
+                return Array.Empty<Rid>();
             var ret = new Rid[length];
 
             for (int i = 0; i < length; i++)
-                ret[i] = array[i].AsRid();
+                ret[i] = VariantUtils.ConvertToRid(p_array.Elements[i]);
 
             return ret;
         }
@@ -590,23 +586,29 @@ namespace Godot.NativeInterop
             return ConvertSystemArrayToNativePackedStringArray((ReadOnlySpan<string>)p_array);
         }
 
-        public static godot_packed_string_array ConvertSystemArrayToNativePackedStringArray(scoped ReadOnlySpan<string> p_array)
+        public static unsafe godot_packed_string_array ConvertSystemArrayToNativePackedStringArray(scoped ReadOnlySpan<string> p_array)
         {
             godot_packed_string_array dest = new godot_packed_string_array();
 
             if (p_array.IsEmpty)
                 return dest;
 
-            /* TODO: Replace godotsharp_packed_string_array_add with a single internal call to
-             get the write address. We can't use `dest._ptr` directly for writing due to COW. */
-
-            for (int i = 0; i < p_array.Length; i++)
+            // The new array is unique and every slot starts as an empty Godot String.
+            // Transfer each converted string directly to its final slot.
+            godot_string* buffer = NativeFuncs.godotsharp_packed_string_array_new_writable(out dest, p_array.Length);
+            if (buffer == null)
+                throw new OutOfMemoryException();
+            try
             {
-                using godot_string godotStrElem = ConvertStringToNative(p_array[i]);
-                NativeFuncs.godotsharp_packed_string_array_add(ref dest, godotStrElem);
+                for (int i = 0; i < p_array.Length; i++)
+                    buffer[i] = ConvertStringToNative(p_array[i]);
+                return dest;
             }
-
-            return dest;
+            catch
+            {
+                dest.Dispose();
+                throw;
+            }
         }
 
         // PackedVector2Array

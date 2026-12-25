@@ -5,7 +5,6 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -108,27 +107,42 @@ namespace Godot.Bridge
             }
         }
 
+        [InlineArray(4)]
+        private struct SmallArguments
+        {
+            private object? _first;
+        }
+
+        // ConstructorInfo retains its declaring type. A weak key lets the editor unload
+        // the entire script assembly and its constructor metadata together.
+        private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, ParameterInfo[] Parameters)>>
+            ScriptConstructors = new();
+
+        private static Dictionary<int, (MethodInvoker, ParameterInfo[])> CollectConstructors(Type type)
+        {
+            var result = new Dictionary<int, (MethodInvoker, ParameterInfo[])>();
+            foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+            {
+                var parameters = constructor.GetParameters();
+                // Preserve the first match for overloads with the same arity.
+                result.TryAdd(parameters.Length, (MethodInvoker.Create(constructor), parameters));
+            }
+            return result;
+        }
+
         [UnmanagedCallersOnly]
         internal static unsafe godot_bool CreateManagedForGodotObjectScriptInstance(IntPtr scriptPtr,
             IntPtr godotObject,
             godot_variant** args, int argCount)
         {
-            // TODO: Optimize with source generators and delegate pointers.
-
             try
             {
-                // Performance is not critical here as this will be replaced with source generators.
                 Type scriptType = _scriptTypeBiMap.GetScriptType(scriptPtr);
 
                 Debug.Assert(!scriptType.IsAbstract,
                     $"Cannot create script instance. The class '{scriptType.FullName}' is abstract.");
 
-                var ctor = scriptType
-                    .GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance)
-                    .Where(c => c.GetParameters().Length == argCount)
-                    .FirstOrDefault();
-
-                if (ctor == null)
+                if (!ScriptConstructors.GetValue(scriptType, CollectConstructors).TryGetValue(argCount, out var binding))
                 {
                     if (argCount == 0)
                     {
@@ -144,10 +158,12 @@ namespace Godot.Bridge
 
                 var obj = (GodotObject)RuntimeHelpers.GetUninitializedObject(scriptType);
 
-                var parameters = ctor.GetParameters();
+                var parameters = binding.Parameters;
                 int paramCount = parameters.Length;
 
-                var invokeParams = new object?[paramCount];
+                SmallArguments small = default;
+                using var rented = new NativeCallBuffer<object?>(paramCount, 4);
+                Span<object?> invokeParams = paramCount <= 4 ? ((Span<object?>)small)[..paramCount] : rented.Span;
 
                 for (int i = 0; i < paramCount; i++)
                 {
@@ -157,8 +173,10 @@ namespace Godot.Bridge
 
                 obj.NativePtr = godotObject;
 
-                _ = ctor.Invoke(obj, invokeParams);
-
+                if (paramCount == 0)
+                    binding.Constructor.Invoke(obj);
+                else
+                    binding.Constructor.Invoke(obj, invokeParams);
 
                 return godot_bool.True;
             }
@@ -174,7 +192,6 @@ namespace Godot.Bridge
         {
             try
             {
-                // Performance is not critical here as this will be replaced with source generators.
                 if (!_scriptTypeBiMap.TryGetScriptType(scriptPtr, out Type? scriptType))
                 {
                     *outRes = default;
@@ -218,9 +235,7 @@ namespace Godot.Bridge
 
             if (outIconPath != null)
             {
-                IconAttribute? iconAttr = scriptType.GetCustomAttributes(inherit: false)
-                    .OfType<IconAttribute>()
-                    .FirstOrDefault();
+                IconAttribute? iconAttr = scriptType.GetCustomAttribute<IconAttribute>(inherit: false);
 
                 if (!string.IsNullOrEmpty(iconAttr?.Path))
                 {
@@ -303,11 +318,7 @@ namespace Godot.Bridge
         {
             static void LookupScriptForClass(Type type)
             {
-                var scriptPathAttr = type.GetCustomAttributes(inherit: false)
-                    .OfType<ScriptPathAttribute>()
-                    .FirstOrDefault();
-
-                if (scriptPathAttr == null)
+                if (type.GetCustomAttributes(typeof(ScriptPathAttribute), inherit: false) is not [ScriptPathAttribute scriptPathAttr, ..])
                     return;
 
                 _pathTypeBiMap.Add(scriptPathAttr.Path, type);
@@ -318,9 +329,7 @@ namespace Godot.Bridge
                 }
             }
 
-            var assemblyHasScriptsAttr = assembly.GetCustomAttributes(inherit: false)
-                .OfType<AssemblyHasScriptsAttribute>()
-                .FirstOrDefault();
+            var assemblyHasScriptsAttr = assembly.GetCustomAttribute<AssemblyHasScriptsAttribute>();
 
             if (assemblyHasScriptsAttr == null)
                 return;
@@ -366,7 +375,8 @@ namespace Godot.Bridge
                 {
                     Callable.From(() =>
                     {
-                        string[] scriptPaths = _pathTypeBiMap.Paths.ToArray();
+                        var scriptPaths = new string[_pathTypeBiMap.Paths.Count];
+                        _pathTypeBiMap.Paths.CopyTo(scriptPaths, 0);
                         using godot_packed_string_array scriptPathsNative =
                             Marshaling.ConvertSystemArrayToNativePackedStringArray(scriptPaths);
                         NativeFuncs.godotsharp_internal_editor_file_system_update_files(scriptPathsNative);
@@ -774,9 +784,7 @@ namespace Godot.Bridge
 
             bool isGlobalClass = scriptType.IsDefined(typeof(GlobalClassAttribute), inherit: false);
 
-            var iconAttr = scriptType.GetCustomAttributes(inherit: false)
-                .OfType<IconAttribute>()
-                .FirstOrDefault();
+            var iconAttr = scriptType.GetCustomAttribute<IconAttribute>(inherit: false);
 
             godot_string iconPath = Marshaling.ConvertStringToNative(iconAttr?.Path);
 
@@ -805,28 +813,25 @@ namespace Godot.Bridge
                 Debug.Assert(!scriptType.IsGenericTypeDefinition,
                     $"Script type must be a constructed generic type or not generic at all. Type: {scriptType}.");
 
-                TrampolineCollectorPool collectorPool;
-
-                if (_cachedTrampolineCollectorPool == null)
+                // A nested registration must not overwrite the active script pointer.
+                var cached = _cachedTrampolineCollectorPool;
+                _cachedTrampolineCollectorPool = null;
+                var pool = cached ?? new TrampolineCollectorPool(
+                    new(new(scriptPtr, tryAddMethodTrampoline),
+                        new(scriptPtr, tryAddPropertyTrampoline),
+                        new(scriptPtr, tryAddRaiseSignalTrampoline)),
+                    new(includeAncestors: true));
+                try
                 {
-                    _cachedTrampolineCollectorPool = new(
-                        twoArgumentArray: new object[2],
-                        collectors: new(
-                            new(scriptPtr, tryAddMethodTrampoline),
-                            new(scriptPtr, tryAddPropertyTrampoline),
-                            new(scriptPtr, tryAddRaiseSignalTrampoline)),
-                        collectionOptions: new(includeAncestors: true));
-
-                    collectorPool = _cachedTrampolineCollectorPool.Value;
+                    if (cached.HasValue)
+                        pool.Collectors.UpdateCollectors(scriptPtr, tryAddMethodTrampoline,
+                            tryAddPropertyTrampoline, tryAddRaiseSignalTrampoline);
+                    GetGodotClassTrampolinesForType(scriptType, pool);
                 }
-                else
+                finally
                 {
-                    collectorPool = _cachedTrampolineCollectorPool.Value;
-                    collectorPool.Collectors.UpdateCollectors(scriptPtr, tryAddMethodTrampoline,
-                        tryAddPropertyTrampoline, tryAddRaiseSignalTrampoline);
+                    _cachedTrampolineCollectorPool = pool;
                 }
-
-                GetGodotClassTrampolinesForType(scriptType, collectorPool);
 
                 Type native = GodotObject.InternalGetClassNativeBase(scriptType);
 
@@ -863,6 +868,24 @@ namespace Godot.Bridge
             }
         }
 
+        private static readonly ConditionalWeakTable<Type, Dictionary<string, RpcAttribute>> RpcMethods = new();
+
+        private static Dictionary<string, RpcAttribute> CollectRpcMethods(Type scriptType)
+        {
+            var result = new Dictionary<string, RpcAttribute>(StringComparer.Ordinal);
+            Type native = GodotObject.InternalGetClassNativeBase(scriptType);
+            for (Type? top = scriptType; top != null && top != native; top = top.BaseType)
+            {
+                foreach (var method in top.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance |
+                                                     BindingFlags.NonPublic | BindingFlags.Public))
+                {
+                    if (method.GetCustomAttribute<RpcAttribute>(inherit: false) is { } rpc)
+                        result.TryAdd(method.Name, rpc);
+                }
+            }
+            return result;
+        }
+
         [UnmanagedCallersOnly]
         internal static unsafe void UpdateScriptClassInfo(IntPtr scriptPtr, godot_csharp_type_info* outTypeInfo,
             godot_array* outMethodsDest, godot_dictionary* outRpcFunctionsDest, godot_dictionary* outEventSignalsDest,
@@ -870,7 +893,6 @@ namespace Godot.Bridge
         {
             try
             {
-                // Performance is not critical here as this will be replaced with source generators.
                 var scriptType = _scriptTypeBiMap.GetScriptType(scriptPtr);
                 Debug.Assert(!scriptType.IsGenericTypeDefinition,
                     $"Script type must be a constructed generic type or not generic at all. Type: {scriptType}.");
@@ -881,7 +903,6 @@ namespace Godot.Bridge
 
                 // Methods
 
-                // Performance is not critical here as this will be replaced with source generators.
                 using var methods = new Collections.Array();
 
                 if (scriptType != native)
@@ -892,11 +913,11 @@ namespace Godot.Bridge
                     {
                         foreach (var method in methodList)
                         {
-                            var methodInfo = new Collections.Dictionary();
+                            using var methodInfo = new Collections.Dictionary();
 
                             methodInfo.Add("name", method.Name);
 
-                            var returnVal = new Collections.Dictionary()
+                            using var returnVal = new Collections.Dictionary()
                             {
                                 { "name", method.ReturnVal.Name },
                                 { "type", (int)method.ReturnVal.Type },
@@ -909,13 +930,13 @@ namespace Godot.Bridge
 
                             methodInfo.Add("return_val", returnVal);
 
-                            var methodParams = new Collections.Array();
+                            using var methodParams = new Collections.Array();
 
                             if (method.Arguments != null)
                             {
                                 foreach (var param in method.Arguments)
                                 {
-                                    var pinfo = new Collections.Dictionary()
+                                    using var pinfo = new Collections.Dictionary()
                                     {
                                         { "name", param.Name },
                                         { "type", (int)param.Type },
@@ -944,40 +965,15 @@ namespace Godot.Bridge
 
                 // RPC functions
 
-                Collections.Dictionary rpcFunctions = new();
-
-                Type? top = scriptType;
-
-                while (top != null && top != native)
+                using var rpcFunctions = new Collections.Dictionary();
+                foreach (var (methodName, rpcAttr) in RpcMethods.GetValue(scriptType, CollectRpcMethods))
                 {
-                    foreach (var method in top.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance |
-                                                          BindingFlags.NonPublic | BindingFlags.Public))
-                    {
-                        if (method.IsStatic)
-                            continue;
-
-                        string methodName = method.Name;
-
-                        if (rpcFunctions.ContainsKey(methodName))
-                            continue;
-
-                        var rpcAttr = method.GetCustomAttributes(inherit: false)
-                            .OfType<RpcAttribute>().FirstOrDefault();
-
-                        if (rpcAttr == null)
-                            continue;
-
-                        var rpcConfig = new Collections.Dictionary();
-
-                        rpcConfig["rpc_mode"] = (long)rpcAttr.Mode;
-                        rpcConfig["call_local"] = rpcAttr.CallLocal;
-                        rpcConfig["transfer_mode"] = (long)rpcAttr.TransferMode;
-                        rpcConfig["channel"] = rpcAttr.TransferChannel;
-
-                        rpcFunctions.Add(methodName, rpcConfig);
-                    }
-
-                    top = top.BaseType;
+                    using var rpcConfig = new Collections.Dictionary();
+                    rpcConfig["rpc_mode"] = (long)rpcAttr.Mode;
+                    rpcConfig["call_local"] = rpcAttr.CallLocal;
+                    rpcConfig["transfer_mode"] = (long)rpcAttr.TransferMode;
+                    rpcConfig["channel"] = rpcAttr.TransferChannel;
+                    rpcFunctions.Add(methodName, rpcConfig);
                 }
 
                 *outRpcFunctionsDest = NativeFuncs.godotsharp_dictionary_new_copy(
@@ -985,7 +981,6 @@ namespace Godot.Bridge
 
                 // Event signals
 
-                // Performance is not critical here as this will be replaced with source generators.
                 using var signals = new Collections.Dictionary();
 
                 if (scriptType != native)
@@ -1001,13 +996,13 @@ namespace Godot.Bridge
                             if (signals.ContainsKey(signalName))
                                 continue;
 
-                            var signalParams = new Collections.Array();
+                            using var signalParams = new Collections.Array();
 
                             if (signal.Arguments != null)
                             {
                                 foreach (var param in signal.Arguments)
                                 {
-                                    var pinfo = new Collections.Dictionary()
+                                    using var pinfo = new Collections.Dictionary()
                                     {
                                         { "name", param.Name },
                                         { "type", (int)param.Type },
@@ -1053,82 +1048,58 @@ namespace Godot.Bridge
             }
         }
 
-        private static List<MethodInfo>? GetSignalListForType(Type type)
+        private const BindingFlags GeneratedFlags = BindingFlags.DeclaredOnly | BindingFlags.Static |
+            BindingFlags.NonPublic | BindingFlags.Public;
+
+        // Cache the generated entry points, never their mutable results. The value may
+        // refer back to its weak key without keeping a collectible script assembly alive.
+        private sealed class GeneratedCall<T>(T? target) where T : Delegate
         {
-            var getGodotSignalListMethod = type.GetMethod(
-                "GetGodotSignalList",
-                BindingFlags.DeclaredOnly | BindingFlags.Static |
-                BindingFlags.NonPublic | BindingFlags.Public);
-
-            if (getGodotSignalListMethod == null)
-                return null;
-
-            return (List<MethodInfo>?)getGodotSignalListMethod.Invoke(null, null);
+            public T? Target { get; } = target;
         }
 
-        private static List<MethodInfo>? GetMethodListForType(Type type)
+        private sealed class GeneratedMethod<T>(string name) where T : Delegate
         {
-            var getGodotMethodListMethod = type.GetMethod(
-                "GetGodotMethodList",
-                BindingFlags.DeclaredOnly | BindingFlags.Static |
-                BindingFlags.NonPublic | BindingFlags.Public);
+            private readonly ConditionalWeakTable<Type, GeneratedCall<T>> _calls = new();
 
-            if (getGodotMethodListMethod == null)
-                return null;
+            public T? Get(Type type)
+            {
+                if (!_calls.TryGetValue(type, out var call))
+                    call = _calls.GetValue(type, Bind);
+                return call.Target;
+            }
 
-            return (List<MethodInfo>?)getGodotMethodListMethod.Invoke(null, null);
+            private GeneratedCall<T> Bind(Type type) =>
+                new(type.GetMethod(name, GeneratedFlags)?.CreateDelegate<T>());
         }
 
-        /// <summary>
-        /// This is used as a pool to avoid having to allocate multiple instances of the
-        /// collectors and argument arrays when updating trampolines for a script.
-        /// </summary>
+        private static readonly GeneratedMethod<Func<List<MethodInfo>?>> Signals = new("GetGodotSignalList");
+        private static readonly GeneratedMethod<Func<List<MethodInfo>?>> Methods = new("GetGodotMethodList");
+        private static readonly GeneratedMethod<Func<List<PropertyInfo>?>> Properties = new("GetGodotPropertyList");
+        private static readonly GeneratedMethod<Func<object?>> Defaults = new("GetGodotPropertyDefaultValues");
+        private static readonly GeneratedMethod<InvokeGodotClassStaticMethodDelegate> StaticDispatch = new("InvokeGodotClassStaticMethod");
+        private static readonly GeneratedMethod<Func<Type?>> InternalType = new("GetGodotClassGodotInternalType");
+        private static readonly GeneratedMethod<Action<TrampolineCollectors, TrampolineCollectionOptions>> Trampolines =
+            new("GetGodotClassTrampolines");
+
+        private static List<MethodInfo>? GetSignalListForType(Type type) => Signals.Get(type)?.Invoke();
+        private static List<MethodInfo>? GetMethodListForType(Type type) => Methods.Get(type)?.Invoke();
+
         private readonly struct TrampolineCollectorPool(
-            object[] twoArgumentArray,
             TrampolineCollectors collectors,
             TrampolineCollectionOptions collectionOptions)
         {
-            public object[] TwoArgumentArray { get; } = twoArgumentArray;
             public TrampolineCollectors Collectors { get; } = collectors;
             public TrampolineCollectionOptions CollectionOptions { get; } = collectionOptions;
         }
 
-        private static void GetGodotClassTrampolinesForType(Type type, TrampolineCollectorPool collectorPool)
+        private static void GetGodotClassTrampolinesForType(Type type, TrampolineCollectorPool pool)
         {
-            Type? godotInternalType;
-
-            if (type.IsGenericType)
-            {
-                var getGodotClassGodotInternalType = type.GetMethod("GetGodotClassGodotInternalType",
-                    BindingFlags.DeclaredOnly | BindingFlags.Static |
-                    BindingFlags.NonPublic | BindingFlags.Public);
-
-                if (getGodotClassGodotInternalType == null)
-                    return;
-
-                godotInternalType = (Type?)getGodotClassGodotInternalType.Invoke(null, null);
-            }
-            else
-            {
-                godotInternalType = type.GetNestedType("GodotInternal",
-                    BindingFlags.DeclaredOnly | BindingFlags.Static |
-                    BindingFlags.NonPublic | BindingFlags.Public);
-            }
-
-            if (godotInternalType == null)
-                return;
-
-            var getGodotClassTrampolines = godotInternalType.GetMethod(
-                "GetGodotClassTrampolines",
-                BindingFlags.DeclaredOnly | BindingFlags.Static |
-                BindingFlags.NonPublic | BindingFlags.Public);
-
-            if (getGodotClassTrampolines == null)
-                return;
-
-            collectorPool.TwoArgumentArray[0] = collectorPool.Collectors;
-            collectorPool.TwoArgumentArray[1] = collectorPool.CollectionOptions;
-            getGodotClassTrampolines.Invoke(null, collectorPool.TwoArgumentArray);
+            Type? internalType = type.IsGenericType
+                ? InternalType.Get(type)?.Invoke()
+                : type.GetNestedType("GodotInternal", GeneratedFlags);
+            if (internalType != null)
+                Trampolines.Get(internalType)?.Invoke(pool.Collectors, pool.CollectionOptions);
         }
 
 #pragma warning disable IDE1006 // Naming rule violation
@@ -1173,17 +1144,7 @@ namespace Godot.Bridge
         {
             try
             {
-                var getGodotPropertyListMethod = type.GetMethod(
-                    "GetGodotPropertyList",
-                    BindingFlags.DeclaredOnly | BindingFlags.Static |
-                    BindingFlags.NonPublic | BindingFlags.Public);
-
-                if (getGodotPropertyListMethod == null)
-                    return;
-
-                var properties = (List<PropertyInfo>?)
-                    getGodotPropertyListMethod.Invoke(null, null);
-
+                var properties = Properties.Get(type)?.Invoke();
                 if (properties == null || properties.Count <= 0)
                     return;
 
@@ -1192,28 +1153,22 @@ namespace Godot.Bridge
                 // There's no recursion here, so it's ok to go with a big enough number for most cases
                 // StackMaxSize = StackMaxLength * sizeof(godotsharp_property_info)
                 const int StackMaxLength = 32;
-                bool useStack = length < StackMaxLength;
-
-                godotsharp_property_info* interopProperties;
-
-                if (useStack)
-                {
-                    // Weird limitation, hence the need for aux:
-                    // "In the case of pointer types, you can use a stackalloc expression only in a local variable declaration to initialize the variable."
-                    var aux = stackalloc godotsharp_property_info[StackMaxLength];
-                    interopProperties = aux;
-                }
-                else
-                {
-                    interopProperties = ((godotsharp_property_info*)NativeMemory.Alloc(
-                        (nuint)length, (nuint)sizeof(godotsharp_property_info)))!;
-                }
-
+                bool useStack = length <= StackMaxLength;
+                // Borrow handles, not pointers into movable managed StringName objects.
+                int stride = sizeof(godotsharp_property_info) + sizeof(godot_string_name);
+                byte* storage = stackalloc byte[useStack ? length * stride : 0];
+                if (!useStack)
+                    storage = (byte*)NativeMemory.Alloc((nuint)length, (nuint)stride);
+                var interopProperties = (godotsharp_property_info*)storage;
+                var names = (godot_string_name*)(interopProperties + length);
+                int initialized = 0;
                 try
                 {
                     for (int i = 0; i < length; i++)
                     {
                         var property = properties[i];
+                        if (property.ClassName != null)
+                            names[i] = (godot_string_name)property.ClassName.NativeValue;
 
                         godotsharp_property_info interopProperty = new()
                         {
@@ -1223,12 +1178,13 @@ namespace Godot.Bridge
                             HintString = Marshaling.ConvertStringToNative(property.HintString),
                             Usage = (int)property.Usage,
                             ClassName = property.ClassName is not null
-                                ? property.ClassName.NativeValue.DangerousSelfRef.GetUnsafeAddress() // Not owned
+                                ? &names[i] // Not owned
                                 : null,
                             Exported = property.Exported.ToGodotBool(),
                         };
 
                         interopProperties[i] = interopProperty;
+                        initialized++;
                     }
 
                     using godot_string currentClassName =
@@ -1242,7 +1198,7 @@ namespace Godot.Bridge
                 }
                 finally
                 {
-                    for (int i = 0; i < length; i++)
+                    for (int i = 0; i < initialized; i++)
                         interopProperties[i].Dispose();
 
                     if (!useStack)
@@ -1283,22 +1239,12 @@ namespace Godot.Bridge
 
                 while (top != null && top != native)
                 {
-                    var invokeGodotClassStaticMethod = top.GetMethod(
-                        "InvokeGodotClassStaticMethod",
-                        BindingFlags.DeclaredOnly | BindingFlags.Static |
-                        BindingFlags.NonPublic | BindingFlags.Public);
-
-                    if (invokeGodotClassStaticMethod != null)
+                    var dispatch = StaticDispatch.Get(top);
+                    if (dispatch != null && dispatch(CustomUnsafe.AsRef(method),
+                            new NativeVariantPtrArgs(args, argCount), out godot_variant retValue))
                     {
-                        var invoked =
-                            invokeGodotClassStaticMethod.CreateDelegate<InvokeGodotClassStaticMethodDelegate>()(
-                                CustomUnsafe.AsRef(method), new NativeVariantPtrArgs(args, argCount),
-                                out godot_variant retValue);
-                        if (invoked)
-                        {
-                            *outRet = retValue;
-                            return godot_bool.True;
-                        }
+                        *outRet = retValue;
+                        return godot_bool.True;
                     }
 
                     top = top.BaseType;
@@ -1361,16 +1307,7 @@ namespace Godot.Bridge
         {
             try
             {
-                var getGodotPropertyDefaultValuesMethod = type.GetMethod(
-                    "GetGodotPropertyDefaultValues",
-                    BindingFlags.DeclaredOnly | BindingFlags.Static |
-                    BindingFlags.NonPublic | BindingFlags.Public);
-
-                if (getGodotPropertyDefaultValuesMethod == null)
-                    return;
-
-                var defaultValuesObj = getGodotPropertyDefaultValuesMethod.Invoke(null, null);
-
+                var defaultValuesObj = Defaults.Get(type)?.Invoke();
                 if (defaultValuesObj == null)
                     return;
 

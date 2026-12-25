@@ -26,3 +26,12 @@ test("drafts, incomplete uploads and prereleases do not pass publication", () =>
 	}
 	assert.ok(!inspect(version,releases.map(r=>({...r,prerelease:true})),tags).publicReady);
 });
+
+test("GE 1.6 requires both CoreCLR web runtimes in both configurations", () => {
+    const names = assets("4.8.0-1.6.0").csharp;
+    assert.equal(new Set(names).size, 11);
+    for (const mode of ["debug", "release"]) {
+        assert.ok(names.includes(`godot.web.template_${mode}.wasm32.nothreads.coreclr.zip`));
+        assert.ok(names.includes(`godot.web.template_${mode}.wasm32.coreclr12.zip`));
+    }
+});

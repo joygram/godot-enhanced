@@ -30,8 +30,8 @@ def complete(base: Path, output: Path, tag: str, sha: str) -> None:
             if not kit.getinfo(prefix + "Godot.app/Contents/MacOS/Godot").file_size:
                 raise ValueError("Missing macOS executable")
             for mode in ("debug", "release"):
-                for suffix in ("", ".nothreads"):
-                    name = f"godot.web.template_{mode}.wasm32{suffix}.mono.zip"
+                for suffix, runtime in (("", "mono"), (".nothreads", "mono"), (".nothreads", "coreclr"), ("", "coreclr12")):
+                    name = f"godot.web.template_{mode}.wasm32{suffix}.{runtime}.zip"
                     path = Path(folder) / name
                     subprocess.run(["gh", "release", "download", tag, "-R", repo, "-p", name, "-D", folder], check=True)
                     if "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest() != digests[name]:
@@ -42,7 +42,7 @@ def complete(base: Path, output: Path, tag: str, sha: str) -> None:
                             raise ValueError(f"Unexpected version in {name}")
                         if sha.encode() not in template.read("godot.wasm") or template.testzip():
                             raise ValueError(f"Invalid template {name}")
-                    target = prefix + "web_mono_" + ("nothreads_" if suffix else "") + mode + ".zip"
+                    target = prefix + f"web_{runtime}_" + ("nothreads_" if suffix else "") + mode + ".zip"
                     if target in kit.namelist():
                         raise ValueError(f"Duplicate {target}")
                     kit.write(path, target)

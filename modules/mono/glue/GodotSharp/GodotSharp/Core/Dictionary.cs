@@ -165,21 +165,33 @@ namespace Godot.Collections
 
         IEnumerable<Variant> IReadOnlyDictionary<Variant, Variant>.Values => Values;
 
-        private (Array keys, Array values, int count) GetKeyValuePairs()
+        // Only recycle private, empty wrappers. A nested enumeration cannot see an
+        // active snapshot. The native contents are released on early exit as well.
+        [ThreadStatic] private static Array? _spareKeys;
+
+        internal Array SnapshotKeys()
         {
+            Array? keys = _spareKeys;
+            _spareKeys = null;
+            if (keys == null || !keys.NativeValue.DangerousSelfRef.IsAllocated)
+                return (Array)Keys;
+
             var self = (godot_dictionary)NativeValue;
+            NativeFuncs.godotsharp_dictionary_keys(ref self, out godot_array snapshot);
+            keys.NativeValue.DangerousSelfRef.Dispose();
+            keys.NativeValue = (godot_array.movable)snapshot;
+            return keys;
+        }
 
-            godot_array keysArray;
-            NativeFuncs.godotsharp_dictionary_keys(ref self, out keysArray);
-            var keys = Array.CreateTakingOwnershipOfDisposableValue(keysArray);
-
-            godot_array valuesArray;
-            NativeFuncs.godotsharp_dictionary_values(ref self, out valuesArray);
-            var values = Array.CreateTakingOwnershipOfDisposableValue(valuesArray);
-
-            int count = NativeFuncs.godotsharp_dictionary_count(ref self);
-
-            return (keys, values, count);
+        internal static void ReleaseKeys(Array keys)
+        {
+            if (_spareKeys != null || !keys.NativeValue.DangerousSelfRef.IsAllocated)
+            {
+                keys.Dispose();
+                return;
+            }
+            keys.Clear();
+            _spareKeys = keys;
         }
 
         /// <summary>
@@ -410,17 +422,14 @@ namespace Godot.Collections
                 throw new ArgumentOutOfRangeException(nameof(arrayIndex),
                     "Number was less than the array's lower bound in the first dimension.");
 
-            var (keys, values, count) = GetKeyValuePairs();
+            int count = Count;
 
-            if (array.Length < (arrayIndex + count))
+            if (arrayIndex > array.Length - count)
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
 
-            for (int i = 0; i < count; i++)
-            {
-                array[arrayIndex] = new(keys[i], values[i]);
-                arrayIndex++;
-            }
+            foreach (var pair in this)
+                array[arrayIndex++] = pair;
         }
 
         // IEnumerable
@@ -431,23 +440,27 @@ namespace Godot.Collections
         /// <returns>An enumerator.</returns>
         public IEnumerator<KeyValuePair<Variant, Variant>> GetEnumerator()
         {
-            for (int i = 0; i < Count; i++)
+            // Snapshot only keys. Value changes remain visible, removed keys are skipped.
+            var keys = SnapshotKeys();
+            try
             {
-                yield return GetKeyValuePair(i);
+                int count = keys.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    Variant key = keys[i];
+                    if (TryGetValue(key, out var value))
+                        yield return new(key, value);
+                    else
+                        key.Dispose();
+                }
+            }
+            finally
+            {
+                Dictionary.ReleaseKeys(keys);
             }
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-
-        private KeyValuePair<Variant, Variant> GetKeyValuePair(int index)
-        {
-            var self = (godot_dictionary)NativeValue;
-            NativeFuncs.godotsharp_dictionary_key_value_pair_at(ref self, index,
-                out godot_variant key,
-                out godot_variant value);
-            return new KeyValuePair<Variant, Variant>(Variant.CreateTakingOwnershipOfDisposableValue(key),
-                Variant.CreateTakingOwnershipOfDisposableValue(value));
-        }
 
         /// <summary>
         /// Converts this <see cref="Dictionary"/> to a string.
@@ -724,18 +737,19 @@ namespace Godot.Collections
 
         IEnumerable<TValue> IReadOnlyDictionary<TKey, TValue>.Values => Values;
 
-        private KeyValuePair<TKey, TValue> GetKeyValuePair(int index)
+        private bool TryReadPair(Array keys, int index, out KeyValuePair<TKey, TValue> pair)
         {
+            keys.GetVariantBorrowElementAt(index, out godot_variant key);
             var self = (godot_dictionary)_underlyingDict.NativeValue;
-            NativeFuncs.godotsharp_dictionary_key_value_pair_at(ref self, index,
-                out godot_variant key,
-                out godot_variant value);
-            using (key)
+            if (!NativeFuncs.godotsharp_dictionary_try_get_value(ref self, key, out godot_variant value).ToBool())
+            {
+                pair = default;
+                return false;
+            }
             using (value)
             {
-                return new KeyValuePair<TKey, TValue>(
-                    VariantUtils.ConvertTo<TKey>(key),
-                    VariantUtils.ConvertTo<TValue>(value));
+                pair = new(VariantUtils.ConvertTo<TKey>(key), VariantUtils.ConvertTo<TValue>(value));
+                return true;
             }
         }
 
@@ -893,15 +907,12 @@ namespace Godot.Collections
 
             int count = Count;
 
-            if (array.Length < (arrayIndex + count))
+            if (arrayIndex > array.Length - count)
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
 
-            for (int i = 0; i < count; i++)
-            {
-                array[arrayIndex] = GetKeyValuePair(i);
-                arrayIndex++;
-            }
+            foreach (var pair in this)
+                array[arrayIndex++] = pair;
         }
 
         bool ICollection<KeyValuePair<TKey, TValue>>.Remove(KeyValuePair<TKey, TValue> item)
@@ -937,9 +948,20 @@ namespace Godot.Collections
         /// <returns>An enumerator.</returns>
         public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
         {
-            for (int i = 0; i < Count; i++)
+            // Snapshot only keys. Value changes remain visible, removed keys are skipped.
+            var keys = _underlyingDict.SnapshotKeys();
+            try
             {
-                yield return GetKeyValuePair(i);
+                int count = keys.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    if (TryReadPair(keys, i, out var pair))
+                        yield return pair;
+                }
+            }
+            finally
+            {
+                Dictionary.ReleaseKeys(keys);
             }
         }
 

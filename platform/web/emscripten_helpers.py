@@ -132,6 +132,13 @@ def create_template_zip(env, js, wasm, side):
         # The native callback tables are keyed by managed assembly name.
         in_files.append("#modules/mono/SdkPackageVersions.props")
         out_files.append(zip_dir.File("godotEnhancedSharp.props"))
+        if env.get("dotnet_web_runtime") == "coreclr12":
+            # The experimental host and its managed framework must come from the same build.
+            framework = env.Dir("#modules/mono/runtime/GetRuntimePack/bin/coreclr-mt12/managed")
+            for item in sorted(os.listdir(framework.abspath)):
+                if item.endswith(".dll") or item in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
+                    in_files.append(framework.File(item))
+                    out_files.append(zip_dir.File("coreclr12/" + item))
 
     zip_files = env.NoCache(env.InstallAs(out_files, in_files))
     env.NoCache(

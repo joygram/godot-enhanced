@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -68,6 +67,8 @@ public static partial class ScriptManagerBridge
         private System.Collections.Generic.Dictionary<string, Type> _pathTypeMap = new();
         private System.Collections.Generic.Dictionary<Type, string> _typePathMap = new();
 
+        private readonly Dictionary<Type, List<string>> _additionalPaths = new();
+
         public System.Collections.Generic.Dictionary<string, Type>.KeyCollection Paths => _pathTypeMap.Keys;
 
         public void Add(string scriptPath, Type scriptType)
@@ -76,18 +77,23 @@ public static partial class ScriptManagerBridge
 
             // Due to partial classes, more than one file can point to the same type, so
             // there could be duplicate keys in this case. We only add a type as key once.
-            _typePathMap.TryAdd(scriptType, scriptPath);
+            if (!_typePathMap.TryAdd(scriptType, scriptPath))
+            {
+                if (!_additionalPaths.TryGetValue(scriptType, out var paths))
+                    _additionalPaths.Add(scriptType, paths = new());
+                paths.Add(scriptPath);
+            }
         }
 
         public void RemoveByScriptType(Type scriptType)
         {
-            foreach (var pair in _pathTypeMap
-                         .Where(p => p.Value == scriptType).ToArray())
+            if (_typePathMap.Remove(scriptType, out string? primary))
+                _pathTypeMap.Remove(primary);
+            if (_additionalPaths.Remove(scriptType, out var paths))
             {
-                _pathTypeMap.Remove(pair.Key);
+                foreach (string path in paths)
+                    _pathTypeMap.Remove(path);
             }
-
-            _typePathMap.Remove(scriptType);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

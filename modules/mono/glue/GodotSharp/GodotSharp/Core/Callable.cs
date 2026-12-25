@@ -93,17 +93,17 @@ namespace Godot
         /// <returns>The value returned by the method.</returns>
         public unsafe Variant Call(scoped ReadOnlySpan<Variant> args)
         {
-            using godot_callable callable = Marshaling.ConvertCallableToNative(this);
-
             int argc = args.Length;
 
+            using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(argc, VarArgsSpanThreshold);
             Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
                 stackalloc godot_variant.movable[VarArgsSpanThreshold] :
-                new godot_variant.movable[argc];
+                variantBuffer.Span;
 
+            using var pointerBuffer = new NativeCallBuffer<IntPtr>(argc, VarArgsSpanThreshold);
             Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
                 stackalloc IntPtr[VarArgsSpanThreshold] :
-                new IntPtr[argc];
+                pointerBuffer.Span;
 
             fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
             fixed (IntPtr* argsPtr = &MemoryMarshal.GetReference(argsSpan))
@@ -114,6 +114,25 @@ namespace Godot
                     argsPtr[i] = new IntPtr(&varargs[i]);
                 }
 
+                // A synchronous managed callback already has a rooted delegate and a
+                // typed trampoline. Deferred calls still need native ownership.
+                if (_delegate != null && _trampoline != null)
+                {
+                    _ = GodotObject.GetPtr(_target);
+                    try
+                    {
+                        _trampoline(_delegate, new NativeVariantPtrArgs((godot_variant**)argsPtr, argc),
+                            out godot_variant result);
+                        return Variant.CreateTakingOwnershipOfDisposableValue(result);
+                    }
+                    catch (Exception e)
+                    {
+                        ExceptionUtils.LogException(e);
+                        return default;
+                    }
+                }
+
+                using godot_callable callable = Marshaling.ConvertCallableToNative(this);
                 godot_variant ret = NativeFuncs.godotsharp_callable_call(callable,
                     (godot_variant**)argsPtr, argc, out godot_variant_call_error vcall_error);
                 ExceptionUtils.DebugCheckCallError(callable, (godot_variant**)argsPtr, argc, vcall_error);
@@ -138,13 +157,15 @@ namespace Godot
 
             int argc = args.Length;
 
+            using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(argc, VarArgsSpanThreshold);
             Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
                 stackalloc godot_variant.movable[VarArgsSpanThreshold] :
-                new godot_variant.movable[argc];
+                variantBuffer.Span;
 
+            using var pointerBuffer = new NativeCallBuffer<IntPtr>(argc, VarArgsSpanThreshold);
             Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
                 stackalloc IntPtr[VarArgsSpanThreshold] :
-                new IntPtr[argc];
+                pointerBuffer.Span;
 
             fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
             fixed (IntPtr* argsPtr = &MemoryMarshal.GetReference(argsSpan))

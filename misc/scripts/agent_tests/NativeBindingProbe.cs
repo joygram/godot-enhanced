@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Godot;
+using G = Godot.Collections;
+
+public partial class NativeBindingProbe : SceneTree
+{
+    private static void Measure(string label, int repeats, Func<int> run, int expected)
+    {
+        for (int i = 0; i < 3; i++)
+            if (run() != expected) throw new Exception(label);
+        for (int pass = 0; pass < 3; pass++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            long start = Stopwatch.GetTimestamp();
+            for (int i = 0; i < repeats; i++)
+                if (run() != expected) throw new Exception(label);
+            double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            GD.Print($"BIND {label} {repeats} {ms:F3} {allocated}");
+        }
+    }
+
+#if !GE_BASELINE
+    private static void CheckView<T>(Variant packed, T[] expected) where T : unmanaged, IEquatable<T>
+    {
+        using (packed)
+        {
+            packed.ReadPackedArray<T, T[]>(expected, static (span, values) => {
+                if (!span.SequenceEqual(values)) throw new Exception("packed content");
+            });
+        }
+    }
+#endif
+
+    public NativeBindingProbe()
+    {
+        try
+        {
+#if GE_FULL_AUDIT
+            WebBindingAudit.Run();
+#endif
+            using var script = GD.Load<CSharpScript>("res://BindingTarget.cs");
+            using var staticName = new StringName(nameof(BindingTarget.StaticAdd));
+            using var sumName = new StringName(nameof(BindingTarget.Sum));
+            Variant[] two = [19, 23];
+            Variant[] twelve = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+            using var instance = script.New(42);
+            var target = (BindingTarget)instance.AsGodotObject();
+            if (target.Number != 42) throw new Exception("constructor");
+            var sum = new Callable(target, sumName);
+            var local = Callable.From<int, int, int>(BindingTarget.StaticAdd);
+            Measure("managed", 10000, () => local.Call(two.AsSpan()).AsInt32(), 42);
+            var nested = Callable.From(() => local.Call(two.AsSpan()).AsInt32() + 1);
+            if (nested.Call().AsInt32() != 43) throw new Exception("nested delegate");
+            Measure("callable12", 10000, () => sum.Call(twelve.AsSpan()).AsInt32(), 78);
+            Measure("call12", 10000, () => target.Call(sumName, twelve.AsSpan()).AsInt32(), 78);
+            Measure("static", 10000, () => script.Call(staticName, two.AsSpan()).AsInt32(), 42);
+            Measure("create", 1000, () => {
+                using var obj = script.New();
+                using var created = (BindingTarget)obj.AsGodotObject();
+                return created.Number;
+            }, 7);
+            string[] words = ["", "한글🍀", "abc", "한글🍀"];
+            using var strings = Variant.From(words);
+            if (!strings.AsStringArray().AsSpan().SequenceEqual(words)) throw new Exception("strings");
+            using var names = new G.Array(new Variant[] { "a", 42 });
+            var destination = new Variant[3];
+            ((System.Collections.ICollection)names).CopyTo(destination, 1);
+            if (destination[1].AsString() != "a" || destination[2].AsInt32() != 42) throw new Exception("copy");
+            foreach (var item in destination) item.Dispose();
+            const int n = 1024;
+            var list = new List<int>(n);
+            var map = new G.Dictionary<int, int>();
+            using var plain = new G.Dictionary();
+            for (int i = 0; i < n; i++)
+            {
+                list.Add(i);
+                map.Add(i, i + 1);
+                plain.Add(i, i + 1);
+            }
+            Measure("dict", 50, () => {
+                int sum = 0;
+                foreach (var pair in map) sum += pair.Value - pair.Key;
+                return sum;
+            }, n);
+            Measure("plain", 50, () => {
+                int sum = 0;
+                foreach (var pair in plain) sum += pair.Value.AsInt32() - pair.Key.AsInt32();
+                return sum;
+            }, n);
+            var copy = new KeyValuePair<int, int>[n + 1];
+            ((ICollection<KeyValuePair<int, int>>)map).CopyTo(copy, 1);
+            if (copy[n].Value != n || copy[1].Key != 0) throw new Exception("copy");
+            Measure("list", 500, () => {
+                var items = new G.Array<int>(list);
+                using var storage = (G.Array)items;
+                return items.Count + items[n - 1];
+            }, 2 * n - 1);
+            var source = new G.Array<int>(list);
+            Measure("concat", 500, () => {
+                var items = source + source;
+                using var storage = (G.Array)items;
+                return items.Count + items[n];
+            }, 2 * n);
+            using var packed = Variant.From(list.ToArray());
+            Measure("packed", 10000, () => packed.AsInt32Array()[n - 1], n - 1);
+#if !GE_BASELINE
+            Measure("view", 10000, () => {
+                packed.ReadPackedArray<int, int>(n, static (span, size) => {
+                    if (span.Length != size || span[^1] != size - 1) throw new Exception("view");
+                });
+                return 1;
+            }, 1);
+            try { packed.ReadPackedArray<float, int>(0, static (_, _) => { }); throw new Exception("type"); }
+            catch (InvalidCastException) { }
+            using var empty = Variant.From(System.Array.Empty<byte>());
+            empty.ReadPackedArray<byte, int>(0, static (s, _) => { if (!s.IsEmpty) throw new Exception("empty"); });
+            byte[] databyte = { 0, 255 };
+            CheckView(Variant.From(databyte), databyte);
+            long[] datalong = { -42, long.MaxValue };
+            CheckView(Variant.From(datalong), datalong);
+            float[] datafloat = { 1, 2 };
+            CheckView(Variant.From(datafloat), datafloat);
+            double[] datadouble = { 3, -4 };
+            CheckView(Variant.From(datadouble), datadouble);
+            Vector2[] dataVector2 = { Vector2.Zero, Vector2.One };
+            CheckView(Variant.From(dataVector2), dataVector2);
+            Vector3[] dataVector3 = { Vector3.One, Vector3.Zero };
+            CheckView(Variant.From(dataVector3), dataVector3);
+            Vector4[] dataVector4 = { Vector4.One, Vector4.Zero };
+            CheckView(Variant.From(dataVector4), dataVector4);
+            Color[] dataColor = { Colors.Red, Colors.Green };
+            CheckView(Variant.From(dataColor), dataColor);
+            for (int repeat = 0; repeat < 3; repeat++)
+            {
+                int visited = 0;
+                foreach (var outer in map)
+                {
+                    foreach (var inner in plain)
+                    {
+                        if (inner.Key.AsInt32() != 0) throw new Exception("nested");
+                        break;
+                    }
+                    if (outer.Key != visited++) throw new Exception("order");
+                    if (visited == 5) break;
+                }
+                if (visited != 5) throw new Exception("early exit");
+            }
+            using var it = map.GetEnumerator();
+            if (!it.MoveNext()) throw new Exception("first");
+            map.Remove(1);
+            map[2] = 999;
+            if (!it.MoveNext() || it.Current.Key != 2 || it.Current.Value != 999) throw new Exception("mutation");
+#endif
+            GD.Print("NATIVE_BINDINGS_OK");
+            Quit();
+        }
+        catch (Exception e) { GD.PrintErr(e); Quit(1); }
+    }
+}

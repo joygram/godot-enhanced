@@ -3567,13 +3567,15 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 			r_output << INDENT2 "int vararg_length = " << vararg_arg << ".Length;\n"
 					 << INDENT2 "int total_length = " << real_argc_str << " + vararg_length;\n";
 
-			r_output << INDENT2 "Span<godot_variant.movable> varargs_span = vararg_length <= VarArgsSpanThreshold ?\n"
+			r_output << INDENT2 "using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(vararg_length, VarArgsSpanThreshold);\n"
+					 << INDENT2 "Span<godot_variant.movable> varargs_span = vararg_length <= VarArgsSpanThreshold ?\n"
 					 << INDENT3 "stackalloc godot_variant.movable[VarArgsSpanThreshold] :\n"
-					 << INDENT3 "new godot_variant.movable[vararg_length];\n";
+					 << INDENT3 "variantBuffer.Span;\n";
 
-			r_output << INDENT2 "Span<IntPtr> " C_LOCAL_PTRCALL_ARGS "_span = total_length <= VarArgsSpanThreshold ?\n"
+			r_output << INDENT2 "using var pointerBuffer = new NativeCallBuffer<IntPtr>(total_length, VarArgsSpanThreshold);\n"
+					 << INDENT2 "Span<IntPtr> " C_LOCAL_PTRCALL_ARGS "_span = total_length <= VarArgsSpanThreshold ?\n"
 					 << INDENT3 "stackalloc IntPtr[VarArgsSpanThreshold] :\n"
-					 << INDENT3 "new IntPtr[total_length];\n";
+					 << INDENT3 "pointerBuffer.Span;\n";
 
 			r_output << INDENT2 "fixed (godot_variant.movable* varargs = &MemoryMarshal.GetReference(varargs_span))\n"
 					 << INDENT2 "fixed (IntPtr* " C_LOCAL_PTRCALL_ARGS " = "

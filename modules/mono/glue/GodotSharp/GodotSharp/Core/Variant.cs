@@ -288,6 +288,77 @@ public partial struct Variant : IDisposable
     public Signal AsSignal() =>
         VariantUtils.ConvertToSignal((godot_variant)NativeVar);
 
+    /// <summary>
+    /// Reads an exact-type packed array without copying its elements to a managed array.
+    /// The view is valid only during the synchronous callback. A static callback with
+    /// explicit state avoids allocating a closure.
+    /// </summary>
+    /// <exception cref="InvalidCastException">The packed element type does not match T.</exception>
+    public unsafe void ReadPackedArray<T, TState>(TState state, System.Buffers.ReadOnlySpanAction<T, TState> read)
+        where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        switch (VariantType)
+        {
+            case Type.PackedByteArray when typeof(T) == typeof(byte):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_byte_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedInt32Array when typeof(T) == typeof(int):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_int32_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedInt64Array when typeof(T) == typeof(long):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_int64_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedFloat32Array when typeof(T) == typeof(float):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_float32_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedFloat64Array when typeof(T) == typeof(double):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_float64_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedVector2Array when typeof(T) == typeof(Vector2):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_vector2_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedVector3Array when typeof(T) == typeof(Vector3):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_vector3_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedVector4Array when typeof(T) == typeof(Vector4):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_vector4_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            case Type.PackedColorArray when typeof(T) == typeof(Color):
+            {
+                using var owner = NativeFuncs.godotsharp_variant_as_packed_color_array((godot_variant)NativeVar);
+                read(new ReadOnlySpan<T>(owner.Buffer, owner.Size), state);
+                return;
+            }
+            default:
+                throw new InvalidCastException($"Cannot read {VariantType} as a packed array of {typeof(T)}.");
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public byte[] AsByteArray() =>
         VariantUtils.ConvertAsPackedByteArrayToSystemArray((godot_variant)NativeVar);

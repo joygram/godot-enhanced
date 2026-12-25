@@ -27,12 +27,14 @@ namespace Godot.NativeInterop
         {
             if (initialized)
                 throw new InvalidOperationException("Already initialized.");
-            initialized = true;
+            if (unmanagedCallbacks == IntPtr.Zero)
+                throw new ArgumentNullException(nameof(unmanagedCallbacks));
 
             if (unmanagedCallbacksSize != sizeof(UnmanagedCallbacks))
                 throw new ArgumentException("Unmanaged callbacks size mismatch.", nameof(unmanagedCallbacksSize));
 
             _unmanagedCallbacks = Unsafe.AsRef<UnmanagedCallbacks>((void*)unmanagedCallbacks);
+            initialized = true;
         }
 
         private partial struct UnmanagedCallbacks
@@ -610,5 +612,11 @@ namespace Godot.NativeInterop
         // Object
 
         public static partial void godotsharp_object_to_string(IntPtr ptr, out godot_string r_str);
+
+        internal static partial godot_string* godotsharp_packed_string_array_new_writable(
+            out godot_packed_string_array r_dest, int p_length);
+
+        internal static partial IntPtr godotsharp_internal_unmanaged_get_managed(IntPtr p_unmanaged,
+            out godot_bool r_has_cs_script_instance);
     }
 }

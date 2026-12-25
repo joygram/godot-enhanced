@@ -37,6 +37,8 @@ def prepare(root, archive=None):
                 for x in package.namelist():
                     if name == TOOL and x.startswith("tools/") and not x.endswith("/"):
                         folder = "tools"
+                    elif name == PACK and x in ("LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"):
+                        folder = "managed"
                     elif name == PACK and x.startswith("runtimes/browser-wasm/") and x.endswith((".a", ".dll")):
                         folder = "managed" if x.endswith(".dll") else "native"
                     else:

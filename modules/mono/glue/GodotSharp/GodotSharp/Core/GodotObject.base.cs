@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Diagnostics;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -15,7 +15,15 @@ namespace Godot
         private bool _disposed;
         private static readonly Type _cachedType = typeof(GodotObject);
 
-        private static readonly Dictionary<Type, StringName?> _nativeNames = new Dictionary<Type, StringName?>();
+        private static readonly ConditionalWeakTable<Type, Type> NativeBases = new();
+        private static readonly ConditionalWeakTable<Type, NativeClassName> NativeNames = new();
+
+        private sealed class NativeClassName(Type type)
+        {
+            internal readonly StringName? Name = type.GetField("NativeName",
+                BindingFlags.DeclaredOnly | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
+                ?.GetValue(null) as StringName;
+        }
 
         internal IntPtr NativePtr;
         private bool _memoryOwn;
@@ -209,42 +217,19 @@ namespace Godot
             return false;
         }
 
-        internal static Type InternalGetClassNativeBase(Type t)
-        {
-            while (!IsNativeClass(t))
+        internal static Type InternalGetClassNativeBase(Type t) =>
+            NativeBases.GetValue(t, static type =>
             {
-                Debug.Assert(t.BaseType is not null, "Script types must derive from a native Godot type.");
+                while (!IsNativeClass(type))
+                {
+                    Debug.Assert(type.BaseType != null, "Script types must derive from a native Godot type.");
+                    type = type.BaseType;
+                }
+                return type;
+            });
 
-                t = t.BaseType;
-            }
-
-            return t;
-        }
-
-        internal static StringName? InternalGetClassNativeBaseName(Type t)
-        {
-            if (_nativeNames.TryGetValue(t, out var name))
-            {
-                return name;
-            }
-
-            var baseType = InternalGetClassNativeBase(t);
-
-            if (_nativeNames.TryGetValue(baseType, out name))
-            {
-                return name;
-            }
-
-            var field = baseType.GetField("NativeName",
-                BindingFlags.DeclaredOnly | BindingFlags.Static |
-                BindingFlags.Public | BindingFlags.NonPublic);
-
-            name = field?.GetValue(null) as StringName;
-
-            _nativeNames[baseType] = name;
-
-            return name;
-        }
+        internal static StringName? InternalGetClassNativeBaseName(Type t) =>
+            NativeNames.GetValue(InternalGetClassNativeBase(t), static type => new NativeClassName(type)).Name;
 
         // ReSharper disable once VirtualMemberNeverOverridden.Global
         /// <summary>

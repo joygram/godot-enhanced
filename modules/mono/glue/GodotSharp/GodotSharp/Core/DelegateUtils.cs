@@ -45,20 +45,22 @@ namespace Godot
             }
         }
 
+        private static readonly ConditionalWeakTable<Type, ConstructorInvoker> CollectionConstructors = new();
+        private static readonly ConditionalWeakTable<System.Reflection.MethodInfo, ParameterInfo[]> CallbackParameters = new();
+
         [UnmanagedCallersOnly]
         internal static unsafe int GetArgumentCount(IntPtr delegateGCHandle, godot_bool* outIsValid)
         {
             try
             {
                 var @delegate = (Delegate?)GCHandle.FromIntPtr(delegateGCHandle).Target;
-                int? argCount = @delegate?.Method?.GetParameters().Length;
-                if (argCount is null)
+                if (@delegate?.Method is not { } method)
                 {
                     *outIsValid = godot_bool.False;
                     return 0;
                 }
                 *outIsValid = godot_bool.True;
-                return argCount.Value;
+                return CallbackParameters.GetValue(method, static m => m.GetParameters()).Length;
             }
             catch (Exception e)
             {
@@ -110,39 +112,30 @@ namespace Godot
                 return false;
             }
 
-            if (@delegate is MulticastDelegate multicastDelegate)
+            if (!@delegate.HasSingleTarget)
             {
+                using var multiCastData = new Collections.Array();
                 bool someDelegatesSerialized = false;
-
-                Delegate[] invocationList = multicastDelegate.GetInvocationList();
-
-                if (invocationList.Length > 1)
-                {
-                    var multiCastData = new Collections.Array();
-
-                    foreach (Delegate oneDelegate in invocationList)
-                        someDelegatesSerialized |= TrySerializeDelegate(oneDelegate, multiCastData);
-
-                    if (!someDelegatesSerialized)
-                        return false;
-
-                    serializedData.Add(multiCastData);
-                    return true;
-                }
+                foreach (Delegate oneDelegate in Delegate.EnumerateInvocationList(@delegate))
+                    someDelegatesSerialized |= TrySerializeDelegate(oneDelegate, multiCastData);
+                if (!someDelegatesSerialized)
+                    return false;
+                serializedData.Add(multiCastData);
+                return true;
             }
 
-            if (TrySerializeSingleDelegate(@delegate, out byte[]? buffer))
+            if (TrySerializeSingleDelegate(@delegate, out var buffer))
             {
-                serializedData.Add((Span<byte>)buffer);
+                serializedData.Add(buffer.AsSpan());
                 return true;
             }
 
             return false;
         }
 
-        private static bool TrySerializeSingleDelegate(Delegate @delegate, [MaybeNullWhen(false)] out byte[] buffer)
+        private static bool TrySerializeSingleDelegate(Delegate @delegate, out ArraySegment<byte> buffer)
         {
-            buffer = null;
+            buffer = default;
 
             object? target = @delegate.Target;
 
@@ -160,8 +153,7 @@ namespace Godot
                         if (!TrySerializeMethodInfo(writer, @delegate.Method))
                             return false;
 
-                        buffer = stream.ToArray();
-                        return true;
+                        return stream.TryGetBuffer(out buffer);
                     }
                 }
                 case GodotObject godotObject:
@@ -184,8 +176,7 @@ namespace Godot
                         if (!TrySerializeMethodInfo(writer, @delegate.Method))
                             return false;
 
-                        buffer = stream.ToArray();
-                        return true;
+                        return stream.TryGetBuffer(out buffer);
                     }
                 }
                 default:
@@ -236,8 +227,7 @@ namespace Godot
                                 writer.Write(valueBuffer);
                             }
 
-                            buffer = stream.ToArray();
-                            return true;
+                            return stream.TryGetBuffer(out buffer);
                         }
                     }
 
@@ -408,7 +398,7 @@ namespace Godot
             if (delegates.Count <= 0)
                 return false;
 
-            @delegate = delegates.Count == 1 ? delegates[0] : Delegate.Combine(delegates.ToArray())!;
+            @delegate = delegates.Count == 1 ? delegates[0] : Delegate.Combine(CollectionsMarshal.AsSpan(delegates))!;
             return true;
         }
 
@@ -592,18 +582,12 @@ namespace Godot
             if (@delegate.GetType().IsCollectible)
                 return true;
 
-            if (@delegate is MulticastDelegate multicastDelegate)
+            if (!@delegate.HasSingleTarget)
             {
-                Delegate[] invocationList = multicastDelegate.GetInvocationList();
-
-                if (invocationList.Length > 1)
-                {
-                    foreach (Delegate oneDelegate in invocationList)
-                        if (IsDelegateCollectible(oneDelegate))
-                            return true;
-
-                    return false;
-                }
+                foreach (Delegate oneDelegate in Delegate.EnumerateInvocationList(@delegate))
+                    if (IsDelegateCollectible(oneDelegate))
+                        return true;
+                return false;
             }
 
             if (@delegate.Method.IsCollectible)
@@ -809,17 +793,12 @@ namespace Godot
 
                 if (typeof(GodotObject[]).IsAssignableFrom(type))
                 {
-                    static GodotObject[] ConvertToSystemArrayOfGodotObject(in godot_array nativeArray, Type type)
+                    static unsafe GodotObject[] ConvertToSystemArrayOfGodotObject(in godot_array nativeArray, Type type)
                     {
-                        var array = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                            NativeFuncs.godotsharp_array_new_copy(nativeArray));
-
-                        int length = array.Count;
-                        var ret = (GodotObject[])Activator.CreateInstance(type, length)!;
-
+                        int length = nativeArray.Size;
+                        var ret = (GodotObject[])Array.CreateInstance(type.GetElementType()!, length);
                         for (int i = 0; i < length; i++)
-                            ret[i] = array[i].AsGodotObject();
-
+                            ret[i] = VariantUtils.ConvertToGodotObject(nativeArray.Elements[i]);
                         return ret;
                     }
 
@@ -865,28 +844,18 @@ namespace Godot
 
                     if (genericTypeDef == typeof(Godot.Collections.Dictionary<,>))
                     {
-                        var ctor = type.GetConstructor(new[] { typeof(Godot.Collections.Dictionary) });
-
-                        if (ctor == null)
-                            throw new InvalidOperationException("Dictionary constructor not found");
-
-                        return ctor.Invoke(new object?[]
-                        {
-                            VariantUtils.ConvertTo<Godot.Collections.Dictionary>(variant)
-                        });
+                        var ctor = CollectionConstructors.GetValue(type, static t =>
+                            ConstructorInvoker.Create(t.GetConstructor([typeof(Godot.Collections.Dictionary)])
+                                ?? throw new InvalidOperationException("Dictionary constructor not found")));
+                        return ctor.Invoke(VariantUtils.ConvertTo<Godot.Collections.Dictionary>(variant));
                     }
 
                     if (genericTypeDef == typeof(Godot.Collections.Array<>))
                     {
-                        var ctor = type.GetConstructor(new[] { typeof(Godot.Collections.Array) });
-
-                        if (ctor == null)
-                            throw new InvalidOperationException("Array constructor not found");
-
-                        return ctor.Invoke(new object?[]
-                        {
-                            VariantUtils.ConvertTo<Godot.Collections.Array>(variant)
-                        });
+                        var ctor = CollectionConstructors.GetValue(type, static t =>
+                            ConstructorInvoker.Create(t.GetConstructor([typeof(Godot.Collections.Array)])
+                                ?? throw new InvalidOperationException("Array constructor not found")));
+                        return ctor.Invoke(VariantUtils.ConvertTo<Godot.Collections.Array>(variant));
                     }
                 }
 

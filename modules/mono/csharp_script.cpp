@@ -1110,12 +1110,10 @@ void CSharpLanguage::release_script_gchandle_thread_safe(GCHandleIntPtr p_gchand
 
 void CSharpLanguage::release_binding_gchandle_thread_safe(GCHandleIntPtr p_gchandle_to_free, CSharpScriptBinding &r_script_binding) {
 	MonoGCHandleData &gchandle = r_script_binding.gchandle;
-	if (!gchandle.is_released() && gchandle.get_intptr() == p_gchandle_to_free) { // Do not lock unnecessarily
-		MutexLock lock(get_singleton()->script_gchandle_release_mutex);
-		if (!gchandle.is_released() && gchandle.get_intptr() == p_gchandle_to_free) {
-			gchandle.release();
-			r_script_binding.inited = false; // Here too, to be thread safe
-		}
+	MutexLock lock(get_singleton()->script_gchandle_release_mutex);
+	if (!gchandle.is_released() && gchandle.get_intptr() == p_gchandle_to_free) {
+		gchandle.release();
+		r_script_binding.inited = false;
 	}
 }
 
@@ -1196,10 +1194,10 @@ bool CSharpLanguage::setup_csharp_script_binding(CSharpScriptBinding &r_script_b
 
 	ERR_FAIL_NULL_V(strong_gchandle.value, false);
 
-	r_script_binding.inited = true;
 	r_script_binding.type_name = type_name;
 	r_script_binding.gchandle = MonoGCHandleData(strong_gchandle, gdmono::GCHandleType::STRONG_HANDLE);
 	r_script_binding.owner = p_object;
+	r_script_binding.inited = true;
 
 	// Tie managed to unmanaged
 	RefCounted *rc = Object::cast_to<RefCounted>(p_object);
@@ -1340,10 +1338,8 @@ void *CSharpLanguage::get_instance_binding_with_setup(Object *p_object) {
 }
 
 void *CSharpLanguage::get_existing_instance_binding(Object *p_object) {
-#ifdef DEBUG_ENABLED
-	CRASH_COND(p_object->has_instance_binding(p_object));
-#endif // DEBUG_ENABLED
-	return get_instance_binding(p_object);
+	// Finalizer lookups must never create a new binding.
+	return p_object->get_instance_binding(get_singleton(), nullptr);
 }
 
 bool CSharpLanguage::has_instance_binding(Object *p_object) {
@@ -1388,10 +1384,10 @@ void CSharpLanguage::tie_native_managed_to_unmanaged(GCHandleIntPtr p_gchandle_i
 	void *binding = CSharpLanguage::get_singleton()->get_instance_binding(p_unmanaged);
 
 	CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)binding)->value();
-	script_binding.inited = true;
 	script_binding.type_name = *p_native_name;
 	script_binding.gchandle = gchandle;
 	script_binding.owner = p_unmanaged;
+	script_binding.inited = true;
 }
 
 void CSharpLanguage::tie_user_managed_to_unmanaged(GCHandleIntPtr p_gchandle_intptr, Object *p_unmanaged, Ref<CSharpScript> *p_script, bool p_ref_counted) {

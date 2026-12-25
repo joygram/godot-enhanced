@@ -212,22 +212,33 @@ namespace GodotTools.Export
             if (platform == OS.Platforms.Web)
             {
                 string template = (string)GetOption(isDebug ? "custom_template/debug" : "custom_template/release");
-                bool coreTemplate = Path.GetFileName(template).Contains("coreclr", StringComparison.OrdinalIgnoreCase);
-                if (coreClr != coreTemplate)
-                    throw new InvalidOperationException("Match dotnet/web_use_coreclr with a custom CoreCLR template for this configuration.");
-                bool experimental = Path.GetFileName(template).Contains("coreclr12", StringComparison.OrdinalIgnoreCase);
-                if (coreClr && (bool)GetOption("variant/thread_support") != experimental)
-                    throw new InvalidOperationException("Enable Thread Support only with the experimental coreclr12 template when using CoreCLR.");
-                VerifyEnhancedTemplate(template, isDebug, experimental ? "coreclr12" : coreClr ? "coreclr" : "mono");
+                bool experimental = coreClr && (bool)GetOption("variant/thread_support");
+                template = VerifyEnhancedTemplate(template, isDebug, experimental ? "coreclr12" : coreClr ? "coreclr" : "mono");
                 if (experimental)
                 {
                     if ((int)GetOption("threads/emscripten_pool_size") <= 8)
                         GetExportPlatform().AddMessage(EditorExportPlatform.ExportMessageType.Warning, "CoreCLR 12",
                             "The default worker pool can stall managed Thread.Start. Test Emscripten Pool Size 16 with Godot Pool Size 4.");
+                    if (_protectWeb)
+                        throw new InvalidOperationException("Disable assembly protection for experimental CoreCLR 12.");
                     threadedBcl = System.Environment.GetEnvironmentVariable("GODOT_CORECLR_MT_BCL");
-                    if (_protectWeb || string.IsNullOrEmpty(threadedBcl) ||
-                        !System.IO.Directory.Exists(threadedBcl))
-                        throw new InvalidOperationException("Disable protection and set GODOT_CORECLR_MT_BCL to the managed directory from coreclr_mt.py.");
+                    if (string.IsNullOrWhiteSpace(threadedBcl))
+                    {
+                        threadedBcl = System.IO.Directory.CreateTempSubdirectory("ge-coreclr12-").FullName;
+                        _tempFolders.Add(threadedBcl);
+                        using var archive = System.IO.Compression.ZipFile.OpenRead(template);
+                        long remaining = 128 * 1024 * 1024;
+                        foreach (var dll in archive.Entries)
+                        {
+                            if (dll.FullName != "coreclr12/" + dll.Name || !dll.Name.EndsWith(".dll", StringComparison.Ordinal))
+                                continue;
+                            if (dll.Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || (remaining -= dll.Length) < 0)
+                                throw new InvalidOperationException("Invalid CoreCLR framework entry.");
+                            using var input = dll.Open();
+                            using var output = System.IO.File.Open(Path.Combine(threadedBcl, dll.Name), FileMode.CreateNew);
+                            input.CopyTo(output);
+                        }
+                    }
                     using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
                     foreach (string dll in System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll").OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal))
                     {
@@ -659,14 +670,15 @@ namespace GodotTools.Export
             }
         }
 
-        private void VerifyEnhancedTemplate(string template, bool isDebug, string runtime)
+        private string VerifyEnhancedTemplate(string template, bool isDebug, string runtime)
         {
             if (string.IsNullOrWhiteSpace(template))
             {
                 string extensions = (bool)GetOption("variant/extensions_support") ? "_dlink" : "";
                 string threads = (bool)GetOption("variant/thread_support") ? "" : "_nothreads";
                 string mode = isDebug ? "debug" : "release";
-                var result = GetExportPlatform().FindExportTemplate($"web{extensions}{threads}_{mode}.zip");
+                string prefix = runtime == "mono" ? "web" : "web_" + runtime;
+                var result = GetExportPlatform().FindExportTemplate($"{prefix}{extensions}{threads}_{mode}.zip");
                 template = (string)result["path"];
             }
 
@@ -682,7 +694,7 @@ namespace GodotTools.Export
                 var props = System.Xml.Linq.XElement.Load(contents);
                 if ((string?)props.Element("PropertyGroup")?.Element("GodotEnhancedIdentity") == identity &&
                     zip.GetEntry("godot.wasm") is { } wasm && HasRuntimeBanner(wasm, runtime))
-                    return;
+                    return ProjectSettings.GlobalizePath(template.Trim());
             }
             throw new InvalidOperationException($"Web template {template} does not match {identity} ({runtime}). Install the matching godotEnhancedSharp template.");
         }

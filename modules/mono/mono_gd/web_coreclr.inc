@@ -23,18 +23,33 @@ bool BrowserHost_ExternalAssemblyProbe(const char *p_path, void **r_data, int64_
 	if (!name.ends_with(".dll") || name.contains("..") || name.is_absolute_path()) {
 		return false;
 	}
+	// Both eager registration and later runtime probes may request the same image.
+	// Keep each buffer alive at a stable address, even when the map grows.
+	static Mutex images_mutex;
+	static HashMap<String, Vector<uint8_t>> images;
+	{
+		MutexLock lock(images_mutex);
+		if (const Vector<uint8_t> *cached = images.getptr(name)) {
+			*r_data = const_cast<uint8_t *>(cached->ptr());
+			*r_size = cached->size();
+			return true;
+		}
+	}
 	const String path = GodotSharpDirs::get_api_assemblies_dir().path_join(name);
 	if (!FileAccess::exists(path)) {
 		return false;
 	}
-	static LocalVector<Vector<uint8_t>> images;
 	Vector<uint8_t> data = FileAccess::get_file_as_bytes(path);
 	if (data.is_empty()) {
 		return false;
 	}
-	images.push_back(data);
-	*r_data = const_cast<uint8_t *>(images[images.size() - 1].ptr());
-	*r_size = data.size();
+	MutexLock lock(images_mutex);
+	const Vector<uint8_t> *image = images.getptr(name);
+	if (!image) {
+		image = &images.insert(name, data)->value;
+	}
+	*r_data = const_cast<uint8_t *>(image->ptr());
+	*r_size = image->size();
 	return true;
 }
 }
@@ -52,7 +67,7 @@ static bool web_initialize_game(void *p_handle, GDMonoCache::ManagedCallbacks *r
 static godot_plugins_initialize_fn initialize_web_coreclr(bool &r_initialized) {
 	const String assembly = Path::get_csharp_project_name();
 	const PackedStringArray files = DirAccess::get_files_at(GodotSharpDirs::get_api_assemblies_dir());
-	String tpa;
+	PackedStringArray assemblies;
 	for (const String &file : files) {
 		if (file.ends_with(".dll")) {
 #ifdef GD_WEB_CORECLR_MT12
@@ -62,11 +77,11 @@ static godot_plugins_initialize_fn initialize_web_coreclr(bool &r_initialized) {
 			ERR_FAIL_COND_V(!BrowserHost_ExternalAssemblyProbe(name.get_data(), &bytes, &size), nullptr);
 			BrowserHost_RegisterAssembly(name.get_data(), bytes, size);
 #endif
-			tpa += (tpa.is_empty() ? "/" : ":/") + file;
+			assemblies.push_back(file);
 		}
 	}
-	ERR_FAIL_COND_V_MSG(tpa.is_empty(), nullptr, "No CoreCLR assemblies in the game pack.");
-	const CharString trusted = tpa.utf8();
+	ERR_FAIL_COND_V_MSG(assemblies.is_empty(), nullptr, "No CoreCLR assemblies in the game pack.");
+	const CharString trusted = ("/" + String(":/").join(assemblies)).utf8();
 	const CharString entry = assembly.utf8();
 	const CharString contract = String::num_uint64((uintptr_t)BrowserHost_CreateHostContract(), 16).utf8();
 	const CharString address = ("0x" + String::utf8(contract.get_data())).utf8();

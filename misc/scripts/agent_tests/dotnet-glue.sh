@@ -8,4 +8,5 @@ exe=$(ls bin/godot.*.editor.*.mono 2>/dev/null | head -1)
 "$exe" --headless --quit --generate-mono-glue modules/mono/glue
 rm -rf bin/nuget
 python3 modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget
+python3 misc/scripts/audit_dotnet_bindings.py --run "$exe"
 echo "✔ glue·GodotSharp·NuGet"

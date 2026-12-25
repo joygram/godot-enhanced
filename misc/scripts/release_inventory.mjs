@@ -4,13 +4,24 @@ import { resolve } from "node:path";
 import { products } from "./release_plan.mjs";
 import { releaseVersion } from "./release_name.mjs";
 
+export function managedTemplates(version) {
+	const [major, minor] = version.split("-")[1].split(".").map(Number);
+	const variants = [["", "mono"], [".nothreads", "mono"]];
+	if (major > 1 || (major === 1 && minor >= 6))
+		variants.push([".nothreads", "coreclr"], ["", "coreclr12"]);
+	return ["template_release", "template_debug"].flatMap(target =>
+		variants.map(([suffix, runtime]) => ({
+			target, suffix, runtime, name: `godot.web.${target}.wasm32${suffix}.${runtime}`,
+		})));
+}
+
 export function assets(version) {
 	return {
 		editor: ["windows.editor.x86_64", "windows.editor.arm64", "linuxbsd.editor.x86_64", "linuxbsd.editor.arm64", "macos.editor.universal"]
 			.map(p => `godot-${version}-enhanced.${p}.zip`),
 		web: ["", ".nothreads", ".dlink", ".nothreads.dlink"].map(s => `godot.web.template_release.wasm32${s}.zip`),
 		csharp: [
-			...["template_release", "template_debug"].flatMap(t => ["", ".nothreads"].map(s => `godot.web.${t}.wasm32${s}.mono.zip`)),
+			...managedTemplates(version).map(({ name }) => name + ".zip"),
 			...["windows-x86_64", "linux-x86_64", "macos-arm64"].map(k => `godot-${version}-enhanced.dotnet-web.${k}.zip`),
 		],
 	};

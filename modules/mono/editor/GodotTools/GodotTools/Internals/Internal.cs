@@ -90,12 +90,14 @@ namespace GodotTools.Internals
         {
             if (initialized)
                 throw new InvalidOperationException("Already initialized.");
-            initialized = true;
+            if (unmanagedCallbacks == IntPtr.Zero)
+                throw new ArgumentNullException(nameof(unmanagedCallbacks));
 
             if (unmanagedCallbacksSize != sizeof(InternalUnmanagedCallbacks))
                 throw new ArgumentException("Unmanaged callbacks size mismatch.", nameof(unmanagedCallbacksSize));
 
             _unmanagedCallbacks = Unsafe.AsRef<InternalUnmanagedCallbacks>((void*)unmanagedCallbacks);
+            initialized = true;
         }
 
         private partial struct InternalUnmanagedCallbacks

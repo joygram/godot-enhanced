@@ -1,0 +1,139 @@
+"""Inventory generated calls and report allocation, reflection and lifetime patterns.
+
+Run after --generate-mono-glue. Patterns are review candidates, not measured costs.
+"""
+import argparse
+import csv
+from collections import Counter
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+MONO = ROOT / "modules/mono"
+GLUE = MONO / "glue/GodotSharp"
+# Keep the broad inventory informational. Only fail on known regressions in the runtime.
+REGRESSIONS = {
+    "reflection_arguments": r"\bnew object\??\[(?:paramCount|argc)\]",
+    "metadata_invoke": r"\bgetGodot\w+\.Invoke\(null,",
+    "delegate_list": r"\.GetInvocationList\s*\(",
+    "stream_copy": r"\bstream\.ToArray\s*\(",
+    "reflection_dispatch": r"\.DynamicInvoke\s*\(",
+    "indexed_iteration": r"\bNativeFuncs\.godotsharp_dictionary_key_value_pair_at\s*\(",
+    "argument_array": r"\bnew (?:godot_variant\.movable|IntPtr)\[(?:argc|\w*(?:[Cc]ount|[Ll]ength))\]",
+}
+RULES = {
+    **REGRESSIONS,
+    "reflection": r"\.(?:GetMethods?|GetConstructors?|GetFields?|GetProperties|GetCustomAttributes?|GetParameters|GetNestedType|CreateDelegate)\b|Activator\.CreateInstance",
+    "object_dispatch": r"\b(?:DynamicInvoke|[\w.]+\.Invoke\(null,|new object\??\[|object boxed\w*)",
+    "enumeration": r"\.(?:ToArray|ToList|Where|Select|OfType|OrderBy|FirstOrDefault)\b",
+    "managed_array": r"\bnew [\w.<>?]+\[[^\]]*\]",
+    "native_alloc": r"\b(?:NativeMemory\.Alloc\w*|memnew|memalloc|memrealloc|alloca)\(",
+    "handle": r"\b(?:CustomGCHandle|GCHandle)\.(?:Alloc\w*|Free|FromIntPtr)\(",
+    "unsafe_address": r"\b(?:GetUnsafeAddress|Unsafe\.AsPointer|DangerousGetHandle)\(",
+    "copy": r"\b(?:Buffer\.MemoryCopy|memcpy|memmove|godotsharp_\w+_new_copy|CreateCopyingBorrowed)\(",
+    "native_call": r"NativeFuncs\.godotsharp_\w+\(",
+    "indexed_dictionary": r"\bgodotsharp_dictionary_key_value_pair_at\(",
+    "constructor_scan": r"\.GetConstructors\(",
+    "temporary_variant": r"\b(?:Variant\.From|Variant\.CreateFrom)\(",
+}
+PATTERN = re.compile("|".join(f"(?P<{name}>{expr})" for name, expr in RULES.items()))
+
+
+def scan_sources():
+    files = subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard", "-z", "modules/mono"], cwd=ROOT)
+    paths = {ROOT / name for name in files.decode().split("\0") if name.endswith((".cs", ".cpp", ".h", ".inc"))}
+    for project in ("GodotSharp", "GodotSharpEditor"):
+        paths.update((GLUE / project / "Generated").rglob("*.cs"))
+    for path in sorted(paths):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(ROOT).as_posix()
+        owner = ""
+        for n, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+            line = line.strip()
+            if not line or line.startswith(("//", "/*", "*", "#")):
+                continue
+            declaration = re.match(r"(?:public|private|internal|protected|static|[\w:*]+) [\w<>,:.*? ]+? (\w+)\(", line)
+            if declaration:
+                owner = declaration[1]
+            for match in PATTERN.finditer(line):
+                yield match.lastgroup, rel, n, owner, line
+
+
+def generated():
+    bodies = {}
+    classes = []
+    for project, group in (("GodotSharp", "NativeCalls"), ("GodotSharpEditor", "EditorNativeCalls")):
+        folder = GLUE / project / "Generated"
+        code = (folder / (group + ".cs")).read_text(encoding="utf-8-sig")
+        blocks = re.findall(r"internal static unsafe [^\n]+? (godot_icall_\w+)\([^\n]*\)\s*\{(.*?)\n    \}", code, re.S)
+        if not blocks or len(blocks) != code.count("internal static unsafe "):
+            raise ValueError(f"Unparsed generated stub in {group}")
+        for name, body in blocks:
+            calls = re.findall(r"NativeFuncs\.godotsharp_method_bind_(ptrcall|call)\(", body)
+            if len(calls) != 1 or "ThrowIfMethodUnavailable" not in body:
+                raise ValueError(f"Invalid native dispatch {name}")
+            if calls == ["call"] and ("new IntPtr[" in body or "new godot_variant.movable[" in body):
+                raise ValueError(f"Unpooled argument buffer in {name}")
+            bodies[group + "." + name] = (calls[0], body.count("ConvertSystemArrayToNative"),
+                                          body.count("ConvertStringToNative"), body.count("InteropUtils.UnmanagedGetManaged"))
+        classes.extend(sorted((folder / "GodotObjects").glob("*.cs")))
+    seen = set()
+    for path in classes:
+        code = path.read_text(encoding="utf-8-sig")
+        fields = dict(re.findall(r"(MethodBind\d+) = (?:GodotObject\.)?ClassDB_get_method_with_compatibility\(NativeName, MethodName\.(@?\w+),", code))
+        calls = re.findall(r"((?:Editor)?NativeCalls\.godot_icall_\w+)\((MethodBind\d+)", code)
+        if len(fields) != code.count("ClassDB_get_method_with_compatibility("):
+            raise ValueError(f"Unparsed method binding in {path}")
+        for stub, field in calls:
+            seen.add(stub)
+            yield path.stem, fields[field], stub, *bodies[stub]
+        if fields.keys() != {field for _, field in calls}:
+            raise ValueError(f"Unlinked method bindings in {path}")
+    print(f"{len(classes)} generated files, {len(seen)}/{len(bodies)} stubs referenced")
+    if seen != bodies.keys():
+        raise ValueError(f"Unlinked stubs {sorted(bodies.keys() - seen)}")
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--out", type=Path, default=ROOT / "bin/interop-audit")
+    cli.add_argument("--run", type=Path, help="Also run the probes with this C# editor")
+    cli.add_argument("--compare", metavar="REV", help="Count regression patterns removed and added since REV")
+    args = cli.parse_args()
+    if args.compare:
+        ref = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options", args.compare + "^{commit}"],
+                                      cwd=ROOT, text=True).strip()
+        diff = subprocess.check_output(["git", "diff", "--no-color", "--no-ext-diff", "-U0", ref, "--",
+                                       "modules/mono/glue/GodotSharp/GodotSharp/Core"], cwd=ROOT, encoding="utf-8")
+        for name, expr in REGRESSIONS.items():
+            rule = re.compile(expr)
+            hits = Counter(line[0] for line in diff.splitlines() if line.startswith(("+", "-")) and rule.search(line))
+            print(f"{name}: {hits['-']} removed, {hits['+']} added")
+    args.out.mkdir(exist_ok=True, parents=True)
+    subprocess.run([sys.executable, ROOT / "misc/scripts/check_dotnet_interop.py"], check=True)
+    failures = []
+    for name, columns, rows in [
+        ("patterns", ["rule", "path", "line", "context", "source"], scan_sources()),
+        ("bindings", ["class", "method", "stub", "dispatch", "arrays", "strings", "objects"], generated()),
+    ]:
+        counts = Counter()
+        with (args.out / (name + ".tsv")).open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.writer(stream, delimiter="\t")
+            writer.writerow(columns)
+            for row in rows:
+                counts[row[0 if name == "patterns" else 3]] += 1
+                writer.writerow(row)
+                if row[0] in REGRESSIONS and "/GodotSharp/Core/" in row[1]:
+                    failures.append(f"{row[1]}:{row[2]} {row[0]}")
+        print(name, dict(counts), flush=True)
+    if failures:
+        raise SystemExit("\n".join(failures))
+    if args.run:
+        subprocess.run([sys.executable, ROOT / "misc/scripts/check_native_bindings.py", args.run], check=True)
+
+
+if __name__ == "__main__":
+    main()

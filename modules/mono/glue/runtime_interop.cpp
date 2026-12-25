@@ -54,6 +54,23 @@
 #include "editor/file_system/editor_file_system.h"
 #endif
 
+// The source fills every element. Avoid default-initializing vectors and colors first.
+template <typename T>
+static godot_packed_array make_packed_array_copy(const T *p_src, int32_t p_length) {
+	static_assert(sizeof(Vector<T>) == sizeof(godot_packed_array));
+	alignas(Vector<T>) godot_packed_array ret;
+	memnew_placement(&ret, Vector<T>);
+	if (p_length == 0) {
+		return ret;
+	}
+	ERR_FAIL_COND_V(p_length < 0 || !p_src, ret);
+	Vector<T> *array = reinterpret_cast<Vector<T> *>(&ret);
+	const Error err = array->resize_uninitialized(p_length);
+	ERR_FAIL_COND_V(err != OK, ret);
+	memcpy(array->ptrw(), p_src, p_length * sizeof(T));
+	return ret;
+}
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -258,56 +275,24 @@ GCHandleIntPtr godotsharp_internal_unmanaged_get_instance_binding_managed(Object
 	return script_binding.gchandle.get_intptr();
 }
 
+GCHandleIntPtr godotsharp_internal_unmanaged_get_managed(Object *p_unmanaged, bool *r_has_cs_script_instance) {
+	GCHandleIntPtr script = godotsharp_internal_unmanaged_get_script_instance_managed(p_unmanaged, r_has_cs_script_instance);
+	return *r_has_cs_script_instance ? script : godotsharp_internal_unmanaged_get_instance_binding_managed(p_unmanaged);
+}
+
 GCHandleIntPtr godotsharp_internal_unmanaged_instance_binding_create_managed(Object *p_unmanaged, GCHandleIntPtr p_old_gchandle) {
 #ifdef DEBUG_ENABLED
 	CRASH_COND(!p_unmanaged);
 #endif
 
-	void *data = CSharpLanguage::get_instance_binding_with_setup(p_unmanaged);
+	void *data = CSharpLanguage::get_instance_binding(p_unmanaged);
 	ERR_FAIL_NULL_V(data, { nullptr });
-	CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->value();
-	ERR_FAIL_COND_V(!script_binding.inited, { nullptr });
+	CSharpScriptBinding &binding = static_cast<RBMap<Object *, CSharpScriptBinding>::Element *>(data)->value();
 
-	MonoGCHandleData &gchandle = script_binding.gchandle;
-
-	// TODO: Possible data race?
-	CRASH_COND(gchandle.get_intptr().value != p_old_gchandle.value);
-
-	CSharpLanguage::get_singleton()->release_script_gchandle(gchandle);
-	script_binding.inited = false;
-
-	// Create a new one
-
-#ifdef DEBUG_ENABLED
-	CRASH_COND(script_binding.type_name == StringName());
-#endif
-
-	bool parent_is_object_class = p_unmanaged->is_class(script_binding.type_name);
-	ERR_FAIL_COND_V_MSG(!parent_is_object_class, { nullptr },
-			"Type inherits from native type '" + script_binding.type_name + "', so it can't be instantiated in object of type: '" + p_unmanaged->get_class() + "'.");
-
-	GCHandleIntPtr strong_gchandle =
-			GDMonoCache::managed_callbacks.ScriptManagerBridge_CreateManagedForGodotObjectBinding(
-					&script_binding.type_name, p_unmanaged);
-
-	ERR_FAIL_NULL_V(strong_gchandle.value, { nullptr });
-
-	gchandle = MonoGCHandleData(strong_gchandle, gdmono::GCHandleType::STRONG_HANDLE);
-	script_binding.inited = true;
-
-	// Tie managed to unmanaged
-	RefCounted *rc = Object::cast_to<RefCounted>(p_unmanaged);
-
-	if (rc) {
-		// Unsafe refcount increment. The managed instance also counts as a reference.
-		// This way if the unmanaged world has no references to our owner
-		// but the managed instance is alive, the refcount will be 1 instead of 0.
-		// See: godot_icall_RefCounted_Dtor(MonoObject *p_obj, Object *p_ptr)
-		rc->reference();
-		CSharpLanguage::get_singleton()->post_unsafe_reference(rc);
-	}
-
-	return gchandle.get_intptr();
+	// A finalizer or another lookup can replace the old handle between calls.
+	// Release only the observed handle, then use the normal synchronized setup path.
+	CSharpLanguage::release_binding_gchandle_thread_safe(p_old_gchandle, binding);
+	return godotsharp_internal_unmanaged_get_instance_binding_managed(p_unmanaged);
 }
 
 void godotsharp_internal_tie_native_managed_to_unmanaged(GCHandleIntPtr p_gchandle_intptr, Object *p_unmanaged, const StringName *p_native_name, bool p_ref_counted) {
@@ -403,93 +388,47 @@ void godotsharp_node_path_as_string(String *r_dest, const NodePath *p_np) {
 }
 
 godot_packed_array godotsharp_packed_byte_array_new_mem_copy(const uint8_t *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedByteArray);
-	PackedByteArray *array = reinterpret_cast<PackedByteArray *>(&ret);
-	array->resize(p_length);
-	uint8_t *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(uint8_t));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_int32_array_new_mem_copy(const int32_t *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedInt32Array);
-	PackedInt32Array *array = reinterpret_cast<PackedInt32Array *>(&ret);
-	array->resize(p_length);
-	int32_t *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(int32_t));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_int64_array_new_mem_copy(const int64_t *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedInt64Array);
-	PackedInt64Array *array = reinterpret_cast<PackedInt64Array *>(&ret);
-	array->resize(p_length);
-	int64_t *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(int64_t));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_float32_array_new_mem_copy(const float *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedFloat32Array);
-	PackedFloat32Array *array = reinterpret_cast<PackedFloat32Array *>(&ret);
-	array->resize(p_length);
-	float *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(float));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_float64_array_new_mem_copy(const double *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedFloat64Array);
-	PackedFloat64Array *array = reinterpret_cast<PackedFloat64Array *>(&ret);
-	array->resize(p_length);
-	double *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(double));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_vector2_array_new_mem_copy(const Vector2 *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedVector2Array);
-	PackedVector2Array *array = reinterpret_cast<PackedVector2Array *>(&ret);
-	array->resize(p_length);
-	Vector2 *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(Vector2));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_vector3_array_new_mem_copy(const Vector3 *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedVector3Array);
-	PackedVector3Array *array = reinterpret_cast<PackedVector3Array *>(&ret);
-	array->resize(p_length);
-	Vector3 *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(Vector3));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_vector4_array_new_mem_copy(const Vector4 *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedVector4Array);
-	PackedVector4Array *array = reinterpret_cast<PackedVector4Array *>(&ret);
-	array->resize(p_length);
-	Vector4 *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(Vector4));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
 }
 
 godot_packed_array godotsharp_packed_color_array_new_mem_copy(const Color *p_src, int32_t p_length) {
-	godot_packed_array ret;
-	memnew_placement(&ret, PackedColorArray);
-	PackedColorArray *array = reinterpret_cast<PackedColorArray *>(&ret);
-	array->resize(p_length);
-	Color *dst = array->ptrw();
-	memcpy(dst, p_src, p_length * sizeof(Color));
-	return ret;
+	return make_packed_array_copy(p_src, p_length);
+}
+
+String *godotsharp_packed_string_array_new_writable(PackedStringArray *r_dest, int32_t p_length) {
+	memnew_placement(r_dest, PackedStringArray);
+	ERR_FAIL_COND_V(p_length <= 0, nullptr);
+	const Error err = r_dest->resize(p_length);
+	ERR_FAIL_COND_V(err != OK, nullptr);
+	return r_dest->ptrw();
 }
 
 void godotsharp_packed_string_array_add(PackedStringArray *r_dest, const String *p_element) {
@@ -591,13 +530,8 @@ void godotsharp_method_bind_ptrcall(MethodBind *p_method_bind, Object *p_instanc
 }
 
 godot_variant godotsharp_method_bind_call(MethodBind *p_method_bind, Object *p_instance, const godot_variant **p_args, const int32_t p_arg_count, Callable::CallError *p_call_error) {
-	godot_variant ret;
-	memnew_placement(&ret, Variant());
-
-	Variant *ret_val = (Variant *)&ret;
-
-	*ret_val = p_method_bind->call(p_instance, (const Variant **)p_args, p_arg_count, *p_call_error);
-
+	alignas(Variant) godot_variant ret;
+	memnew_placement(&ret, Variant(p_method_bind->call(p_instance, (const Variant **)p_args, p_arg_count, *p_call_error)));
 	return ret;
 }
 
@@ -1565,7 +1499,8 @@ void godotsharp_object_to_string(Object *p_ptr, godot_string *r_str) {
 			String("<" + p_ptr->get_class() + "#" + itos(p_ptr->get_instance_id()) + ">"));
 }
 
-void godotsharp_initialize_marshaling_information(size_t *r_ref_count_offset, size_t *r_capacity_offset, size_t *r_size_offset, size_t *r_data_offset) {
+// C# receives four UInt64 values, including on wasm32 where size_t is only 32 bits.
+void godotsharp_initialize_marshaling_information(uint64_t *r_ref_count_offset, uint64_t *r_capacity_offset, uint64_t *r_size_offset, uint64_t *r_data_offset) {
 	// Must be kept in sync with cowdata.h
 	// These are the definitions from cowdata.h that we must send out to managed land so that native interop struct (string/array/etc) alignment
 	// calculations match, since C# isn't aware of native alignments.
@@ -1814,6 +1749,8 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_var_to_str,
 	(void *)godotsharp_err_print_error,
 	(void *)godotsharp_object_to_string,
+	(void *)godotsharp_packed_string_array_new_writable,
+	(void *)godotsharp_internal_unmanaged_get_managed,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

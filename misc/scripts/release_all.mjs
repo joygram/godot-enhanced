@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { distribute, idleLinux, runPinned } from "./release_workers.mjs";
 import { plan, products } from "./release_plan.mjs";
-import { inspect, inventory } from "./release_inventory.mjs";
+import { inspect, inventory, managedTemplates } from "./release_inventory.mjs";
 import { releaseAsset, releaseName, releaseVersion } from "./release_name.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -44,15 +44,14 @@ const steps = {
 		const results = [];
 		// 머신별 편집기·glue 준비 → 빠진 템플릿 병렬 빌드 → 업로드 완료 후 키트 생성
 		// (템플릿 = 빌드 단계로: 검사 단계 제한 1800s 로는 4종 못 끝냄)
-		const tpls = [["template_release", ""], ["template_debug", ""], ["template_release", ".nothreads"], ["template_debug", ".nothreads"]]
-			.filter(([t, s]) => missing.includes(`godot.web.${t}.wasm32${s}.mono.zip`));
+		const tpls = managedTemplates(version).filter(({ name }) => missing.includes(name + ".zip"));
 		const lin = missing.some(has(".dotnet-web.linux-x86_64.zip"));
 		if (tpls.length || lin) {
 			const sha = commit();
 			const linux = await distribute(idleLinux(), tpls,
 				host => runPinned(host, sha, "platform=linuxbsd", "arch=x86_64", "target=editor",
 					"module_mono_enabled=yes", ...flags, "--test", "dotnet-glue"),
-				(host, [target, suffix]) => remoteTemplate(host, sha, target, suffix));
+				(host, template) => remoteTemplate(host, sha, template));
 			if (!linux || commit() !== sha) return false;
 			if (lin) {
 				const kitHost = process.env.GE_LINUX_KIT_WORKER || linux;
@@ -73,12 +72,11 @@ const tagOf = Object.fromEntries(Object.entries(products).map(([key, prefix]) =>
 
 // C# 웹 템플릿 = 에이전트가 빌드, 이 PC 가 업로드 (에이전트의 GitHub 로그인에 기대지 않음).
 // 릴리스 템플릿은 함수 이름표도 함께 올림 (오류 위치 추적용)
-async function remoteTemplate(host, sha, target, suffix) {
-	const name = `godot.web.${target}.wasm32${suffix}.mono`;
+async function remoteTemplate(host, sha, { target, suffix, runtime, name }) {
 	const dir = join(root, "bin", "remote", host);
 	for (const file of [`${name}.zip`, `${name}.js.symbols`, `${name}.js.symbols.txt`]) rmSync(join(dir, file), { force: true });
 	if (!await runPinned(host, sha, "platform=web", `target=${target}`, "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin",
-		...(suffix ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template")) return false;
+		`threads=${suffix ? "no" : "yes"}`, `dotnet_web_runtime=${runtime}`, "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template")) return false;
 	if (commit() !== sha) throw Error("HEAD changed during template build");
 	const files = [join(dir, `${name}.zip`)];
 	if (!existsSync(files[0])) { console.error(`[release-all] ✘ ${host} 가 ${name}.zip 을 돌려주지 않음`); return false; }

@@ -17,7 +17,7 @@ const INSTALL = "https://github.com/joygram/godot-enhanced#install";
 const KINDS = {
 	"editor": ["Editors and GDX", "Desktop editors with the GDX CLI and agent skills. One download per computer."],
 	"web-template": ["Web templates", "GDScript web export templates: static SQLite or GDExtension (dlink), with or without threads."],
-	"dotnet-web": ["C# editors and web templates", "C# (.NET 11) editor, godotEnhancedSharp, NuGet packages and web templates in one kit per platform."],
+	"dotnet-web": ["C# editors and web templates", "C# editor, godotEnhancedSharp, NuGet packages, Mono Web and experimental CoreCLR Web templates. CoreCLR 12 multithreading uses a pinned CI runtime."],
 };
 
 // 설치기는 파일명으로 다운로드하므로 GitHub 표시 이름만 지정.
@@ -35,9 +35,9 @@ export function releaseAsset(kind, file) {
 		return label(`${product} - ${platforms[desktop[1]]} ${architectures[desktop[2]]}`);
 	}
 	const threads = name.includes(".nothreads.") ? "single-threaded" : "multi-threaded";
-	const mono = name.match(/^godot\.web\.template_(release|debug)\.wasm32(?:\.nothreads)?\.mono\.zip$/);
-	if (kind === "dotnet-web" && mono) {
-		return label(`C# Web - ${mono[1] === "debug" ? "Debug" : "Release"} - ${threads}`);
+	const managed = name.match(/^godot\.web\.template_(release|debug)\.wasm32(?:\.nothreads)?\.(mono|coreclr|coreclr12)\.zip$/);
+	if (kind === "dotnet-web" && managed) {
+		return label(`C# Web - ${managed[2]} - ${managed[1] === "debug" ? "Debug" : "Release"} - ${threads}`);
 	}
 	if (kind === "web-template" && /^godot\.web\.template_release\.wasm32(?:\.nothreads)?(?:\.dlink)?\.zip$/.test(name)) {
 		return label(`Web - ${name.includes(".dlink.") ? "GDExtension" : "SQLite"} - ${threads}`);

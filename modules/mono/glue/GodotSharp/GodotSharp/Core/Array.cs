@@ -53,8 +53,7 @@ namespace Godot.Collections
         {
             ArgumentNullException.ThrowIfNull(collection);
 
-            foreach (Variant element in collection)
-                Add(element);
+            AddRange(collection);
         }
 
         /// <summary>
@@ -72,12 +71,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
             _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
 
-            int length = array.Length;
-
-            Resize(length);
-
-            for (int i = 0; i < length; i++)
-                this[i] = array[i];
+            AddRange<Variant>(array.AsSpan());
         }
 
         /// <summary>
@@ -92,12 +86,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
             _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
 
-            int length = span.Length;
-
-            Resize(length);
-
-            for (int i = 0; i < length; i++)
-                this[i] = span[i];
+            AddRange<StringName>(span);
         }
 
         /// <inheritdoc cref="Array(ReadOnlySpan{StringName})"/>
@@ -116,12 +105,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
             _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
 
-            int length = span.Length;
-
-            Resize(length);
-
-            for (int i = 0; i < length; i++)
-                this[i] = span[i];
+            AddRange<NodePath>(span);
         }
 
         /// <inheritdoc cref="Array(ReadOnlySpan{NodePath})"/>
@@ -140,12 +124,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
             _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
 
-            int length = span.Length;
-
-            Resize(length);
-
-            for (int i = 0; i < length; i++)
-                this[i] = span[i];
+            AddRange<Rid>(span);
         }
 
         /// <inheritdoc cref="Array(ReadOnlySpan{Rid})"/>
@@ -164,12 +143,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
             _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
 
-            int length = span.Length;
-
-            Resize(length);
-
-            for (int i = 0; i < length; i++)
-                this[i] = span[i];
+            AddRange<GodotObject>(span);
         }
 
         private Array(godot_array nativeValueToOwn)
@@ -489,15 +463,8 @@ namespace Godot.Collections
             if (right == null)
                 return left.Duplicate(deep: false);
 
-            int leftCount = left.Count;
-            int rightCount = right.Count;
-
             Array newArray = left.Duplicate(deep: false);
-            newArray.Resize(leftCount + rightCount);
-
-            for (int i = 0; i < rightCount; i++)
-                newArray[i + leftCount] = right[i];
-
+            newArray.AddRange<Variant>(right);
             return newArray;
         }
 
@@ -567,6 +534,17 @@ namespace Godot.Collections
             if (collection == null)
                 throw new ArgumentNullException(nameof(collection), "Value cannot be null.");
 
+            if (collection is List<T> list)
+            {
+                AddRange<T>(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(list));
+                return;
+            }
+            if (collection is T[] items)
+            {
+                AddRange<T>(items.AsSpan());
+                return;
+            }
+
             // If the collection is another Godot Array, we can add the items
             // with a single interop call.
             if (collection is Array array)
@@ -584,28 +562,14 @@ namespace Godot.Collections
                 return;
             }
 
-            // If we can retrieve the count of the collection without enumerating it
-            // (e.g.: the collections is a List<T>), use it to resize the array once
-            // instead of growing it as we add items.
-            if (collection.TryGetNonEnumeratedCount(out int count))
-            {
-                int oldCount = Count;
-                Resize(Count + count);
-
-                using var enumerator = collection.GetEnumerator();
-
-                for (int i = 0; i < count; i++)
-                {
-                    enumerator.MoveNext();
-                    this[oldCount + i] = Variant.From(enumerator.Current);
-                }
-
-                return;
-            }
-
+            // Do not materialize a managed Variant/Disposer per item. Enumerators
+            // may run arbitrary code, so never retain a writable pointer across MoveNext.
             foreach (var item in collection)
             {
-                Add(Variant.From(item));
+                ThrowIfReadOnly();
+                using var value = VariantUtils.CreateFrom(item);
+                var self = (godot_array)NativeValue;
+                _ = NativeFuncs.godotsharp_array_add(ref self, value);
             }
         }
 
@@ -637,10 +601,36 @@ namespace Godot.Collections
             }
 
             int oldCount = Count;
-            Resize(Count + span.Length);
-            foreach (ref readonly T item in span)
+            if (Resize(checked(oldCount + span.Length)) != Error.Ok)
+                throw new InvalidOperationException("Failed to grow the native array.");
+
+            // Resize invalidates the previous backing storage. Acquire the writable
+            // pointer once, after resizing. Each new slot takes ownership of its value.
+            unsafe
             {
-                this[oldCount++] = Variant.From(item);
+                var self = (godot_array)NativeValue;
+                godot_variant* items = NativeFuncs.godotsharp_array_ptrw(ref self);
+                if (typeof(T) == typeof(int))
+                {
+                    // Hoist generic conversion out of the loop for the interpreter.
+                    ref T first = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(span);
+                    ref int source = ref Unsafe.As<T, int>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromInt(Unsafe.Add(ref source, i));
+                    }
+                }
+                else
+                {
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        godot_variant value = VariantUtils.CreateFrom(span[i]);
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = value;
+                    }
+                }
+                GC.KeepAlive(this);
             }
         }
 
@@ -902,7 +892,7 @@ namespace Godot.Collections
 
         bool ICollection.IsSynchronized => false;
 
-        object ICollection.SyncRoot => false;
+        object ICollection.SyncRoot => this;
 
         /// <summary>
         /// Returns <see langword="true"/> if the array is read-only.
@@ -955,7 +945,7 @@ namespace Godot.Collections
 
             int count = Count;
 
-            if (array.Length < (arrayIndex + count))
+            if (arrayIndex > array.Length - count)
             {
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
@@ -973,6 +963,12 @@ namespace Godot.Collections
 
         void ICollection.CopyTo(System.Array array, int index)
         {
+            if (array is Variant[] variants)
+            {
+                CopyTo(variants, index);
+                return;
+            }
+
             if (array == null)
                 throw new ArgumentNullException(nameof(array), "Value cannot be null.");
 
@@ -984,7 +980,7 @@ namespace Godot.Collections
 
             int count = Count;
 
-            if (array.Length < (index + count))
+            if (index > array.Length - count)
             {
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
@@ -1154,8 +1150,7 @@ namespace Godot.Collections
             _underlyingArray = new Array();
             SetTypedForUnderlyingArray();
 
-            foreach (T element in collection)
-                Add(element);
+            AddRange(collection);
         }
 
         /// <summary>
@@ -1173,8 +1168,7 @@ namespace Godot.Collections
             _underlyingArray = new Array();
             SetTypedForUnderlyingArray();
 
-            foreach (T element in array)
-                Add(element);
+            AddRange(array);
         }
 
         /// <summary>
@@ -1669,51 +1663,7 @@ namespace Godot.Collections
         /// <param name="collection">Collection of <see cref="Variant"/> items to add.</param>
         public void AddRange(IEnumerable<T> collection)
         {
-            ThrowIfReadOnly();
-
-            if (collection == null)
-                throw new ArgumentNullException(nameof(collection), "Value cannot be null.");
-
-            // If the collection is another Godot Array, we can add the items
-            // with a single interop call.
-            if (collection is Array array)
-            {
-                var self = (godot_array)_underlyingArray.NativeValue;
-                var collectionNative = (godot_array)array.NativeValue;
-                _ = NativeFuncs.godotsharp_array_add_range(ref self, collectionNative);
-                return;
-            }
-            if (collection is Array<T> typedArray)
-            {
-                var self = (godot_array)_underlyingArray.NativeValue;
-                var collectionNative = (godot_array)typedArray._underlyingArray.NativeValue;
-                _ = NativeFuncs.godotsharp_array_add_range(ref self, collectionNative);
-                return;
-            }
-
-            // If we can retrieve the count of the collection without enumerating it
-            // (e.g.: the collections is a List<T>), use it to resize the array once
-            // instead of growing it as we add items.
-            if (collection.TryGetNonEnumeratedCount(out int count))
-            {
-                int oldCount = Count;
-                Resize(Count + count);
-
-                using var enumerator = collection.GetEnumerator();
-
-                for (int i = 0; i < count; i++)
-                {
-                    enumerator.MoveNext();
-                    this[oldCount + i] = enumerator.Current;
-                }
-
-                return;
-            }
-
-            foreach (var item in collection)
-            {
-                Add(item);
-            }
+            _underlyingArray.AddRange<T>(collection);
         }
 
         /// <summary>
@@ -1740,20 +1690,7 @@ namespace Godot.Collections
         /// <param name="span">The span of <see cref="Variant"/> items to add.</param>
         public void AddRange(ReadOnlySpan<T> span)
         {
-            ThrowIfReadOnly();
-
-            if (span.Length == 0)
-            {
-                return;
-            }
-
-            int oldCount = Count;
-            Resize(Count + span.Length);
-
-            foreach (ref readonly T item in span)
-            {
-                this[oldCount++] = item;
-            }
+            _underlyingArray.AddRange<T>(span);
         }
 
         /// <summary>
@@ -1876,7 +1813,7 @@ namespace Godot.Collections
 
             int count = Count;
 
-            if (array.Length < (arrayIndex + count))
+            if (arrayIndex > array.Length - count)
             {
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");

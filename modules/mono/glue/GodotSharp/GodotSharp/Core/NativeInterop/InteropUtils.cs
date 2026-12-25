@@ -14,30 +14,13 @@ namespace Godot.NativeInterop
             if (unmanaged == IntPtr.Zero)
                 return null;
 
-            IntPtr gcHandlePtr;
-            godot_bool hasCsScriptInstance;
-
-            // First try to get the tied managed instance from a CSharpInstance script instance
-
-            gcHandlePtr = NativeFuncs.godotsharp_internal_unmanaged_get_script_instance_managed(
-                unmanaged, out hasCsScriptInstance);
-
-            if (gcHandlePtr != IntPtr.Zero)
-                return (GodotObject)GCHandle.FromIntPtr(gcHandlePtr).Target;
-
-            // Otherwise, if the object has a CSharpInstance script instance, return null
-
-            if (hasCsScriptInstance.ToBool())
-                return null;
-
-            // If it doesn't have a CSharpInstance script instance, try with native instance bindings
-
-            gcHandlePtr = NativeFuncs.godotsharp_internal_unmanaged_get_instance_binding_managed(unmanaged);
-
-            object target = gcHandlePtr != IntPtr.Zero ? GCHandle.FromIntPtr(gcHandlePtr).Target : null;
-
-            if (target != null)
-                return (GodotObject)target;
+            // Resolve script and engine bindings in one native call. Only a collected
+            // engine wrapper may be recreated, never a released script instance.
+            IntPtr gcHandlePtr = NativeFuncs.godotsharp_internal_unmanaged_get_managed(
+                unmanaged, out godot_bool hasCsScriptInstance);
+            var target = gcHandlePtr != IntPtr.Zero ? (GodotObject)GCHandle.FromIntPtr(gcHandlePtr).Target : null;
+            if (target != null || hasCsScriptInstance.ToBool())
+                return target;
 
             // If the native instance binding GC handle target was collected, create a new one
 
