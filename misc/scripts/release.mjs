@@ -1,13 +1,11 @@
 // 릴리스: 빌드 경로에 따라 분기.
 //   로컬 빌드 → 바로 GitHub 릴리스 업로드
 //   원격 빌드(빌드 에이전트) → 산출물 회수 후 바로 업로드
-//   ci → GitHub Actions 워크플로 실행
 // 사용: node misc/scripts/release.mjs <kind> <via> [scons 인자...]
 //   kind: editor | web-template | dotnet-web
-//   via:  local | ci | <에이전트 호스트>
+//   via:  local | <에이전트 호스트>
 //   예) node misc/scripts/release.mjs editor linux platform=linuxbsd target=editor
 //       node misc/scripts/release.mjs web-template local platform=web target=template_release threads=no
-//       node misc/scripts/release.mjs editor ci
 // 태그: <kind>-<Godot 버전>-<ENHANCED_VERSION> (예: editor-4.7.2-0.1.1)
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -20,23 +18,14 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 // 저장소를 못박는다 — 업스트림 원격이 있으면 gh 가 godotengine/godot 로 보낸다.
 const REPO = "joygram/godot-enhanced";
 const [kind, via, ...sconsArgs] = process.argv.slice(2);
-const workflows = { editor: "enhanced_editor_release.yml", "web-template": "enhanced_web_template.yml", "dotnet-web": "enhanced_dotnet_release.yml" };
-if (!workflows[kind] || !via || (via !== "ci" && sconsArgs.length === 0)) {
-	console.error("사용: node misc/scripts/release.mjs <editor|web-template|dotnet-web> <local|ci|호스트> [scons 인자...]");
+if (!["editor", "web-template", "dotnet-web"].includes(kind) || !via || sconsArgs.length === 0) {
+	console.error("사용: node misc/scripts/release.mjs <editor|web-template|dotnet-web> <local|호스트> <scons 인자...>");
 	process.exit(2);
 }
 const run = (cmd, args, opts = {}) => {
 	const r = spawnSync(cmd, args, { cwd: root, stdio: "inherit", shell: process.platform === "win32" && cmd === "scons", ...opts });
 	if (r.status !== 0) { console.error(`[release] ✘ ${cmd} ${args.join(" ")}`); process.exit(r.status ?? 1); }
 };
-
-// CI 경로
-if (via === "ci") {
-	// 저장소를 못박는다 — 업스트림 원격이 있으면 gh 가 godotengine/godot 로 보낸다.
-	run("gh", ["workflow", "run", workflows[kind], "--ref", "main", "--repo", REPO]);
-	console.log(`[release] ✔ CI 실행: ${workflows[kind]} (gh run list --workflow ${workflows[kind]})`);
-	process.exit(0);
-}
 
 // 버전·태그
 const ver = readFileSync(join(root, "version.py"), "utf8");

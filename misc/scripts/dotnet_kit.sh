@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# C# 키트 만들기·올리기 (CI enhanced_dotnet_release.yml 과 같은 구성, 로컬·빌드 에이전트용)
+# C# 키트 만들기·올리기 (로컬·빌드 에이전트)
 #   전제: 이 OS 의 C# 편집기 빌드 완료 (scons target=editor module_mono_enabled=yes)
 #   순서: glue 생성 → C# 어셈블리·NuGet → 웹 템플릿(릴리스 dotnet-web-<버전> 에서) → 키트 zip → 릴리스 업로드
 #   결과: godot-<버전>-enhanced.dotnet-web.<windows|linux|macos>-<arch>.zip
@@ -49,6 +49,10 @@ echo "── 템플릿 폴더 이름: $(cat "$d/version.txt")"
 echo "── 웹 템플릿 ($tag)"
 for pair in "godot.web.template_release.wasm32.mono.zip:web_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_nothreads_release.zip" \
 	"godot.web.template_debug.wasm32.mono.zip:web_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_nothreads_debug.zip"; do
+	# 이 머신이 지금 커밋으로 만든 템플릿이 있으면 그것을 씀 (엔진 버전 문자열의 커밋 해시로 확인)
+	if [ -f "bin/${pair%%:*}" ] && unzip -p "bin/${pair%%:*}" godot.wasm | LC_ALL=C grep -a -c "$(git rev-parse HEAD)" >/dev/null; then
+		cp "bin/${pair%%:*}" "$d/${pair##*:}"; echo "  ${pair##*:} (이 머신의 빌드)"; continue
+	fi
 	ok=""
 	for try in 1 2 3 4; do
 		if gh release download "$tag" -R "$repo" -p "${pair%%:*}" -D "$work" --clobber 2>"$work/gh.err"; then ok=1; break; fi

@@ -160,7 +160,6 @@ node misc/scripts/remote_build.mjs mac --status
 - GDScript web templates = published 1.2.0, reused by both installers
 - Before a release: fetch the three 1.2.0 tags, run `npm run release -- --plan 4.8.0-1.2.0`
 - Release: `npm run release -- editor csharp` = build missing files, check all 16, publish drafts
-- C# kit on GitHub: `gh workflow run enhanced_dotnet_release.yml` = upload to a draft
 - Changed GDScript web runtime = new web template release required
 
 ## 5. 릴리스 (관리자)
@@ -204,5 +203,5 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 - macOS 에이전트 = launchd 데몬 (`/Library/LaunchDaemons`) → 부팅 때 시작, 로그인 불필요. 설치 때 sudo 한 번
 - 기존 로그인 세션 에이전트 → 설치 명령 재실행으로 데몬 전환. sudo 없이 두려면 `BUILD_AGENT_LOGIN_ONLY=1`
 - 에이전트 주소가 Tailscale 이면 Tailscale 도 시스템 데몬으로 떠야 로그인 없이 닿음
-- 맥 에이전트 불통 시 = CI 로 맥만: `gh workflow run enhanced_editor_release.yml -f platforms=macos` (C# = `enhanced_dotnet_release.yml`)
+- GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release` 재실행 (빠진 맥 자산만 빌드)
 - 릴리스 노트·로그에 주소 안 남김 (노트 = "Built on a build agent")

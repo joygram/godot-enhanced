@@ -505,7 +505,7 @@ Apply all three (as above), or only the ones you need — each patch also applie
 
 ## Prebuilt Web export template
 
-- GitHub Actions ([enhanced_web_template.yml](.github/workflows/enhanced_web_template.yml)) builds the Web template from this branch and publishes it on [Releases](https://github.com/joygram/godot-enhanced/releases).
+- `npm run release -- web` builds the Web template from this branch and publishes it on [Releases](https://github.com/joygram/godot-enhanced/releases).
 - Assets: 4 zips, threads / nothreads × static / dlink (`godot.web.template_release.wasm32[.nothreads][.dlink].zip`)
 - dlink = GDExtension support; threads = server must send COOP / COEP
 - Use: Web export preset → Custom Template → Release → the zip.
@@ -518,7 +518,7 @@ Apply all three (as above), or only the ones you need — each patch also applie
 
 - Targets **.NET 11** (`net11.0`); game projects must use the same framework as the templates. .NET 9 support ended on 2026-11-10.
 - Needs the C# editor and `.mono` web templates built from this branch with `module_mono_enabled=yes`. How: [patches/dotnet-web-export.md](patches/dotnet-web-export.md).
-- Releases: workflow `enhanced_dotnet_release.yml` publishes them to [Releases](https://github.com/joygram/godot-enhanced/releases) once it has run successfully. Not published yet.
+- Releases: `npm run release -- csharp` publishes them to [Releases](https://github.com/joygram/godot-enhanced/releases).
 - GDExtension: only statically linked (`static_gdextensions=<name>`), dlink is not possible.
 - Threads follow the export preset's Thread Support. Threaded template: host with COOP / COEP headers.
 - Not only C++: the patch also changes C#, MSBuild and SCons files. The build needs the .NET 11 SDK and the `wasm-tools` workload, and ships `GodotSharp` assemblies and NuGet packages next to the editor.
@@ -906,7 +906,7 @@ git apply patches/godot-4.7.2-windows-ime-queued-key.patch
 
 ### 미리 빌드된 웹 템플릿
 
-- GitHub Actions가 이 브랜치로 웹 내보내기 템플릿을 빌드해 [Releases](https://github.com/joygram/godot-enhanced/releases)에 올립니다.
+- `npm run release -- web`이 이 브랜치로 웹 내보내기 템플릿을 빌드해 [Releases](https://github.com/joygram/godot-enhanced/releases)에 올립니다.
 - zip 4종: 스레드·스레드 없음 × 정적·dlink (`godot.web.template_release.wasm32[.nothreads][.dlink].zip`)
 - dlink = GDExtension 사용, 스레드 = 서버 COOP·COEP 헤더 필요
 - 웹 내보내기 프리셋의 Custom Template → Release에 zip 파일을 지정하면 됩니다.
@@ -918,7 +918,7 @@ git apply patches/godot-4.7.2-windows-ime-queued-key.patch
 
 - **.NET 11**(`net11.0`) 대상입니다. 게임 프로젝트도 템플릿과 같은 버전이어야 합니다. .NET 9는 2026-11-10에 지원이 끝났습니다.
 - `module_mono_enabled=yes`로 이 브랜치에서 빌드한 C# 편집기와 `.mono` 웹 템플릿이 필요합니다. 방법은 [patches/dotnet-web-export.md](patches/dotnet-web-export.md)에 있습니다.
-- 결과물은 `enhanced_dotnet_release.yml` 워크플로가 성공하면 [Releases](https://github.com/joygram/godot-enhanced/releases)에 올라옵니다. 아직 올라와 있지 않습니다.
+- 결과물은 `npm run release -- csharp`으로 [Releases](https://github.com/joygram/godot-enhanced/releases)에 올립니다.
 - GDExtension은 정적 링크(`static_gdextensions=<이름>`)로만 쓸 수 있습니다. dlink는 불가능합니다.
 - 스레드는 내보내기 프리셋의 Thread Support를 따릅니다. 스레드 템플릿은 호스팅에 COOP / COEP 헤더가 필요합니다.
 - C++만 바뀌는 것이 아닙니다. C#, MSBuild, SCons 파일도 바뀌어서 빌드에 .NET 11 SDK와 `wasm-tools` 워크로드가 필요하고, 편집기와 함께 `GodotSharp` 어셈블리·NuGet 패키지가 배포됩니다.

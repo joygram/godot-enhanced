@@ -1,4 +1,4 @@
-// 한 버전(ENHANCED_VERSION)의 릴리스 3종을 로컬·빌드 에이전트로 전부 빌드·업로드하고, 빠진 자산이 없는지 확인 (CI 없이)
+// 한 버전(ENHANCED_VERSION)의 릴리스 3종을 로컬·빌드 에이전트로 전부 빌드·업로드하고, 빠진 자산이 없는지 확인
 // 사용: npm run release [-- editor web csharp]   (기본 = 셋 다) · npm run release:check (빌드 없이 확인만)
 //   릴리스에 빠진 자산만 빌드 → 성공한 것만 초안에 업로드 → 끝에 전체 확인 (빠진 것 남으면 종료 코드 1)
 //   편집기, 웹, C# 자산이 다 있어야 셋을 함께 공개 (한 종류만 돌려도 나머지가 비면 초안으로 남음)
@@ -8,11 +8,12 @@
 // Editor-only releases install verified unchanged templates into the new editor version folder.
 // 에이전트 = 별칭 linux·mac (~/.config/godot-enhanced/agents.json, 저장소에 내부망 주소 금지)
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gzipSync } from "node:zlib";
 import { plan, products } from "./release_plan.mjs";
-import { releaseAsset } from "./release_name.mjs";
+import { releaseAsset, releaseName } from "./release_name.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const REPO = "joygram/godot-enhanced";
@@ -68,9 +69,7 @@ const steps = {
 			const linux = pickMachine("linux");
 			if (!linux) return false;
 			if (!remote(linux, "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
-			for (const [t, s] of tpls) results.push(remote(linux, "platform=web", `target=${t}`, "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed",
-				"lto=thin", ...(s ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc",
-				"--release", "dotnet-web"));
+			for (const [t, s] of tpls) results.push(remoteTemplate(linux, t, s));
 			if (results.includes(false)) return false;
 			if (lin) results.push(remoteKit(linux, "linux-x86_64", "--test", "dotnet-kit"));
 		}
@@ -84,6 +83,32 @@ const steps = {
 	},
 };
 const tagOf = Object.fromEntries(Object.entries(products).map(([key, prefix]) => [key, prefix + "-" + version]));
+
+// C# 웹 템플릿 = 에이전트가 빌드, 이 PC 가 업로드 (에이전트의 GitHub 로그인에 기대지 않음).
+// 릴리스 템플릿은 함수 이름표도 함께 올림 (오류 위치 추적용)
+function remoteTemplate(host, target, suffix) {
+	const name = `godot.web.${target}.wasm32${suffix}.mono`;
+	const dir = join(root, "bin", "remote", host);
+	for (const file of [`${name}.zip`, `${name}.js.symbols`]) rmSync(join(dir, file), { force: true });
+	if (!remote(host, "platform=web", `target=${target}`, "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin",
+		...(suffix ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc")) return false;
+	const files = [join(dir, `${name}.zip`)];
+	if (!existsSync(files[0])) { console.error(`[release-all] ✘ ${host} 가 ${name}.zip 을 돌려주지 않음`); return false; }
+	if (target === "template_release") {
+		const symbols = join(dir, `${name}.symbols.gz`);
+		writeFileSync(symbols, gzipSync(readFileSync(join(dir, `${name}.js.symbols`)), { level: 9 }));
+		files.push(symbols);
+	}
+	ensureDraft("dotnet-web");
+	return spawnSync("gh", ["release", "upload", tagOf.csharp, "-R", REPO, ...files.map((file) => releaseAsset("dotnet-web", file)), "--clobber"], { stdio: "inherit" }).status === 0;
+}
+
+function ensureDraft(kind) {
+	const tag = `${kind}-${version}`;
+	if (spawnSync("gh", ["release", "view", tag, "-R", REPO], { stdio: "ignore" }).status === 0) return;
+	const sha = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).stdout.trim();
+	spawnSync("gh", ["release", "create", tag, "--draft", "-R", REPO, "--target", sha, "--title", releaseName(kind).title, "--notes", releaseName(kind).notes], { stdio: "inherit" });
+}
 
 // 에이전트가 키트를 못 올리고 돌려줬으면 (GitHub 로그인 만료) 이 PC 가 올림
 function remoteKit(host, platform, ...args) {

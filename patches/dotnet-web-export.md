@@ -96,7 +96,7 @@ scons platform=web target=template_debug module_mono_enabled=yes module_sqlite_e
 ## Status
 
 - Patch application: checked.
-- Build and an actual C# web export from this branch: not yet verified here. Release assets will be listed on [Releases](https://github.com/joygram/godot-enhanced/releases) after the workflow `enhanced_dotnet_release.yml` has run successfully.
+- Build and an actual C# web export from this branch: checked in Chrome with 401 API calls, threaded and single-threaded. Build and upload: `npm run release -- csharp` → [Releases](https://github.com/joygram/godot-enhanced/releases).
 
 ## 한국어
 
@@ -165,7 +165,7 @@ scons platform=web target=template_debug module_mono_enabled=yes module_sqlite_e
 ### 상태
 
 - 패치 적용: 확인했습니다. 단독으로도, 다른 두 패치와 함께도, 순서와 무관하게 적용됩니다.
-- 이 브랜치에서의 빌드와 실제 C# 웹 내보내기: 아직 검증하지 않았습니다. `enhanced_dotnet_release.yml` 워크플로가 성공하면 [Releases](https://github.com/joygram/godot-enhanced/releases)에 결과물을 올리고 이 문서를 갱신합니다.
+- 이 브랜치에서의 빌드와 실제 C# 웹 내보내기: Chrome에서 API 호출 401개로 확인했습니다(스레드판, 무스레드판). 빌드와 업로드는 `npm run release -- csharp` → [Releases](https://github.com/joygram/godot-enhanced/releases)입니다.
 
 ---
 
