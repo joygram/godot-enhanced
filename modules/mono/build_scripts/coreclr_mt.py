@@ -44,6 +44,14 @@ def prepare(root, archive=None):
                     target = root / folder / Path(x).name
                     target.parent.mkdir(exist_ok=True)
                     content = package.read(x)
+                    if target.name == "libcoreclr_static.a":
+                        # Both libraries define ::Thread::~Thread(). Namespace the two destructor
+                        # symbols in this pinned Wasm archive (including its index and references).
+                        # Equal-length names preserve section lengths and archive member offsets.
+                        for symbol, count in ((b"_ZN6ThreadD1Ev", 2), (b"_ZN6ThreadD2Ev", 3)):
+                            if content.count(symbol) != count:
+                                raise RuntimeError("Unexpected CoreCLR thread symbol layout")
+                            content = content.replace(symbol, symbol.replace(b"Thread", b"ClrThr"))
                     if not target.exists() or target.read_bytes() != content:
                         target.write_bytes(content)
     (root / "tools/crossgen2").chmod(0o755)

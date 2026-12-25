@@ -203,15 +203,27 @@ namespace GodotTools.Export
                 throw new NotSupportedException("Target platform not supported.");
 
             _protectWeb = !isDebug && platform == OS.Platforms.Web && (bool)GetOption(ProtectWeb);
+            string? threadedBcl = null;
             bool coreClr = platform == OS.Platforms.Web && (bool)GetOption(WebCoreClr);
             if (platform == OS.Platforms.Web)
             {
                 string template = (string)GetOption(isDebug ? "custom_template/debug" : "custom_template/release");
                 bool coreTemplate = Path.GetFileName(template).Contains("coreclr", StringComparison.OrdinalIgnoreCase);
                 if (coreClr != coreTemplate)
-                    throw new InvalidOperationException("Match dotnet/web_use_coreclr with a custom web_coreclr_nothreads template for this configuration.");
-                if (coreClr && (bool)GetOption("variant/thread_support"))
-                    throw new InvalidOperationException("The .NET 11 CoreCLR web template requires Thread Support off.");
+                    throw new InvalidOperationException("Match dotnet/web_use_coreclr with a custom CoreCLR template for this configuration.");
+                bool experimental = Path.GetFileName(template).Contains("coreclr12", StringComparison.OrdinalIgnoreCase);
+                if (coreClr && (bool)GetOption("variant/thread_support") != experimental)
+                    throw new InvalidOperationException("Enable Thread Support only with the experimental coreclr12 template when using CoreCLR.");
+                if (experimental)
+                {
+                    threadedBcl = System.Environment.GetEnvironmentVariable("GODOT_CORECLR_MT_BCL");
+                    if (_protectWeb || string.IsNullOrEmpty(threadedBcl) ||
+                        !System.IO.File.Exists(Path.Combine(threadedBcl, "System.Private.CoreLib.dll")) ||
+                        !System.IO.File.Exists(Path.Combine(threadedBcl, "runtime.sha256")) ||
+                        System.IO.File.ReadAllText(Path.Combine(threadedBcl, "runtime.sha256")).Trim() !=
+                        "e6ea864a2195058923b5b57787d85251e4c898141d3e3f72b2037eb6ba9b30d1")
+                        throw new InvalidOperationException("Disable protection and set GODOT_CORECLR_MT_BCL to the managed directory from coreclr_mt.py.");
+                }
             }
             bool useAndroidLinuxBionic = (bool)GetOption("dotnet/android_use_linux_bionic");
             PublishConfig publishConfig = new()
@@ -321,15 +333,15 @@ namespace GodotTools.Export
                     if (platform == OS.Platforms.Web)
                     {
                         extraProperties.Add(coreClr ? "UseMonoRuntime=false" : "UseMonoRuntime=true");
-                        // All three packs share a RID. Reusing linked DLLs across packs can silently disable threads.
+                        // All packs share a RID. Reusing linked DLLs across packs can silently disable threads.
                         bool threaded = (bool)GetOption("variant/thread_support");
-                        string pack = coreClr ? "coreclr" : threaded ? "mono-threads" : "mono-single";
+                        string pack = threadedBcl != null ? "coreclr12" : coreClr ? "coreclr" : threaded ? "mono-threads" : "mono-single";
                         string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, pack, buildConfig, runtimeIdentifier);
                         extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
                         extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
                         if (coreClr)
                             extraProperties.AddRange(new[] { "WasmBuildNative=false", "WasmEnableWebcil=false", "RunAOTCompilation=false", "InvariantGlobalization=true" });
-                        extraProperties.Add($"GodotWebThreads={(threaded ? "true" : "false")}");
+                        extraProperties.Add($"GodotWebThreads={(threaded && !coreClr ? "true" : "false")}");
                     }
                     if (_protectWeb)
                     {
@@ -361,6 +373,20 @@ namespace GodotTools.Export
                             runtimeIdentifier, publishOutputDir, includeDebugSymbols, extraProperties))
                     {
                         throw new InvalidOperationException("Failed to build project. Check MSBuild panel for details.");
+                    }
+
+                    // Build the game with the .NET 11 SDK, then pair it with the CI host's untrimmed BCL.
+                    if (threadedBcl != null)
+                    {
+                        foreach (string source in System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll"))
+                        {
+                            string name = Path.GetFileName(source);
+                            if (name == "System.Runtime.InteropServices.JavaScript.dll")
+                                continue;
+                            if (name.Equals(GodotSharpDirs.ProjectAssemblyName + ".dll", StringComparison.OrdinalIgnoreCase))
+                                throw new InvalidOperationException("Game assembly conflicts with the runtime pack.");
+                            System.IO.File.Copy(source, Path.Combine(publishOutputDir, name), overwrite: true);
+                        }
                     }
 
                     string soExt = ridOS switch
