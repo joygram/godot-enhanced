@@ -63,6 +63,7 @@
 - [x] Windows 헤드리스 전투에서 위치 쓰기, 콜백, 사전 순회를 차례로 추가했다. 최종 단계에서 프레임당 관리 할당은 760바이트 감소했고 프레임 간격은 약 6.90ms로 유지됐다.
 - [x] 232개 슬롯 적용 후 Mono 웹 MT/ST × Debug/Release 각 3회 통과. SQLite 복원, 전투 2,880프레임과 메모리 측정 결과는 [검증 기록](patches/dotnet-binding-audit.md#mono-web-validation-after-the-binding-changes) 참조.
 - [x] [aa58164687 웹 8개 구성 검증](patches/dotnet-binding-audit.md#browser-matrix)에서 시작 시간, 전투 시간, 유휴 프레임 간격, 메모리와 GC를 기록했다. 전투 중 프레임 검증은 별도 항목이다.
+- [x] [프레임 대기와 할당](patches/dotnet-binding-audit.md#native-frame-scheduling-and-allocation-attribution)을 구간별로 기록하고, Windows 대기 초과 보정과 공통 지연 단위·기한 계산을 수정했다. 개별 프레임 지연은 여전히 발생할 수 있다.
 <!-- release-optimizations:end -->
 
 [보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.6.0의 빌드·배포 범위에서 제외한다.

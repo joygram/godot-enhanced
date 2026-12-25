@@ -11,9 +11,11 @@
 <p align="center"><strong>The Godot you know. More power to build, playtest, and ship.</strong><br>
 <strong>Godot의 강점은 그대로. 게임 제작부터 출시까지 더 강력하게.</strong></p>
 
-<p align="center"><strong>We’re actively researching and improving C# on the web in Godot.</strong><br>
-<strong>Godot에서 C# 게임을 더 빠르고 가볍게 실행하기 위해 런타임과 엔진을 함께 연구하고 개선하고 있어요.</strong><br>
-<a href="patches/dotnet-web-runtimes.md">Mono Web · 웹 성능 측정 기록</a></p>
+<p align="center"><strong>GE 1.6 · C# on desktop and Mono Web</strong><br>
+<strong>41.7× faster C# dictionary traversal · 6.0× faster array traversal</strong><br>
+<strong>C# 사전 순회 41.7배 · 배열 순회 6.0배 빨라졌어요</strong><br>
+Windows x64 · GE 1.5 → 1.6 · .NET 11 · 1,024 items × 50<br>
+<a href="#csharp-ko">C# 성능과 사용법</a> · <a href="#csharp-en">C# results and usage</a> · <a href="patches/ge-packed-check.csv">Raw data · 측정 원본</a></p>
 
 <p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
@@ -61,6 +63,23 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 **In the [bundled sample](misc/gdx/test/project/main.gd)** a press changes the counter from **7 to 8**. A save probe writes a file. A deliberate null access returns a stack trace pointing to **`_broken (res://main.gd:46)`**. [Try GDX](GDX.md#play)
 
 [Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) launches scenes and scripts. [Unity CLI with Pipeline](https://unity.com/blog/meet-the-unity-cli) drives a live Editor or development Player and evaluates C#. Enhanced bundles game-defined checks, native UI production and two agent skills in the editor distribution. The same commands run in a shell without an MCP server.
+
+<a id="csharp-en"></a>
+
+### Faster C# bindings in GE 1.6
+
+Existing C# `foreach` loops and array joins benefit from the updated engine bindings. Typed arrays read native slots directly and dictionaries reuse key buffers. Both traversal tests recorded **zero managed bytes** on the calling thread.
+
+| Workload | GE 1.5 C# | GE 1.6 C# | GE 1.6 GDScript | C# speedup |
+|---|---:|---:|---:|---:|
+| Dictionary traversal × 50 | 104.642 | 2.5065 | 2.6625 | 41.75× |
+| Array traversal × 50 | 2.0115 | 0.337 | 0.7735 | 5.97× |
+| Array concatenation × 500 | 35.7135 | 4.211 | 4.310 | 8.48× |
+| Position writes, calls and dictionary scans | 10.8095 | 7.195 | 7.4785 | 1.50× |
+
+Times are medians in milliseconds on Windows x64 headless with optimized .NET 11 callers. Each version and language ran in four processes with three timed passes each after warm-up. These speedups apply to the listed operations. See [combat frame logs and Mono Web results](patches/dotnet-binding-audit.md) for game workloads.
+
+For repeated copies of a `PackedInt32Array`, allocate a large enough `int[]` once and call `variant.CopyPackedArrayTo(buffer.AsSpan())`. Reusing the buffer reduced managed allocations from 41.2 MB to zero across 10,000 copies of 1,024 integers. [Raw data](patches/ge-packed-check.csv) · [Export C# to Web](patches/dotnet-web-export.md)
 
 ### C# games in the browser
 
@@ -169,19 +188,19 @@ Four bands repeat independently around a fixed crest. The agent can show you bot
 
 ## Install
 
-**GE 1.5.0** ships Mono on .NET 11 with SQLite and four C# web templates. Choose Release for performance tests. Use the single-thread build for hosts without cross-origin isolation. Use the multithread build for workloads that can run in parallel. The SDK is `Godot.NET.Sdk/4.8.0-ge.1.5.0`. [Browser benchmarks and memory](patches/mono-1.5.0.csv) · [Runtime research](patches/dotnet-web-runtimes.md)
+**GE 1.6.0** ships Mono on .NET 11 with SQLite and four C# web templates. Choose Release for performance tests. Use the single-thread build for hosts without cross-origin isolation. Use the multithread build for workloads that can run in parallel. The SDK is `Godot.NET.Sdk/4.8.0-ge.1.6.0`. [Browser benchmarks and memory](patches/dotnet-binding-audit.md#mono-web-validation-after-the-binding-changes) · [Runtime research](patches/dotnet-web-runtimes.md)
 
-[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.5.0)
+[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.6.0)
 
 This guide follows `main`. [Build from source](BUILDING.md) for the latest UI tools. Release packages vary by version.
 
 Node.js 22+ · Desktop debug builds for gameplay control · Chrome or Edge for UI conversion
 
-> **Godot 4.8 stable · Editor, GDX, web templates and C# kit 1.5.0**
-> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.5.0)
+> **Godot 4.8 stable · Editor, GDX, web templates and C# kit 1.6.0**
+> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.6.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.6.0)
 
 - **For GDX on main** — clone the repository and follow the [toolchain guide](BUILDING.md). Run the following commands in the source directory. Installation adds the GDX command and agent skills.
-- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Use matching 1.5.0 editors and templates. For C# projects, use the [1.5.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.5.0). [Release policy](BUILDING.md#버전-기준)
+- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Use matching 1.6.0 editors and templates. For C# projects, use the [1.6.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.6.0). [Release policy](BUILDING.md#버전-기준)
 
 ```sh
 npm run doctor
@@ -196,7 +215,7 @@ For web exports, use `npm run local` to build and install the editor with all fo
 
 ## Export a web game
 
-All four variants are available in [Web templates 1.5.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0).
+All four variants are available in [Web templates 1.6.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.6.0).
 
 Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes [SQLite](patches/sqlite-module.md).
 
@@ -242,6 +261,23 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 **[동봉한 예제 게임](misc/gdx/test/project/main.gd)에서 확인한 결과** · 버튼을 누르자 카운터가 **7에서 8로** 바뀌었어요. 저장 검사로 세션 폴더에 파일을 썼고, 의도적으로 일으킨 오류는 **`_broken (res://main.gd:46)`**까지 추적했어요. [직접 실행하기](GDX.md#한국어-실습)
 
 [Godot CLI](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html)는 씬과 스크립트를 실행해요. [Unity CLI와 Pipeline](https://unity.com/blog/meet-the-unity-cli)은 실행 중인 에디터와 개발용 플레이어를 조작하고 C# 코드를 실행해요. Enhanced는 게임이 직접 정의하는 검증 기능과 네이티브 UI 제작 도구, 에이전트 스킬 두 개를 편집기에 함께 담았어요. 별도 MCP 서버 없이 개발자도 같은 명령을 실행할 수 있어요.
+
+<a id="csharp-ko"></a>
+
+### GE 1.6에서 빨라진 C# 바인딩
+
+기존 C# 코드에서 쓰던 `foreach`와 배열 결합에 개선된 엔진 바인딩이 적용돼요. 정수 배열을 순회할 때 네이티브 저장소를 직접 읽고, 사전은 키 버퍼를 재사용해요. 이번 측정에서 두 순회 모두 호출 스레드의 관리 힙 할당이 **0바이트**였어요.
+
+| 작업 | GE 1.5 C# | GE 1.6 C# | GE 1.6 GDScript | C# 속도 향상 |
+|---|---:|---:|---:|---:|
+| 사전 순회 × 50 | 104.642 | 2.5065 | 2.6625 | 41.75× |
+| 배열 순회 × 50 | 2.0115 | 0.337 | 0.7735 | 5.97× |
+| 배열 결합 × 500 | 35.7135 | 4.211 | 4.310 | 8.48× |
+| 좌표 갱신·호출·사전 순회 | 10.8095 | 7.195 | 7.4785 | 1.50× |
+
+Windows x64 헤드리스에서 최적화한 .NET 11 코드로 측정한 중앙값(ms)이에요. 각 언어와 버전마다 4개 프로세스에서 예열 후 3회씩 측정했어요. 이 수치는 개별 작업의 속도예요. 실제 전투 프레임과 Mono 웹은 [별도 측정 기록](patches/dotnet-binding-audit.md)에서 확인하세요.
+
+`PackedInt32Array`를 반복해서 복사할 때는 충분히 큰 `int[]`를 한 번 준비하고 `variant.CopyPackedArrayTo(buffer.AsSpan())`를 호출하세요. 1,024개 정수를 10,000번 복사한 실험에서 관리 할당이 41.2MB에서 0으로 줄었어요. [측정 원본](patches/ge-packed-check.csv) · [C# 웹 내보내기](patches/dotnet-web-export.md)
 
 ### C# 게임을 브라우저로
 
@@ -353,13 +389,13 @@ Left · HTML design　/　Right · Godot scene<br>
 
 ## 설치와 배포
 
-**GE 1.5.0**은 .NET 11 Mono, SQLite와 C# 웹 템플릿 4종을 제공해요. 성능은 Release로 측정하세요. 교차 출처 격리를 지원하지 않는 호스트에는 단일 스레드가 적합해요. 병렬 작업이 많은 게임은 멀티스레드로 비교하세요. SDK는 `Godot.NET.Sdk/4.8.0-ge.1.5.0`이에요. [브라우저 성능과 메모리 측정](patches/mono-1.5.0.csv) · [런타임 연구](patches/dotnet-web-runtimes.md)
+**GE 1.6.0**은 .NET 11 Mono, SQLite와 C# 웹 템플릿 4종을 제공해요. 성능은 Release로 측정하세요. 교차 출처 격리를 지원하지 않는 호스트에는 단일 스레드가 적합해요. 병렬 작업이 많은 게임은 멀티스레드로 비교하세요. SDK는 `Godot.NET.Sdk/4.8.0-ge.1.6.0`이에요. [브라우저 성능과 메모리 측정](patches/dotnet-binding-audit.md#mono-web-validation-after-the-binding-changes) · [런타임 연구](patches/dotnet-web-runtimes.md)
 
-[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.5.0)
+[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.6.0)
 
-[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.5.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
+[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.6.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.6.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
 
-최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. GE 1.5.0의 편집기, GDX, 웹 템플릿과 C# 키트는 같은 커밋에서 빌드했어요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
+최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. GE 1.6.0의 편집기, GDX, 웹 템플릿과 C# 키트는 같은 커밋에서 빌드했어요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
 
 [빌드 도구 설정](BUILDING.md)을 마친 뒤 저장소 루트에서 실행하세요. [플랫폼별 설치 프로그램](ENHANCED_HISTORY.md#installers)도 제공해요.
 
@@ -374,7 +410,7 @@ gdx --help
 
 ## 웹 내보내기
 
-[웹 템플릿 1.5.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0)에서 네 종류 모두 받을 수 있어요.
+[웹 템플릿 1.6.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.6.0)에서 네 종류 모두 받을 수 있어요.
 
 배포 페이지에서 기능과 스레드 방식을 고른 뒤, 아래 표의 파일명 끝부분으로 다운로드한 ZIP을 확인하세요.
 

@@ -34,6 +34,7 @@
 #include "core/io/dir_access.h"
 #include "core/io/file_access.h"
 #include "core/io/json.h"
+#include "core/os/frame_pacing.h"
 #include "core/os/midi_driver.h"
 #include "core/version_generated.gen.h"
 
@@ -686,21 +687,9 @@ void OS::close_midi_inputs() {
 }
 
 uint64_t OS::get_frame_delay(bool p_can_draw) const {
-	const uint32_t frame_delay = Engine::get_singleton()->get_frame_delay();
-
-	// Add a dynamic frame delay to decrease CPU/GPU usage. This takes the
-	// previous frame time into account for a smoother result.
-	uint64_t dynamic_delay = 0;
-	if (is_in_low_processor_usage_mode() || !p_can_draw) {
-		dynamic_delay = get_low_processor_usage_mode_sleep_usec();
-	}
-	const int max_fps = Engine::get_singleton()->get_max_fps();
-	if (max_fps > 0 && !Engine::get_singleton()->is_editor_hint()) {
-		// Override the low processor usage mode sleep delay if the target FPS is lower.
-		dynamic_delay = MAX(dynamic_delay, (uint64_t)(1000000 / max_fps));
-	}
-
-	return frame_delay + dynamic_delay;
+	const Engine *engine = Engine::get_singleton();
+	const uint64_t idle_usec = is_in_low_processor_usage_mode() || !p_can_draw ? get_low_processor_usage_mode_sleep_usec() : 0;
+	return FramePacing::fixed_usec(engine->get_frame_delay()) + FramePacing::interval_usec(idle_usec, engine->get_max_fps(), engine->is_editor_hint());
 }
 
 void OS::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
@@ -713,18 +702,9 @@ void OS::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 		delay_usec(frame_delay * 1000);
 	}
 
-	// Add a dynamic frame delay to decrease CPU/GPU usage. This takes the
-	// previous frame time into account for a smoother result.
-	uint64_t dynamic_delay = 0;
-	if (is_in_low_processor_usage_mode() || !p_can_draw) {
-		dynamic_delay = get_low_processor_usage_mode_sleep_usec();
-	}
-	const int max_fps = Engine::get_singleton()->get_max_fps();
-	if (max_fps > 0 && !Engine::get_singleton()->is_editor_hint()) {
-		// Override the low processor usage mode sleep delay if the target FPS is lower.
-		dynamic_delay = MAX(dynamic_delay, (uint64_t)(1000000 / max_fps));
-	}
-
+	const Engine *engine = Engine::get_singleton();
+	const uint64_t idle_usec = is_in_low_processor_usage_mode() || !p_can_draw ? get_low_processor_usage_mode_sleep_usec() : 0;
+	const uint64_t dynamic_delay = FramePacing::interval_usec(idle_usec, engine->get_max_fps(), engine->is_editor_hint());
 	if (dynamic_delay > 0) {
 		target_ticks += dynamic_delay;
 		uint64_t current_ticks = get_ticks_usec();
@@ -733,8 +713,7 @@ void OS::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 			delay_usec(target_ticks - current_ticks);
 		}
 
-		current_ticks = get_ticks_usec();
-		target_ticks = MIN(MAX(target_ticks, current_ticks - dynamic_delay), current_ticks + dynamic_delay);
+		target_ticks = FramePacing::resync(target_ticks, get_ticks_usec(), dynamic_delay);
 	}
 }
 

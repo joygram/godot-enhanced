@@ -153,7 +153,7 @@ Linux arm64:
 
 ### Unified release version
 
-The current release pairs Godot 4.8.0 with Enhanced 1.5.0. Use `npm run release:versions` to compare published tags, drafts, commits and required assets. The historical installer mapping for editor 1.3.0 remains available to existing users.
+The current release pairs Godot 4.8.0 with Enhanced 1.6.0. Use `npm run release:versions` to compare published tags, drafts, commits and required assets. The historical installer mapping for editor 1.3.0 remains available to existing users.
 
 ## 5. 릴리스 (관리자)
 

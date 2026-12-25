@@ -32,10 +32,25 @@
 
 TEST_FORCE_LINK(test_os)
 
+#include "core/os/frame_pacing.h"
 #include "core/os/memory.h"
 #include "core/os/os.h"
 
 namespace TestOS {
+
+TEST_CASE("[OS] Frame pacing uses microseconds, corrects late wakes and drops missed periods") {
+	static_assert(FramePacing::fixed_usec(7) == 7000);
+	static_assert(FramePacing::fixed_usec(5000000) == 5000000000ULL);
+	static_assert(FramePacing::interval_usec(400, 100, false) == 10000);
+	static_assert(FramePacing::interval_usec(400, 100, true) == 400);
+	static_assert(FramePacing::interval_usec(0, 0, false) == 0);
+	static_assert(FramePacing::resync(1, 2, 5) == 1);
+	static_assert(FramePacing::resync(5, 10, 5) == 10);
+	static_assert(FramePacing::resync(50, 10, 5) == 15);
+	static_assert(FramePacing::next_margin(0, 1200, 1000) == 200);
+	static_assert(FramePacing::next_margin(0, 10000, 1000) == 1000);
+	static_assert(FramePacing::next_margin(1000, 0, 1000) == 750);
+}
 
 TEST_CASE("[OS] Aligned resize preserves the common prefix and keeps ownership on failure") {
 	for (size_t alignment = 4; alignment <= 4096; alignment *= 2) {

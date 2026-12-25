@@ -39,6 +39,7 @@
 #include "core/config/engine.h"
 #include "core/debugger/engine_debugger.h"
 #include "core/debugger/script_debugger.h"
+#include "core/os/frame_pacing.h"
 #include "core/os/main_loop.h"
 #include "core/profiling/profiling.h"
 #include "core/version_generated.gen.h"
@@ -2697,32 +2698,31 @@ void OS_Windows::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 		delay_usec(frame_delay * 1000);
 	}
 
-	// Add a dynamic frame delay to decrease CPU/GPU usage. This takes the
-	// previous frame time into account for a smoother result.
-	uint64_t dynamic_delay = 0;
-	if (is_in_low_processor_usage_mode() || !p_can_draw) {
-		dynamic_delay = get_low_processor_usage_mode_sleep_usec();
-	}
-	const int max_fps = Engine::get_singleton()->get_max_fps();
-	if (max_fps > 0 && !Engine::get_singleton()->is_editor_hint()) {
-		// Override the low processor usage mode sleep delay if the target FPS is lower.
-		dynamic_delay = MAX(dynamic_delay, (uint64_t)(1000000 / max_fps));
-	}
-
+	const Engine *engine = Engine::get_singleton();
+	const uint64_t idle_usec = is_in_low_processor_usage_mode() || !p_can_draw ? get_low_processor_usage_mode_sleep_usec() : 0;
+	const uint64_t dynamic_delay = FramePacing::interval_usec(idle_usec, engine->get_max_fps(), engine->is_editor_hint());
 	if (dynamic_delay > 0) {
 		target_ticks += dynamic_delay;
 		uint64_t current_ticks = get_ticks_usec();
 
 		if (!is_in_low_processor_usage_mode()) {
-			if (target_ticks > current_ticks + delay_resolution) {
-				uint64_t delay_time = target_ticks - current_ticks - delay_resolution;
-				// Make sure we always sleep for a multiple of delay_resolution to avoid overshooting.
-				// Refer to: https://learn.microsoft.com/en-us/windows/win32/api/synchapi/nf-synchapi-sleep#remarks
-				delay_time = (delay_time / delay_resolution) * delay_resolution;
+			// Schedule from the observed wake-up error, independently of the
+			// frame interval. Limit extra spinning to one timer quantum and
+			// decay the margin after a late wake instead of paying it forever.
+			static thread_local uint64_t wake_margin = 0;
+			const uint64_t reserve = delay_resolution + wake_margin;
+			uint64_t error = 0;
+			if (target_ticks > current_ticks + reserve) {
+				const uint64_t available = target_ticks - current_ticks - reserve;
+				const uint64_t delay_time = (available / delay_resolution) * delay_resolution;
 				if (delay_time > 0) {
 					delay_usec(delay_time);
+					const uint64_t woke = get_ticks_usec();
+					const uint64_t expected = current_ticks + delay_time;
+					error = woke > expected ? woke - expected : 0;
 				}
 			}
+			wake_margin = FramePacing::next_margin(wake_margin, error, delay_resolution);
 			// Busy wait for the remainder of time.
 			while (get_ticks_usec() < target_ticks) {
 				YieldProcessor();
@@ -2735,8 +2735,7 @@ void OS_Windows::add_frame_delay(bool p_can_draw, bool p_wake_for_events) {
 			}
 		}
 
-		current_ticks = get_ticks_usec();
-		target_ticks = MIN(MAX(target_ticks, current_ticks - dynamic_delay), current_ticks + dynamic_delay);
+		target_ticks = FramePacing::resync(target_ticks, get_ticks_usec(), dynamic_delay);
 	}
 }
 

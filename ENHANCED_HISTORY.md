@@ -2,8 +2,13 @@
 
 Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The [1.3.0 C# kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0) includes SQLite in its web templates.
 
-## 4.8.0-1.6.0 (unreleased)
+## 4.8.0-1.6.0
 
+- [C# performance](README.md#csharp-en) · [C# 성능과 사용법](README.md#csharp-ko). Windows x64 .NET 11 medians for 50 traversals of 1,024 integers improved from 104.642 to 2.5065 ms for typed dictionaries and 2.0115 to 0.337 ms for typed arrays. [Raw GE 1.5 and 1.6 results](patches/ge-packed-check.csv)
+- Use Variant.CopyPackedArrayTo with a reusable span or ReadPackedArray for synchronous reads. Both paths recorded zero managed allocation in the packed integer probe.
+- Check constructor rollback, callback lifetime, script reload and generated method signatures. [Game frame logs](patches/ge-combat-frames.csv) separate work time from interval timing.
+
+- [Frame scheduling](patches/dotnet-binding-audit.md#native-frame-scheduling-and-allocation-attribution) uses measured Windows wake error, resynchronizes after missed periods and fixes event-wait delay units.
 - Build and package only Mono Web templates for both thread modes in Debug and Release. CoreCLR Web is on hold.
 - Reuse temporary C# binding buffers, fix collectible context and aligned allocation lifetimes, and automate [binding validation](patches/dotnet-binding-audit.md).
 

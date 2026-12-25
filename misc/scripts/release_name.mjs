@@ -17,7 +17,7 @@ const INSTALL = "https://github.com/joygram/godot-enhanced#install";
 const KINDS = {
 	"editor": ["Editors and GDX", "Desktop editors with the GDX CLI and agent skills. One download per computer."],
 	"web-template": ["Web templates", "GDScript web export templates: static SQLite or GDExtension (dlink), with or without threads."],
-	"dotnet-web": ["C# editors and web templates", "C# editor, godotEnhancedSharp, NuGet packages, Mono Web templates for single-threaded and multithreaded Debug and Release builds."],
+	"dotnet-web": ["C# editors and web templates", "C# editor, godotEnhancedSharp, NuGet packages, Mono Web templates for single-threaded and multithreaded Debug and Release builds. [C# performance and usage](https://github.com/joygram/godot-enhanced#csharp-en) · [C# 성능과 사용법](https://github.com/joygram/godot-enhanced#csharp-ko)"],
 };
 
 // 설치기는 파일명으로 다운로드하므로 GitHub 표시 이름만 지정.

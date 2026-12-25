@@ -57,6 +57,18 @@ Use the following commands to preserve raw samples and append the generated tabl
 
 The GE GDScript VM uses Dictionary::next to advance by key. The C# mutable enumerator captures initial keys and reads live values, preserving deletion and update behavior. Replacing this with a raw iterator across calls would need mutation handling. The packed copy reuses the existing native packed-array owner and span reader.
 
+### Native frame scheduling and allocation attribution
+
+[Instrumented Windows waits](ge-frame-waits.csv) link each sampled ProcessFrame to the following native frame counter. The loop increments that counter before add_frame_delay. The independent timestamps bracket batch work, the rest of the loop before waiting, the requested wait, the return from the OS, spinning and the next signal. GC pause deltas may overlap those spans. No frame interval was supplied by the test.
+
+With the original scheduler, run 2 frame 385 took 11,278 µs. Work took 363 µs, pre-wait 66 µs, a requested 5,000 µs sleep took 10,731 µs, and the next signal took 118 µs. GC pause was zero. A high-resolution waitable timer experiment (after in the waits CSV) still recorded a 22,258 µs interval with a 16,307 µs wait overrun. That implementation was discarded. These logs identify the delay boundary but cannot distinguish OS scheduling from other causes inside the wait.
+
+GE now uses observed wake error to reserve at most one extra timer quantum on Windows, decaying the extra margin each frame. Normal desktop and low-power paths retain their own waiting strategies. Shared scheduling drops stale deadlines after a full missed interval. Event wake-up calculations convert the fixed millisecond delay to microseconds before combining it with the dynamic period on Windows and macOS. The unit bug is independent of the headless measurements.
+
+[Adaptive pacing check](ge-frame-pacing.csv) compares four alternating Windows runs per build on the same C# project. Across 960 samples per build, interval P95 was 6.9475 → 6.9378 ms and P99 was 14.4069 → 13.6726 ms. The shortest interval was 0.325 → 0.509 ms. Tier 2 P95 increased from 6.9416 to 10.9816 ms. Scheduling jitter remains possible. These samples cover the initial adaptive patch before extracting the shared helper and adding margin decay on frames without a sleep.
+
+[Allocation breakdown](ge-battle-allocations.csv) uses calling-thread allocation deltas around each batch stage. In the highest tier, median bytes were 1,984 for game construction, 69,168 for ten BuildBattle calls, 158,560 for wave and command logic, 259,680 for Step and zero for the position, Callable and dictionary block. These game costs are included in the 489,392-byte batch total. They are separate from the native wait issue.
+
 ## Mono web validation after the binding changes
 
 Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran three times per configuration with SwiftShader and cross-origin isolation. All 12 runs passed SQLite restore, shared memory mode and six 500-battle batches each. Four loads of 60 measured frames per run yielded 2,880 frames. The mixed load below uses medians across runs, with frame metrics reduced to a median within each run. Linear memory and renderer RSS measure different scopes.
