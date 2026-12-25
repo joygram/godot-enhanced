@@ -156,7 +156,8 @@ node misc/scripts/remote_build.mjs mac --status
 
 ### Current versions (Godot 4.8.0)
 
-- Editor = 1.3.0, C# web templates and kit = 1.3.1, GDScript web templates = 1.2.0
+- Editor = 1.3.0, C# web templates and kit = 1.4.0, GDScript web templates = 1.2.0
+- Fixes only = patch. New feature, option or public API = minor. Breaking change = major
 - What changed since a release: `npm run release -- --plan 4.8.0-1.2.0`
 - Release one kind: `npm run release -- csharp`
 
