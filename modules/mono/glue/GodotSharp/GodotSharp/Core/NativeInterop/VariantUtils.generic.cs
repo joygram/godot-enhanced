@@ -31,6 +31,115 @@ public partial class VariantUtils
         }
     }
 
+    // Reference-type instantiations share machine code. Resolve the conversion once per
+    // closed T instead of walking all packed-array types and IsAssignableFrom on each call.
+    private enum ReferenceKind : byte
+    {
+        Custom, Object,
+        String,
+        ByteArray,
+        IntArray,
+        LongArray,
+        FloatArray,
+        DoubleArray,
+        StringArray,
+        Vector2Array,
+        Vector3Array,
+        Vector4Array,
+        ColorArray,
+        StringNameArray,
+        NodePathArray,
+        RidArray,
+        StringName,
+        NodePath,
+        Dictionary,
+        Array,
+    }
+
+    private static class ReferenceConversion<T>
+    {
+        internal static readonly ReferenceKind Kind = Resolve();
+
+        private static ReferenceKind Resolve()
+        {
+            if (typeof(T) == typeof(string)) return ReferenceKind.String;
+            if (typeof(T) == typeof(byte[])) return ReferenceKind.ByteArray;
+            if (typeof(T) == typeof(int[])) return ReferenceKind.IntArray;
+            if (typeof(T) == typeof(long[])) return ReferenceKind.LongArray;
+            if (typeof(T) == typeof(float[])) return ReferenceKind.FloatArray;
+            if (typeof(T) == typeof(double[])) return ReferenceKind.DoubleArray;
+            if (typeof(T) == typeof(string[])) return ReferenceKind.StringArray;
+            if (typeof(T) == typeof(Vector2[])) return ReferenceKind.Vector2Array;
+            if (typeof(T) == typeof(Vector3[])) return ReferenceKind.Vector3Array;
+            if (typeof(T) == typeof(Vector4[])) return ReferenceKind.Vector4Array;
+            if (typeof(T) == typeof(Color[])) return ReferenceKind.ColorArray;
+            if (typeof(T) == typeof(StringName[])) return ReferenceKind.StringNameArray;
+            if (typeof(T) == typeof(NodePath[])) return ReferenceKind.NodePathArray;
+            if (typeof(T) == typeof(Rid[])) return ReferenceKind.RidArray;
+            if (typeof(T) == typeof(StringName)) return ReferenceKind.StringName;
+            if (typeof(T) == typeof(NodePath)) return ReferenceKind.NodePath;
+            if (typeof(T) == typeof(Godot.Collections.Dictionary)) return ReferenceKind.Dictionary;
+            if (typeof(T) == typeof(Godot.Collections.Array)) return ReferenceKind.Array;
+            return typeof(GodotObject).IsAssignableFrom(typeof(T)) ? ReferenceKind.Object : ReferenceKind.Custom;
+        }
+
+        internal static godot_variant Write(scoped in T from)
+        {
+            static TTo UnsafeAs<TTo>(in T value) => Unsafe.As<T, TTo>(ref Unsafe.AsRef(in value));
+            switch (Kind)
+            {
+                case ReferenceKind.String: return CreateFromString(UnsafeAs<string>(from));
+                case ReferenceKind.ByteArray: return CreateFromPackedByteArray(UnsafeAs<byte[]>(from));
+                case ReferenceKind.IntArray: return CreateFromPackedInt32Array(UnsafeAs<int[]>(from));
+                case ReferenceKind.LongArray: return CreateFromPackedInt64Array(UnsafeAs<long[]>(from));
+                case ReferenceKind.FloatArray: return CreateFromPackedFloat32Array(UnsafeAs<float[]>(from));
+                case ReferenceKind.DoubleArray: return CreateFromPackedFloat64Array(UnsafeAs<double[]>(from));
+                case ReferenceKind.StringArray: return CreateFromPackedStringArray(UnsafeAs<string[]>(from));
+                case ReferenceKind.Vector2Array: return CreateFromPackedVector2Array(UnsafeAs<Vector2[]>(from));
+                case ReferenceKind.Vector3Array: return CreateFromPackedVector3Array(UnsafeAs<Vector3[]>(from));
+                case ReferenceKind.Vector4Array: return CreateFromPackedVector4Array(UnsafeAs<Vector4[]>(from));
+                case ReferenceKind.ColorArray: return CreateFromPackedColorArray(UnsafeAs<Color[]>(from));
+                case ReferenceKind.StringNameArray: return CreateFromSystemArrayOfStringName(UnsafeAs<StringName[]>(from));
+                case ReferenceKind.NodePathArray: return CreateFromSystemArrayOfNodePath(UnsafeAs<NodePath[]>(from));
+                case ReferenceKind.RidArray: return CreateFromSystemArrayOfRid(UnsafeAs<Rid[]>(from));
+                case ReferenceKind.StringName: return CreateFromStringName(UnsafeAs<StringName>(from));
+                case ReferenceKind.NodePath: return CreateFromNodePath(UnsafeAs<NodePath>(from));
+                case ReferenceKind.Dictionary: return CreateFromDictionary(UnsafeAs<Godot.Collections.Dictionary>(from));
+                case ReferenceKind.Array: return CreateFromArray(UnsafeAs<Godot.Collections.Array>(from));
+                case ReferenceKind.Object: return CreateFromGodotObject(UnsafeAs<GodotObject>(from));
+                default: return GenericConversion<T>.ToVariant(from);
+            }
+        }
+
+        internal static T Read(in godot_variant variant)
+        {
+            static T UnsafeAsT<TFrom>(TFrom value) => Unsafe.As<TFrom, T>(ref value);
+            switch (Kind)
+            {
+                case ReferenceKind.String: return UnsafeAsT(ConvertToString(variant));
+                case ReferenceKind.ByteArray: return UnsafeAsT(ConvertAsPackedByteArrayToSystemArray(variant));
+                case ReferenceKind.IntArray: return UnsafeAsT(ConvertAsPackedInt32ArrayToSystemArray(variant));
+                case ReferenceKind.LongArray: return UnsafeAsT(ConvertAsPackedInt64ArrayToSystemArray(variant));
+                case ReferenceKind.FloatArray: return UnsafeAsT(ConvertAsPackedFloat32ArrayToSystemArray(variant));
+                case ReferenceKind.DoubleArray: return UnsafeAsT(ConvertAsPackedFloat64ArrayToSystemArray(variant));
+                case ReferenceKind.StringArray: return UnsafeAsT(ConvertAsPackedStringArrayToSystemArray(variant));
+                case ReferenceKind.Vector2Array: return UnsafeAsT(ConvertAsPackedVector2ArrayToSystemArray(variant));
+                case ReferenceKind.Vector3Array: return UnsafeAsT(ConvertAsPackedVector3ArrayToSystemArray(variant));
+                case ReferenceKind.Vector4Array: return UnsafeAsT(ConvertAsPackedVector4ArrayToSystemArray(variant));
+                case ReferenceKind.ColorArray: return UnsafeAsT(ConvertAsPackedColorArrayToSystemArray(variant));
+                case ReferenceKind.StringNameArray: return UnsafeAsT(ConvertToSystemArrayOfStringName(variant));
+                case ReferenceKind.NodePathArray: return UnsafeAsT(ConvertToSystemArrayOfNodePath(variant));
+                case ReferenceKind.RidArray: return UnsafeAsT(ConvertToSystemArrayOfRid(variant));
+                case ReferenceKind.StringName: return UnsafeAsT(ConvertToStringName(variant));
+                case ReferenceKind.NodePath: return UnsafeAsT(ConvertToNodePath(variant));
+                case ReferenceKind.Dictionary: return UnsafeAsT(ConvertToDictionary(variant));
+                case ReferenceKind.Array: return UnsafeAsT(ConvertToArray(variant));
+                case ReferenceKind.Object: return (T)(object)ConvertToGodotObject(variant);
+                default: return GenericConversion<T>.FromVariant(variant);
+            }
+        }
+    }
+
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     public static godot_variant CreateFrom<[MustBeVariant] T>(scoped in T from)
     {
@@ -38,6 +147,9 @@ public partial class VariantUtils
         static TTo UnsafeAs<TTo>(in T f) => Unsafe.As<T, TTo>(ref Unsafe.AsRef(in f));
 
         // `typeof(T) == typeof(X)` is optimized away. We cannot cache `typeof(T)` in a local variable, as it's not optimized when done like that.
+
+        if (!typeof(T).IsValueType)
+            return ReferenceConversion<T>.Write(from);
 
         if (typeof(T) == typeof(bool))
             return CreateFromBool(UnsafeAs<bool>(from));
@@ -129,72 +241,11 @@ public partial class VariantUtils
         if (typeof(T) == typeof(Signal))
             return CreateFromSignal(UnsafeAs<Signal>(from));
 
-        if (typeof(T) == typeof(string))
-            return CreateFromString(UnsafeAs<string>(from));
-
-        if (typeof(T) == typeof(byte[]))
-            return CreateFromPackedByteArray(UnsafeAs<byte[]>(from));
-
-        if (typeof(T) == typeof(int[]))
-            return CreateFromPackedInt32Array(UnsafeAs<int[]>(from));
-
-        if (typeof(T) == typeof(long[]))
-            return CreateFromPackedInt64Array(UnsafeAs<long[]>(from));
-
-        if (typeof(T) == typeof(float[]))
-            return CreateFromPackedFloat32Array(UnsafeAs<float[]>(from));
-
-        if (typeof(T) == typeof(double[]))
-            return CreateFromPackedFloat64Array(UnsafeAs<double[]>(from));
-
-        if (typeof(T) == typeof(string[]))
-            return CreateFromPackedStringArray(UnsafeAs<string[]>(from));
-
-        if (typeof(T) == typeof(Vector2[]))
-            return CreateFromPackedVector2Array(UnsafeAs<Vector2[]>(from));
-
-        if (typeof(T) == typeof(Vector3[]))
-            return CreateFromPackedVector3Array(UnsafeAs<Vector3[]>(from));
-
-        if (typeof(T) == typeof(Vector4[]))
-            return CreateFromPackedVector4Array(UnsafeAs<Vector4[]>(from));
-
-        if (typeof(T) == typeof(Color[]))
-            return CreateFromPackedColorArray(UnsafeAs<Color[]>(from));
-
-        if (typeof(T) == typeof(StringName[]))
-            return CreateFromSystemArrayOfStringName(UnsafeAs<StringName[]>(from));
-
-        if (typeof(T) == typeof(NodePath[]))
-            return CreateFromSystemArrayOfNodePath(UnsafeAs<NodePath[]>(from));
-
-        if (typeof(T) == typeof(Rid[]))
-            return CreateFromSystemArrayOfRid(UnsafeAs<Rid[]>(from));
-
-        if (typeof(T) == typeof(StringName))
-            return CreateFromStringName(UnsafeAs<StringName>(from));
-
-        if (typeof(T) == typeof(NodePath))
-            return CreateFromNodePath(UnsafeAs<NodePath>(from));
-
         if (typeof(T) == typeof(Rid))
             return CreateFromRid(UnsafeAs<Rid>(from));
 
-        if (typeof(T) == typeof(Godot.Collections.Dictionary))
-            return CreateFromDictionary(UnsafeAs<Godot.Collections.Dictionary>(from));
-
-        if (typeof(T) == typeof(Godot.Collections.Array))
-            return CreateFromArray(UnsafeAs<Godot.Collections.Array>(from));
-
         if (typeof(T) == typeof(Variant))
             return NativeFuncs.godotsharp_variant_new_copy((godot_variant)UnsafeAs<Variant>(from).NativeVar);
-
-        // More complex checks here at the end, to avoid screwing the simple ones in case they're not optimized away.
-
-        // `typeof(X).IsAssignableFrom(typeof(T))` is optimized away
-
-        if (typeof(GodotObject).IsAssignableFrom(typeof(T)))
-            return CreateFromGodotObject(UnsafeAs<GodotObject>(from));
 
         // `typeof(T).IsEnum` is optimized away
 
@@ -239,6 +290,9 @@ public partial class VariantUtils
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static T UnsafeAsT<TFrom>(TFrom f) => Unsafe.As<TFrom, T>(ref Unsafe.AsRef(in f));
+
+        if (!typeof(T).IsValueType)
+            return ReferenceConversion<T>.Read(variant);
 
         if (typeof(T) == typeof(bool))
             return UnsafeAsT(ConvertToBool(variant));
@@ -330,72 +384,11 @@ public partial class VariantUtils
         if (typeof(T) == typeof(Signal))
             return UnsafeAsT(ConvertToSignal(variant));
 
-        if (typeof(T) == typeof(string))
-            return UnsafeAsT(ConvertToString(variant));
-
-        if (typeof(T) == typeof(byte[]))
-            return UnsafeAsT(ConvertAsPackedByteArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(int[]))
-            return UnsafeAsT(ConvertAsPackedInt32ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(long[]))
-            return UnsafeAsT(ConvertAsPackedInt64ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(float[]))
-            return UnsafeAsT(ConvertAsPackedFloat32ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(double[]))
-            return UnsafeAsT(ConvertAsPackedFloat64ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(string[]))
-            return UnsafeAsT(ConvertAsPackedStringArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(Vector2[]))
-            return UnsafeAsT(ConvertAsPackedVector2ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(Vector3[]))
-            return UnsafeAsT(ConvertAsPackedVector3ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(Vector4[]))
-            return UnsafeAsT(ConvertAsPackedVector4ArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(Color[]))
-            return UnsafeAsT(ConvertAsPackedColorArrayToSystemArray(variant));
-
-        if (typeof(T) == typeof(StringName[]))
-            return UnsafeAsT(ConvertToSystemArrayOfStringName(variant));
-
-        if (typeof(T) == typeof(NodePath[]))
-            return UnsafeAsT(ConvertToSystemArrayOfNodePath(variant));
-
-        if (typeof(T) == typeof(Rid[]))
-            return UnsafeAsT(ConvertToSystemArrayOfRid(variant));
-
-        if (typeof(T) == typeof(StringName))
-            return UnsafeAsT(ConvertToStringName(variant));
-
-        if (typeof(T) == typeof(NodePath))
-            return UnsafeAsT(ConvertToNodePath(variant));
-
         if (typeof(T) == typeof(Rid))
             return UnsafeAsT(ConvertToRid(variant));
 
-        if (typeof(T) == typeof(Godot.Collections.Dictionary))
-            return UnsafeAsT(ConvertToDictionary(variant));
-
-        if (typeof(T) == typeof(Godot.Collections.Array))
-            return UnsafeAsT(ConvertToArray(variant));
-
         if (typeof(T) == typeof(Variant))
             return UnsafeAsT(Variant.CreateCopyingBorrowed(variant));
-
-        // More complex checks here at the end, to avoid screwing the simple ones in case they're not optimized away.
-
-        // `typeof(X).IsAssignableFrom(typeof(T))` is optimized away
-
-        if (typeof(GodotObject).IsAssignableFrom(typeof(T)))
-            return (T)(object)ConvertToGodotObject(variant);
 
         // `typeof(T).IsEnum` is optimized away
 

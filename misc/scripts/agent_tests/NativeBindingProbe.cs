@@ -10,6 +10,30 @@ public partial class NativeBindingProbe : SceneTree
     private delegate bool Restore(G.Array data, out Delegate callback);
     private static Func<int, int> Offset(int offset) => x => x + offset;
 
+    private static void CheckArrayOwnership()
+    {
+        using var resource = new RefCounted();
+        int initial = resource.GetReferenceCount();
+        var items = new G.Array<RefCounted>();
+        using var storage = (G.Array)items;
+        items.Add(resource);
+        using (Variant key = resource)
+        {
+            int held = resource.GetReferenceCount();
+            items.Fill(resource);
+            items[0] = items[0];
+            storage[0] = key;
+            if (items.IndexOf(resource, 0) != 0 || items.LastIndexOf(key) != 0 ||
+                items.LastIndexOf(key, 0) != 0 || items.PickRandom() != resource ||
+                items.Max() != resource || items.Min() != resource)
+                throw new Exception("Typed array result");
+            if (resource.GetReferenceCount() != held)
+                throw new Exception($"Temporary array references {held} -> {resource.GetReferenceCount()}");
+        }
+        items.Clear();
+        if (resource.GetReferenceCount() != initial) throw new Exception("Array retained a resource");
+    }
+
     private static void CheckCallbacks(BindingTarget target)
     {
         var type = typeof(GodotObject).Assembly.GetType("Godot.DelegateUtils", true)!;
@@ -164,6 +188,79 @@ public partial class NativeBindingProbe : SceneTree
             using var instance = script.New(42);
             var target = (BindingTarget)instance.AsGodotObject();
 #if GE_FULL_AUDIT
+            CheckArrayOwnership();
+            var left = new G.Array<string> { "first" };
+            using var leftStorage = (G.Array)left;
+            var assigned = new G.Array<string>((IEnumerable<string>)left);
+            using var assignedStorage = (G.Array)assigned;
+            assigned[0] = "detached";
+            if (left[0] != "first" || assigned[0] != "detached") throw new Exception("Array copy on write");
+            using var rightStorage = new G.Array();
+            using Variant last = "last";
+            rightStorage.Add(last);
+            using var mixed = leftStorage + rightStorage;
+            using var joined = leftStorage + leftStorage;
+            left.Clear();
+            rightStorage.Clear();
+            using var mixedLast = mixed[1];
+            using var joinedLast = joined[1];
+            if (mixedLast.AsString() != "last" || joinedLast.AsString() != "first")
+                throw new Exception("Array concatenation ownership");
+            using (var path = new NodePath("Root/Node"))
+            using (var name = new StringName("Node"))
+            using (var paths = Variant.From(new NodePath[] { path }))
+            using (var namesPayload = Variant.From(new StringName[] { name }))
+            using (var pathCopy = paths.As<NodePath[]>()[0])
+            using (var nameCopy = namesPayload.As<StringName[]>()[0])
+            {
+                if (pathCopy != path || nameCopy != name) throw new Exception("Name/path conversion");
+            }
+            var typed = new G.Dictionary<string, int> { ["one"] = 1 };
+            var cloned = new G.Dictionary<string, int>((IDictionary<string, int>)typed);
+            using var clonedStorage = (G.Dictionary)cloned;
+            cloned["one"] = 7;
+            if (typed["one"] != 1 || cloned["one"] != 7) throw new Exception("Dictionary assignment");
+            try { typed.Add("one", 2); throw new Exception("Typed duplicate accepted"); }
+            catch (ArgumentException e) when (e.ParamName == "key") { }
+            using (var backing = (G.Dictionary)typed)
+            using (var payload = Variant.From(typed))
+            {
+                var restored = payload.As<G.Dictionary<string, int>>();
+                using var restoredBacking = (G.Dictionary)restored;
+                if (restored["one"] != 1) throw new Exception("Generic dictionary conversion");
+                typed.Add("two", 2);
+                typed.MakeReadOnly();
+                int frozenSum = 0;
+                foreach (var pair in typed)
+                {
+                    if (pair.Key != (pair.Value == 1 ? "one" : "two")) throw new Exception("Frozen key");
+                    foreach (var innerPair in restored) frozenSum += innerPair.Value;
+                }
+                if (frozenSum != 6) throw new Exception("Frozen nested dictionary");
+                foreach (var pair in backing)
+                {
+                    using var frozenKey = pair.Key;
+                    using var frozenValue = pair.Value;
+                    frozenSum += frozenValue.AsInt32();
+                }
+                if (frozenSum != 9) throw new Exception("Frozen untyped dictionary");
+            }
+            using (var sourceDictionary = new G.Dictionary())
+            {
+                using Variant key = "entry";
+                using Variant value = "retained";
+                sourceDictionary.Add(key, value);
+                try { sourceDictionary.Add(key, key); throw new Exception("Duplicate accepted"); }
+                catch (ArgumentException e) when (e.ParamName == "key") { }
+                var pairs = new KeyValuePair<Variant, Variant>[2];
+                ((ICollection<KeyValuePair<Variant, Variant>>)sourceDictionary).CopyTo(pairs, 1);
+                sourceDictionary.Clear();
+                using var copiedKey = pairs[1].Key;
+                using var copiedValue = pairs[1].Value;
+                if (copiedKey.AsString() != "entry" || copiedValue.AsString() != "retained")
+                    throw new Exception("Dictionary snapshot ownership");
+                ((ICollection<KeyValuePair<Variant, Variant>>)sourceDictionary).CopyTo(pairs, pairs.Length);
+            }
             CheckCallbacks(target);
 #endif
             if (target.Number != 42) throw new Exception("constructor");
@@ -247,20 +344,36 @@ public partial class NativeBindingProbe : SceneTree
             empty.ReadPackedArray<byte, int>(0, static (s, _) => { if (!s.IsEmpty) throw new Exception("empty"); });
             byte[] databyte = { 0, 255 };
             CheckView(Variant.From(databyte), databyte);
+            using (var roundTrip = Variant.From(databyte))
+                if (!roundTrip.As<byte[]>().AsSpan().SequenceEqual(databyte)) throw new Exception("byte[] conversion");
             long[] datalong = { -42, long.MaxValue };
             CheckView(Variant.From(datalong), datalong);
+            using (var roundTrip = Variant.From(datalong))
+                if (!roundTrip.As<long[]>().AsSpan().SequenceEqual(datalong)) throw new Exception("long[] conversion");
             float[] datafloat = { 1, 2 };
             CheckView(Variant.From(datafloat), datafloat);
+            using (var roundTrip = Variant.From(datafloat))
+                if (!roundTrip.As<float[]>().AsSpan().SequenceEqual(datafloat)) throw new Exception("float[] conversion");
             double[] datadouble = { 3, -4 };
             CheckView(Variant.From(datadouble), datadouble);
+            using (var roundTrip = Variant.From(datadouble))
+                if (!roundTrip.As<double[]>().AsSpan().SequenceEqual(datadouble)) throw new Exception("double[] conversion");
             Vector2[] dataVector2 = { Vector2.Zero, Vector2.One };
             CheckView(Variant.From(dataVector2), dataVector2);
+            using (var roundTrip = Variant.From(dataVector2))
+                if (!roundTrip.As<Vector2[]>().AsSpan().SequenceEqual(dataVector2)) throw new Exception("Vector2[] conversion");
             Vector3[] dataVector3 = { Vector3.One, Vector3.Zero };
             CheckView(Variant.From(dataVector3), dataVector3);
+            using (var roundTrip = Variant.From(dataVector3))
+                if (!roundTrip.As<Vector3[]>().AsSpan().SequenceEqual(dataVector3)) throw new Exception("Vector3[] conversion");
             Vector4[] dataVector4 = { Vector4.One, Vector4.Zero };
             CheckView(Variant.From(dataVector4), dataVector4);
+            using (var roundTrip = Variant.From(dataVector4))
+                if (!roundTrip.As<Vector4[]>().AsSpan().SequenceEqual(dataVector4)) throw new Exception("Vector4[] conversion");
             Color[] dataColor = { Colors.Red, Colors.Green };
             CheckView(Variant.From(dataColor), dataColor);
+            using (var roundTrip = Variant.From(dataColor))
+                if (!roundTrip.As<Color[]>().AsSpan().SequenceEqual(dataColor)) throw new Exception("Color[] conversion");
             for (int repeat = 0; repeat < 3; repeat++)
             {
                 int visited = 0;

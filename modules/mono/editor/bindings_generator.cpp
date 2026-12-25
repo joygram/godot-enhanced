@@ -3541,7 +3541,7 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 			// MethodBind PtrCall
 			r_output << base_indent << C_CLASS_NATIVE_FUNCS ".godotsharp_method_bind_ptrcall("
 					 << CS_PARAM_METHODBIND ", " << (p_icall.is_static ? "IntPtr.Zero" : CS_PARAM_INSTANCE)
-					 << ", " << (p_icall.get_arguments_count() ? C_LOCAL_PTRCALL_ARGS : "null")
+					 << ", " << (p_icall.get_arguments_count() == 1 ? "&call_arg" : (p_icall.get_arguments_count() ? C_LOCAL_PTRCALL_ARGS : "null"))
 					 << ", " << (!ret_void ? "&" C_LOCAL_RET ");\n" : "null);\n");
 		}
 
@@ -3595,8 +3595,13 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 		} else {
 			r_output << c_in_statements.as_string();
 
-			r_output << INDENT2 "void** " C_LOCAL_PTRCALL_ARGS " = stackalloc void*["
-					 << argc_str << "] { " << c_args_var_content.as_string() << " };\n";
+			if (p_icall.get_arguments_count() == 1) {
+				// A single pointer local has the ptrcall layout without a dynamic stack allocation.
+				r_output << INDENT2 "void* call_arg = " << c_args_var_content.as_string() << ";\n";
+			} else {
+				r_output << INDENT2 "void** " C_LOCAL_PTRCALL_ARGS " = stackalloc void*["
+						 << argc_str << "] { " << c_args_var_content.as_string() << " };\n";
+			}
 
 			generate_call_and_return_stmts(INDENT2);
 		}

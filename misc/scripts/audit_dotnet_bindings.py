@@ -48,6 +48,10 @@ RULES = {
     "native_call": r"NativeFuncs\.godotsharp_\w+\(",
     "indexed_dictionary": r"\bgodotsharp_dictionary_key_value_pair_at\(",
     "constructor_scan": r"\.GetConstructors\(",
+    # Review ownership transfers separately from borrowed variants. A raw local may
+    # be intentional when ownership moves into an array slot or a native return.
+    "variant_owner_review": r"^(?:var|godot_variant) \w+ = VariantUtils\.CreateFrom\w*\(",
+    "variant_copy_review": r"^(?:var|godot_variant) \w+ = .+\.CopyNativeVariant\(",
     "temporary_variant": r"\b(?:Variant\.From|Variant\.CreateFrom)\(",
 }
 PATTERN = re.compile("|".join(f"(?P<{name}>{expr})" for name, expr in RULES.items()))
@@ -88,6 +92,8 @@ def generated():
             calls = re.findall(r"NativeFuncs\.godotsharp_method_bind_(ptrcall|call)\(", body)
             if len(calls) != 1 or "ThrowIfMethodUnavailable" not in body:
                 raise ValueError(f"Invalid native dispatch {name}")
+            if calls == ["ptrcall"] and name.startswith("godot_icall_1_") and "&call_arg," not in body:
+                raise ValueError(f"Single argument pointer missing in {name}")
             if calls == ["call"] and ("new IntPtr[" in body or "new godot_variant.movable[" in body):
                 raise ValueError(f"Unpooled argument buffer in {name}")
             bodies[group + "." + name] = (calls[0], body.count("ConvertSystemArrayToNative"),

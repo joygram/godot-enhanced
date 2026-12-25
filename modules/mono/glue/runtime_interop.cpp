@@ -48,6 +48,7 @@
 #include "core/object/method_bind.h"
 #include "core/os/os.h"
 #include "core/string/string_name.h"
+#include "core/variant/variant_op.h"
 #include "core/variant/variant_parser.h"
 
 #ifdef TOOLS_ENABLED
@@ -992,7 +993,12 @@ int32_t godotsharp_array_add(Array *p_self, const Variant *p_item) {
 }
 
 int32_t godotsharp_array_add_range(Array *p_self, const Array *p_collection) {
-	p_self->append_array(*p_collection);
+	if (p_self->is_empty() && !p_self->is_read_only() && p_self->is_same_typed(*p_collection)) {
+		// Array::assign shares the vector until either side writes.
+		p_self->assign(*p_collection);
+	} else {
+		p_self->append_array(*p_collection);
+	}
 	return p_self->size();
 }
 
@@ -1021,6 +1027,17 @@ int32_t godotsharp_array_binary_search(const Array *p_self, int32_t p_index, int
 	}
 
 	return ~lo;
+}
+
+void godotsharp_array_concat(const Array *p_left, const Array *p_right, Array *r_dest) {
+	// Preserve C# conversion rules for a typed left operand with a different right type.
+	if (p_left->is_typed() && !p_left->is_same_typed(*p_right)) {
+		memnew_placement(r_dest, Array(p_left->duplicate(false)));
+		r_dest->append_array(*p_right);
+		return;
+	}
+	memnew_placement(r_dest, Array);
+	OperatorEvaluatorAddArray::_add_arrays(*r_dest, *p_left, *p_right);
 }
 
 void godotsharp_array_duplicate(const Array *p_self, bool p_deep, Array *r_dest) {
@@ -1178,8 +1195,36 @@ void godotsharp_dictionary_key_value_pair_at(const Dictionary *p_self, int32_t p
 	memnew_placement(r_value, Variant(p_self->get_value_at_index(p_index)));
 }
 
-void godotsharp_dictionary_add(Dictionary *p_self, const Variant *p_key, const Variant *p_value) {
+// Follow Dictionary::keys() sizing and ConstIterator order, keeping each pair together.
+// No iterator or borrowed map entry escapes into managed code.
+bool godotsharp_dictionary_snapshot(const Dictionary *p_self, Array *r_pairs) {
+	memnew_placement(r_pairs, Array);
+	const int count = p_self->size();
+	ERR_FAIL_COND_V(count > INT32_MAX / 2, false);
+	ERR_FAIL_COND_V(r_pairs->resize(count * 2) != OK, false);
+
+	int index = 0;
+	for (const KeyValue<Variant, Variant> &entry : *p_self) {
+		(*r_pairs)[index++] = entry.key;
+		(*r_pairs)[index++] = entry.value;
+	}
+	return true;
+}
+
+bool godotsharp_dictionary_try_assign(Dictionary *p_self, const Dictionary *p_source) {
+	if (p_self->is_read_only() || !p_self->is_same_typed(*p_source)) {
+		return false;
+	}
+	p_self->assign(*p_source);
+	return true;
+}
+
+bool godotsharp_dictionary_try_add(Dictionary *p_self, const Variant *p_key, const Variant *p_value) {
+	if (p_self->has(*p_key)) {
+		return false;
+	}
 	p_self->operator[](*p_key) = *p_value;
+	return true;
 }
 
 void godotsharp_dictionary_clear(Dictionary *p_self) {
@@ -1683,7 +1728,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_dictionary_values,
 	(void *)godotsharp_dictionary_count,
 	(void *)godotsharp_dictionary_key_value_pair_at,
-	(void *)godotsharp_dictionary_add,
+	(void *)godotsharp_dictionary_try_add,
 	(void *)godotsharp_dictionary_clear,
 	(void *)godotsharp_dictionary_contains_key,
 	(void *)godotsharp_dictionary_duplicate,
@@ -1743,6 +1788,9 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_object_to_string,
 	(void *)godotsharp_packed_string_array_new_writable,
 	(void *)godotsharp_internal_unmanaged_get_managed,
+	(void *)godotsharp_array_concat,
+	(void *)godotsharp_dictionary_snapshot,
+	(void *)godotsharp_dictionary_try_assign,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

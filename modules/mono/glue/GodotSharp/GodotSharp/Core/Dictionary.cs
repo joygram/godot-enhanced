@@ -174,18 +174,23 @@ namespace Godot.Collections
 
             private KeySnapshot(Array keys) => Keys = keys;
 
-            internal static KeySnapshot Rent(Dictionary source)
+            internal static KeySnapshot Rent(Dictionary source, bool includeValues)
             {
                 var snapshot = _spare;
                 _spare = null;
-                if (snapshot == null || !snapshot.Keys.NativeValue.DangerousSelfRef.IsAllocated)
-                    return new KeySnapshot((Array)source.Keys);
-
                 var self = (godot_dictionary)source.NativeValue;
-                NativeFuncs.godotsharp_dictionary_keys(ref self, out godot_array keys);
+                godot_array keys;
+                if (includeValues)
+                    keys = source.SnapshotPairs();
+                else
+                    NativeFuncs.godotsharp_dictionary_keys(ref self, out keys);
+                GC.KeepAlive(source);
+
+                if (snapshot == null || !snapshot.Keys.NativeValue.DangerousSelfRef.IsAllocated)
+                    return new KeySnapshot(Array.CreateTakingOwnershipOfDisposableValue(keys));
+
                 snapshot.Keys.NativeValue.DangerousSelfRef.Dispose();
                 snapshot.Keys.NativeValue = (godot_array.movable)keys;
-                GC.KeepAlive(source);
                 return snapshot;
             }
 
@@ -208,11 +213,14 @@ namespace Godot.Collections
             private KeySnapshot? _snapshot;
             private readonly long _generation;
             private readonly int _count;
+            internal readonly bool HasValues;
             private int _index;
 
             internal KeyCursor(Dictionary source)
             {
-                _snapshot = KeySnapshot.Rent(source);
+                // Only frozen dictionaries can reuse values between MoveNext calls.
+                HasValues = source.IsReadOnly;
+                _snapshot = KeySnapshot.Rent(source, HasValues);
                 _generation = _snapshot.Generation;
                 _count = _snapshot.Keys.Count;
                 _index = 0;
@@ -228,7 +236,7 @@ namespace Godot.Collections
                     return false;
                 }
                 keys = _snapshot.Keys;
-                _index++;
+                _index += HasValues ? 2 : 1;
                 return true;
             }
 
@@ -295,11 +303,9 @@ namespace Godot.Collections
             var variantKey = (godot_variant)key.NativeVar;
             var self = (godot_dictionary)NativeValue;
 
-            if (NativeFuncs.godotsharp_dictionary_contains_key(ref self, variantKey).ToBool())
-                throw new ArgumentException("An element with the same key already exists.", nameof(key));
-
             godot_variant variantValue = (godot_variant)value.NativeVar;
-            NativeFuncs.godotsharp_dictionary_add(ref self, variantKey, variantValue);
+            if (!NativeFuncs.godotsharp_dictionary_try_add(ref self, variantKey, variantValue).ToBool())
+                throw new ArgumentException("An element with the same key already exists.", nameof(key));
         }
 
         void ICollection<KeyValuePair<Variant, Variant>>.Add(KeyValuePair<Variant, Variant> item)
@@ -473,8 +479,35 @@ namespace Godot.Collections
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
 
-            foreach (var pair in this)
-                array[arrayIndex++] = pair;
+            CopyPairs(array, arrayIndex, count);
+        }
+
+        private godot_array SnapshotPairs()
+        {
+            bool ok = NativeFuncs.godotsharp_dictionary_snapshot((godot_dictionary)NativeValue, out var pairs).ToBool();
+            GC.KeepAlive(this);
+            if (!ok)
+            {
+                pairs.Dispose();
+                throw new InvalidOperationException("Unable to snapshot dictionary entries.");
+            }
+            return pairs;
+        }
+
+        internal unsafe void CopyPairs<[MustBeVariant] TKey, [MustBeVariant] TValue>(
+            KeyValuePair<TKey, TValue>[] destination, int offset, int count)
+        {
+            if (count == 0)
+                return;
+
+            using var pairs = SnapshotPairs();
+            if (pairs.Size != checked(count * 2))
+                throw new InvalidOperationException("Dictionary changed while copying.");
+
+            var data = pairs.Elements;
+            for (int i = 0; i < count; i++)
+                destination[offset + i] = new(VariantUtils.ConvertTo<TKey>(data[2 * i]),
+                    VariantUtils.ConvertTo<TValue>(data[2 * i + 1]));
         }
 
         // IEnumerable
@@ -510,6 +543,11 @@ namespace Godot.Collections
             {
                 while (_cursor.Next(out var keys, out int index))
                 {
+                    if (_cursor.HasValues)
+                    {
+                        Current = new(keys[index], keys[index + 1]);
+                        return true;
+                    }
                     Variant key = keys[index];
                     if (_owner.TryGetValue(key, out var value))
                     {
@@ -649,6 +687,19 @@ namespace Godot.Collections
 
             _underlyingDict = new Dictionary();
             SetTypedForUnderlyingDictionary();
+
+            // A typed wrapper may wrap an untyped dictionary. Let Godot validate the
+            // native types before bypassing the managed conversion for each entry.
+            if (dictionary is Dictionary<TKey, TValue> source)
+            {
+                var self = (godot_dictionary)_underlyingDict.NativeValue;
+                bool copied = NativeFuncs.godotsharp_dictionary_try_assign(ref self,
+                    (godot_dictionary)source._underlyingDict.NativeValue).ToBool();
+                GC.KeepAlive(source);
+                GC.KeepAlive(this);
+                if (copied)
+                    return;
+            }
 
             foreach (KeyValuePair<TKey, TValue> entry in dictionary)
                 Add(entry.Key, entry.Value);
@@ -845,11 +896,9 @@ namespace Godot.Collections
             using var variantKey = VariantUtils.CreateFrom(key);
             var self = (godot_dictionary)_underlyingDict.NativeValue;
 
-            if (NativeFuncs.godotsharp_dictionary_contains_key(ref self, variantKey).ToBool())
-                throw new ArgumentException("An element with the same key already exists.", nameof(key));
-
             using var variantValue = VariantUtils.CreateFrom(value);
-            NativeFuncs.godotsharp_dictionary_add(ref self, variantKey, variantValue);
+            if (!NativeFuncs.godotsharp_dictionary_try_add(ref self, variantKey, variantValue).ToBool())
+                throw new ArgumentException("An element with the same key already exists.", nameof(key));
         }
 
         /// <summary>
@@ -984,8 +1033,7 @@ namespace Godot.Collections
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
 
-            foreach (var pair in this)
-                array[arrayIndex++] = pair;
+            _underlyingDict.CopyPairs(array, arrayIndex, count);
         }
 
         bool ICollection<KeyValuePair<TKey, TValue>>.Remove(KeyValuePair<TKey, TValue> item)
@@ -1046,6 +1094,14 @@ namespace Godot.Collections
             {
                 while (_cursor.Next(out var keys, out int index))
                 {
+                    if (_cursor.HasValues)
+                    {
+                        keys.GetVariantBorrowElementAt(index, out var key);
+                        keys.GetVariantBorrowElementAt(index + 1, out var value);
+                        Current = new(VariantUtils.ConvertTo<TKey>(key), VariantUtils.ConvertTo<TValue>(value));
+                        GC.KeepAlive(keys);
+                        return true;
+                    }
                     if (_owner.TryReadPair(keys, index, out var pair))
                     {
                         Current = pair;

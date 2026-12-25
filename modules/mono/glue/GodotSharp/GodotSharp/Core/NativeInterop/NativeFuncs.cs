@@ -478,7 +478,7 @@ namespace Godot.NativeInterop
         public static partial void godotsharp_dictionary_key_value_pair_at(scoped ref godot_dictionary p_self, int p_index,
             out godot_variant r_key, out godot_variant r_value);
 
-        public static partial void godotsharp_dictionary_add(ref godot_dictionary p_self, in godot_variant p_key,
+        public static partial godot_bool godotsharp_dictionary_try_add(ref godot_dictionary p_self, in godot_variant p_key,
             in godot_variant p_value);
 
         public static partial void godotsharp_dictionary_clear(ref godot_dictionary p_self);
@@ -633,5 +633,14 @@ namespace Godot.NativeInterop
 
         internal static partial IntPtr godotsharp_internal_unmanaged_get_managed(IntPtr p_unmanaged,
             out godot_bool r_has_cs_script_instance);
+
+        internal static partial void godotsharp_array_concat(scoped in godot_array p_left,
+            scoped in godot_array p_right, out godot_array r_dest);
+
+        internal static partial godot_bool godotsharp_dictionary_snapshot(scoped in godot_dictionary p_self,
+            out godot_array r_pairs);
+
+        internal static partial godot_bool godotsharp_dictionary_try_assign(scoped ref godot_dictionary p_self,
+            scoped in godot_dictionary p_source);
     }
 }
