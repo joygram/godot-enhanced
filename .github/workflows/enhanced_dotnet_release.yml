@@ -180,7 +180,7 @@ jobs:
           pip install scons zstandard
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget
       - name: Build web template
-        run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags="-sMALLOC=mimalloc ${{ matrix.target == 'template_debug' && '--profiling-funcs' || '--emit-symbol-map' }}"
+        run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags=-sMALLOC=mimalloc
       # Crash stacks: debug templates carry function names, release templates get a separate name table
       - name: Function name table
         if: matrix.target == 'template_release'

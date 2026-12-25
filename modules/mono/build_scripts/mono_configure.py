@@ -85,6 +85,9 @@ def configure(env, env_mono):
         check_web_managed_callbacks(module_dir, get_runtime_pack_project_path)
         check_web_struct_returns(module_dir)
 
+        # Crash stacks need function names: debug templates carry them, release templates get a separate name table.
+        env.Append(LINKFLAGS=["--profiling-funcs" if env.debug_features else "--emit-symbol-map"])
+
         mono_runtime_copy_path = os.path.join(get_runtime_pack_project_path, "bin", "mono_runtime")
         try:
             shutil.rmtree(mono_runtime_copy_path)

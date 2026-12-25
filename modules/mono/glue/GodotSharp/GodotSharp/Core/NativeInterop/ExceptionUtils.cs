@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -113,15 +115,41 @@ namespace Godot.NativeInterop
                 {
                     SendToScriptDebugger(e);
                 }
-                else
+                else if (CountRepeats(e) is var times && times == 1)
                 {
                     GD.PushError(e.ToString());
+                }
+                else if (IsPowerOfTen(times))
+                {
+                    GD.PushError($"{e.GetType().FullName}: {e.Message} (repeated {times} times, first report has the stack trace)");
                 }
             }
             catch (Exception unexpected)
             {
                 OnExceptionLoggerException(unexpected, e);
             }
+        }
+
+        // Keyed by text: a reflection object of a project assembly would keep the assembly from unloading.
+        private static readonly ConcurrentDictionary<string, int> _repeats = new();
+
+        /// <summary>
+        /// A method that throws every frame would otherwise print a full stack trace every frame,
+        /// which slows the game down more than the failure itself.
+        /// </summary>
+        private static int CountRepeats(Exception e)
+        {
+            StackFrame? thrownAt = new StackTrace(e, fNeedFileInfo: false).GetFrame(0);
+            MethodBase? method = thrownAt?.GetMethod();
+            string key = $"{e.GetType().FullName}|{method?.DeclaringType?.FullName}|{method}|{thrownAt?.GetILOffset()}";
+            return _repeats.AddOrUpdate(key, 1, static (_, count) => count + 1);
+        }
+
+        private static bool IsPowerOfTen(int value)
+        {
+            while (value >= 10 && value % 10 == 0)
+                value /= 10;
+            return value == 1;
         }
 
         public static void LogUnhandledException(Exception e)
