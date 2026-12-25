@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
+using Godot.NativeInterop;
 
 namespace Godot
 {
@@ -26,14 +27,16 @@ namespace Godot
                 try
                 {
                     d(st);
-                }
-                finally
-                {
                     source.SetResult();
+                }
+                catch (Exception e)
+                {
+                    source.SetException(e);
                 }
             }, state));
 
-            source.Task.Wait();
+            // Rethrows on the calling thread, which would otherwise continue as if the call had succeeded.
+            source.Task.GetAwaiter().GetResult();
         }
 
         public override void Post(SendOrPostCallback d, object state)
@@ -48,7 +51,15 @@ namespace Godot
         {
             while (_queue.TryTake(out var workItem))
             {
-                workItem.Callback(workItem.State);
+                // One failing continuation (such as an 'async void' method) must not hold back the others.
+                try
+                {
+                    workItem.Callback(workItem.State);
+                }
+                catch (Exception e)
+                {
+                    ExceptionUtils.LogException(e);
+                }
             }
         }
 
