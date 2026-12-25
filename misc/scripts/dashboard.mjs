@@ -1,25 +1,16 @@
 // 빌드 러너 대시보드 (로컬): 에이전트별 상태, 진행 단계, 실시간 로그, 작업 이력
 // 실행: node misc/scripts/dashboard.mjs  → http://127.0.0.1:8791
-// 러너 목록·토큰: ~/.config/godot-enhanced/agents.json (IP 키는 같은 토큰의 이름 키와 합침). 토큰은 브라우저로 안 보냄
+// The dashboard and build dispatcher use the same registry. Never return credentials to the browser.
 import { createServer } from "node:http";
-import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
+import { agentRegistry } from "./agent_registry.mjs";
 
 const port = Number(process.env.DASHBOARD_PORT || 8791);
-const agentPort = Number(process.env.BUILD_AGENT_PORT || 8790);
-const agentsFile = join(homedir(), ".config", "godot-enhanced", "agents.json");
 const loadAgents = () => {
-	const all = existsSync(agentsFile) ? JSON.parse(readFileSync(agentsFile, "utf8")) : {};
-	const byToken = new Map();
-	for (const [host, token] of Object.entries(all)) {
-		const isIp = /^\d+\.\d+\.\d+\.\d+$/.test(host);
-		if (!byToken.has(token) || (!isIp && /^\d/.test(byToken.get(token)))) byToken.set(token, host);
-	}
-	return [...byToken].map(([token, host]) => ({ host, token }));
+	const registry = agentRegistry();
+	return registry.list().map(({ alias, address, token }) => ({ host: alias, address, token, port: registry.port }));
 };
 const call = async (a, path, opts = {}) => {
-	const r = await fetch(`http://${a.host}:${agentPort}${path}`, { ...opts, headers: { Authorization: `Bearer ${a.token}` }, signal: AbortSignal.timeout(4000) });
+	const r = await fetch(`http://${a.address}:${a.port}${path}`, { ...opts, headers: { Authorization: `Bearer ${a.token}` }, signal: AbortSignal.timeout(4000) });
 	return r;
 };
 
@@ -27,7 +18,7 @@ async function state() {
 	return Promise.all(loadAgents().map(async (a) => {
 		try {
 			const info = await call(a, "/info").then((r) => (r.ok ? r.json() : null)).catch(() => null);
-			const status = info ? (info.busy ? `busy ${info.job}` : "idle") : await call(a, "/status").then((r) => r.text());
+			const status = info ? (info.busy ? `busy ${info.job}` : "idle") : await call(a, "/status").then(r => { if (!r.ok) throw Error("HTTP " + r.status); return r.text(); });
 			const jobs = await call(a, "/jobs?n=12").then((r) => (r.ok ? r.json() : [])).catch(() => []);
 			return { host: a.host, online: true, status, info, jobs, legacy: !info };
 		} catch (e) { return { host: a.host, online: false, error: String(e.cause?.code || e.name || e) }; }
@@ -59,10 +50,10 @@ const when=t=>t?new Date(t).toLocaleTimeString("ko-KR",{hour12:false}):"";const 
 const logs={};
 async function load(){const s=await (await fetch("/api/state")).json();document.getElementById("t").textContent="갱신 "+when(Date.now());
 const m=document.getElementById("m");for(const r of s){let c=document.getElementById("c-"+r.host);if(!c){c=document.createElement("section");c.className="card";c.id="c-"+r.host;m.append(c)}
-const busy=r.online&&r.status.startsWith("busy");const cur=(r.jobs||[]).find(j=>j.status==="running");const pick=sel[r.host]||cur?.job||(busy?r.status.split(" ")[1]:null)||r.jobs?.[0]?.job;
+const busy=r.online&&r.status.startsWith("busy");const external=busy&&r.status.startsWith("busy exec-");const cur=(r.jobs||[]).find(j=>j.status==="running");const pick=external?null:sel[r.host]||cur?.job||(busy?r.status.split(" ")[1]:null)||r.jobs?.[0]?.job;
 const job=(r.jobs||[]).find(j=>j.job===pick);const i=r.info;
-c.innerHTML=\`<div class="head"><span class="dot \${!r.online?"off":busy?"busy":"idle"}"></span><span class="host">\${esc(r.host)}</span>
-<span class="mut">\${!r.online?"연결 안 됨 ("+esc(r.error)+")":busy?"작업 중":"대기"}</span>\${busy?\`<button onclick="cancelJob('\${r.host}')">취소</button>\`:""}</div>
+c.innerHTML=\`<div class="head"><span class="dot \${!r.online?"off":busy?"busy":"idle"}"></span><span class="host">\${esc(i?.host || r.host)}</span>
+<span class="mut">\${!r.online?"연결 안 됨 ("+esc(r.error)+")":external?"외부 작업 실행 중":busy?"작업 중":"대기"}</span>\${busy&&!external?\`<button onclick="cancelJob('\${r.host}')">취소</button>\`:""}</div>
 \${i?\`<div class="meta"><span>\${esc(i.platform)}/\${esc(i.arch)}</span><span>CPU \${i.cpus}개 · 부하 \${i.load.map(x=>x.toFixed(1)).join(" ")}</span><span>메모리 \${i.mem_free_gb}/\${i.mem_total_gb}GB 여유</span><span>소스 \${esc(i.head)}</span><span>node \${esc(i.node)}</span></div>\`:""}
 \${r.legacy&&r.online?'<div class="warn">에이전트 갱신 전 (다음 작업 후 자동 재시작 → 단계·정보 표시)</div>':""}
 \${job?\`<div class="meta"><span class="b \${job.status}">\${esc(job.status)}</span><span>job \${job.job}</span><span>\${esc(job.sha?.slice(0,10)||"")}</span><span>\${esc(job.args||"(빌드 없음)")}</span><span>\${when(job.started)} · \${fmt((job.ended||Date.now())-job.started)}</span></div>

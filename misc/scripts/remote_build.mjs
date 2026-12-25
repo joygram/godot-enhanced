@@ -7,44 +7,34 @@
 //   {"<별칭>": {"host": "<주소>", "token": "<토큰>"}} 또는 {"<host>": "<토큰>"}. 없으면 BUILD_AGENT_TOKEN. 포트: BUILD_AGENT_PORT (기본 8790)
 // 산출물: bin/remote/<별칭>/
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { homedir } from "node:os";
+import { agentRegistry, envFile } from "./agent_registry.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const [host, ...rest] = process.argv.slice(2);
-// 에이전트 설정 (내부망 정보 = 커밋 금지): 저장소 .env → 환경 변수 → ~/.config/godot-enhanced/agents.json
-//   BUILD_AGENT_<별칭>_HOST=<주소>, BUILD_AGENT_<별칭>_TOKEN=<토큰>, BUILD_AGENT_PORT (예: .env.example)
-const envFile = join(root, ".env");
-if (existsSync(envFile)) for (const line of readFileSync(envFile, "utf8").split(/\r?\n/)) {
-	const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
-	if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
-}
+const registry = agentRegistry();
+const { port } = registry;
 if (host === "--pair") {
 	const { pairLinux } = await import("./pair_agent.mjs");
-	await pairLinux(envFile, rest[0], rest[1], process.env.BUILD_AGENT_PORT);
+	await pairLinux(envFile, rest[0], rest[1], port);
 	process.exit(process.exitCode ?? 0);
 }
-const key = host?.toUpperCase().replace(/[^A-Z0-9]/g, "_");
-const agentsFile = join(homedir(), ".config", "godot-enhanced", "agents.json");
-const agents = existsSync(agentsFile) ? JSON.parse(readFileSync(agentsFile, "utf8")) : {};
-const entry = agents[host];
-const token = process.env[`BUILD_AGENT_${key}_TOKEN`] || (typeof entry === "object" ? entry?.token : entry) || process.env.BUILD_AGENT_TOKEN;
-const address = process.env[`BUILD_AGENT_${key}_HOST`] || (typeof entry === "object" && entry?.host) || host;
+const { address, token } = registry.get(host || "");
 if (!host || rest.length === 0 || !token) {
 	// 예) ... linux platform=linuxbsd target=editor --test smoke-editor --release editor
 	console.error("사용: BUILD_AGENT_TOKEN=<토큰> node misc/scripts/remote_build.mjs <host> <scons 인자...> | --resume <job>");
 	process.exit(2);
 }
-const port = process.env.BUILD_AGENT_PORT || 8790;
 // 머신 순서 = 별칭 본체 → 예비 BUILD_AGENT_<별칭>_<이름>_HOST, _TOKEN (이름순). 앞 머신이 바쁘거나 꺼져 있으면 다음 머신
 const pinned = rest.includes("--pin");
 if (pinned) rest.splice(rest.indexOf("--pin"), 1);
 const machines = [{ alias: host, address, token }];
-for (const k of Object.keys(process.env).sort()) {
-	const spare = k.match(new RegExp(`^BUILD_AGENT_(${key}_\\w+)_HOST$`))?.[1];
-	if (!pinned && spare && process.env[k]) machines.push({ alias: spare.toLowerCase(), address: process.env[k], token: process.env[`BUILD_AGENT_${spare}_TOKEN`] || token });
+if (!pinned) for (const alias of registry.aliases) {
+	if (!alias.startsWith(host.toLowerCase() + "_")) continue;
+	const spare = registry.get(alias);
+	machines.push({ ...spare, token: spare.token || token });
 }
 for (const m of machines) { m.base = `http://${m.address}:${port}`; m.auth = { Authorization: `Bearer ${m.token}` }; }
 const ask = async (m, path) => {
