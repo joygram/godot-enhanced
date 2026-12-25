@@ -30,7 +30,7 @@
 
 ## Why Godot Enhanced?
 
-**New in 1.3.0 · Extract measured component specs, review CSS usage and verify text fit and tween samples across screens and languages.** Open GDX UI with **Ctrl + Shift + F12**. [Open the GDX UI manual](doc/gdx-ui.md#english)
+**GDX UI · Extract measured component specs, review CSS usage and verify text fit and tween samples across screens and languages.** Open GDX UI with **Ctrl + Shift + F12**. [Open the GDX UI manual](doc/gdx-ui.md#english)
 
 **Start with what makes Godot great.** Compose a game from reusable scenes and nodes. Write gameplay in GDScript or C#. Open the [engine source](BUILDING.md) and change how it works.
 
@@ -170,17 +170,19 @@ Four bands repeat independently around a fixed crest. The agent can show you bot
 
 ## Install
 
-[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0)
+**GE 1.5.0** ships Mono on .NET 11 with SQLite and four C# web templates. Choose Release for performance tests. Use the single-thread build for hosts without cross-origin isolation. Use the multithread build for workloads that can run in parallel. The SDK is `Godot.NET.Sdk/4.8.0-ge.1.5.0`. [Browser benchmarks and memory](patches/mono-1.5.0.csv) · [Runtime research](patches/dotnet-web-runtimes.md)
+
+[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.5.0)
 
 This guide follows `main`. [Build from source](BUILDING.md) for the latest UI tools. Release packages vary by version.
 
 Node.js 22+ · Desktop debug builds for gameplay control · Chrome or Edge for UI conversion
 
-> **Godot 4.8 stable · Editor, GDX and C# kit 1.3.0 · Web templates 1.2.0**
-> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.3.0)
+> **Godot 4.8 stable · Editor, GDX, web templates and C# kit 1.5.0**
+> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.5.0)
 
 - **For GDX on main** — clone the repository and follow the [toolchain guide](BUILDING.md). Run the following commands in the source directory. Installation adds the GDX command and agent skills.
-- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Enhanced 1.3.0 updated the editor and GDX. The installers reuse the 1.2.0 web templates. For C# projects, use the [1.3.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0). [Release policy](BUILDING.md#버전-기준)
+- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Use matching 1.5.0 editors and templates. For C# projects, use the [1.5.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.5.0). [Release policy](BUILDING.md#버전-기준)
 
 ```sh
 npm run doctor
@@ -195,7 +197,7 @@ For web exports, use `npm run local` to build and install the editor with all fo
 
 ## Export a web game
 
-All four variants are available in [Web templates 1.2.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0).
+All four variants are available in [Web templates 1.5.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0).
 
 Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes [SQLite](patches/sqlite-module.md).
 
@@ -210,7 +212,7 @@ Release labels describe each variant. The table shows the downloaded filename su
 
 ## 왜 Godot Enhanced인가?
 
-**1.3.0 신규 기능 · 실사용 부품 규격과 CSS 사용처를 추출하고 화면과 언어별로 글자 잘림과 트윈 재생을 검증해요.** 게임에서 **Ctrl + Shift + F12**로 GDX UI를 열어요. [GDX UI 사용 가이드](doc/gdx-ui.md#korean)
+**GDX UI · 실사용 부품 규격과 CSS 사용처를 추출하고 화면과 언어별로 글자 잘림과 트윈 재생을 검증해요.** 게임에서 **Ctrl + Shift + F12**로 GDX UI를 열어요. [GDX UI 사용 가이드](doc/gdx-ui.md#korean)
 
 **Godot의 매력은 작은 씬을 조립해 큰 게임을 만드는 자유에 있어요.** 노드와 씬을 재사용하고, GDScript나 C#으로 게임 규칙을 짜고, 필요하면 [엔진 소스](BUILDING.md)까지 직접 바꿀 수 있어요.
 
@@ -353,11 +355,13 @@ Left · HTML design　/　Right · Godot scene<br>
 
 ## 설치와 배포
 
-[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0)
+**GE 1.5.0**은 .NET 11 Mono, SQLite와 C# 웹 템플릿 4종을 제공해요. 성능은 Release로 측정하세요. 교차 출처 격리를 지원하지 않는 호스트에는 단일 스레드가 적합해요. 병렬 작업이 많은 게임은 멀티스레드로 비교하세요. SDK는 `Godot.NET.Sdk/4.8.0-ge.1.5.0`이에요. [브라우저 성능과 메모리 측정](patches/mono-1.5.0.csv) · [런타임 연구](patches/dotnet-web-runtimes.md)
 
-[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.3.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
+[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.5.0)
 
-최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. 1.3.0은 편집기와 GDX, C# 키트를 업데이트했어요. 설치 프로그램은 1.2.0 웹 템플릿을 재사용하고, C# 게임은 1.3.0 .NET 키트로 실행해요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
+[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.5.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
+
+최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. GE 1.5.0의 편집기, GDX, 웹 템플릿과 C# 키트는 같은 커밋에서 빌드했어요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
 
 [빌드 도구 설정](BUILDING.md)을 마친 뒤 저장소 루트에서 실행하세요. [플랫폼별 설치 프로그램](ENHANCED_HISTORY.md#installers)도 제공해요.
 
@@ -372,7 +376,7 @@ gdx --help
 
 ## 웹 내보내기
 
-[웹 템플릿 1.2.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0)에서 네 종류 모두 받을 수 있어요.
+[웹 템플릿 1.5.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.5.0)에서 네 종류 모두 받을 수 있어요.
 
 배포 페이지에서 기능과 스레드 방식을 고른 뒤, 아래 표의 파일명 끝부분으로 다운로드한 ZIP을 확인하세요.
 

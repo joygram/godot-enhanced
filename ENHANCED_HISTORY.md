@@ -2,7 +2,7 @@
 
 Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The [1.3.0 C# kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0) includes SQLite in its web templates.
 
-## 4.8.0-1.5.0 — unreleased
+## 4.8.0-1.5.0 — 2026-12-25
 
 - Guard deferred script documentation loading during headless editor shutdown. Assemble the signed macOS kit and upload web templates through the release coordinator.
 
