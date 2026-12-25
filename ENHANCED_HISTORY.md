@@ -4,6 +4,8 @@ Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stab
 
 ## 4.8.0-1.5.0 — unreleased
 
+- Guard deferred script documentation loading during headless editor shutdown. Assemble the signed macOS kit and upload web templates through the release coordinator.
+
 This release combines editor, web template and C# kit changes since the last common release, 4.8.0-1.2.0. The 1.3.1 draft and 1.4.0 development builds remain historical test inputs.
 
 - Editor and GDX include measured UI parts, motion and layout checks, CSS inspection and analyzed GDScript tree export with precise float constants.

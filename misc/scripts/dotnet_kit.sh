@@ -63,6 +63,14 @@ if [ "${INCLUDE_CORECLR:-0}" = 1 ]; then
         pairs+=("godot.web.template_debug.wasm32.nothreads.coreclr.zip:web_coreclr_nothreads_debug.zip")
     fi
 fi
+# The signed app can be built on a Mac that has no access to draft releases.
+# Send only the signed base to the coordinator, which supplies verified templates.
+base_only=0
+if [[ "$os" == macos && -n "${JOB_DIR:-}" && "${GE_SIGNED_BASE:-}" == 1 ]]; then
+    base_only=1
+    git rev-parse HEAD > "$d/kit-commit.txt"
+fi
+if [[ $base_only == 0 ]]; then
 for pair in "${pairs[@]}"; do
 	# 이 머신이 지금 커밋으로 만든 템플릿이 있으면 그것을 씀 (엔진 버전 문자열의 커밋 해시로 확인)
 	if [ -f "bin/${pair%%:*}" ] && unzip -p "bin/${pair%%:*}" godot.wasm | LC_ALL=C grep -a -c "$(git rev-parse HEAD)" >/dev/null; then
@@ -96,6 +104,7 @@ for template in Path(sys.argv[1]).glob("web_*.zip"):
         if props.findtext("PropertyGroup/GodotEnhancedIdentity") != sys.argv[2]:
             raise SystemExit(f"Wrong GE version in {template.name}")
 PY
+fi
 
 if [ "$os" = macos ]; then
 	app="$d/Godot.app"
@@ -113,6 +122,10 @@ else
 fi
 ls -la "$work/$name.zip"
 
+if [[ $base_only == 1 ]]; then
+    mv "$work/$name.zip" "$JOB_DIR/$name.base.zip"
+    exit 0
+fi
 if [ -z "${NO_UPLOAD:-}" ]; then
 	gh release view "$tag" -R "$repo" >/dev/null 2>&1 || gh release create "$tag" --draft -R "$repo" --target "$(git rev-parse HEAD)" \
 		--title "$(node misc/scripts/release_name.mjs dotnet-web title)" --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)" || true

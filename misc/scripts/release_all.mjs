@@ -31,7 +31,15 @@ const steps = {
 		["wasm32.zip", ["module_sqlite_enabled=yes"]], ["wasm32.nothreads.zip", ["module_sqlite_enabled=yes", "threads=no"]],
 		["wasm32.dlink.zip", ["dlink_enabled=yes"]], ["wasm32.nothreads.dlink.zip", ["dlink_enabled=yes", "threads=no"]],
 	].filter(([a]) => missing.includes(`godot.web.template_release.${a}`))
-		.map(([, v]) => remote("linux", "platform=web", "target=template_release", ...v, "--release", "web-template")).every(Boolean),
+		.every(([suffix, flags]) => {
+			const name = "godot.web.template_release." + suffix;
+			const file = join(root, "bin", "remote", "linux", name);
+			rmSync(file, {force:true});
+			if (!remote("linux", "--pin", "--commit", commit(), "platform=web", "target=template_release", ...flags, "--test", "web-template")) return false;
+			checkSource();
+			ensureDraft("web-template");
+			return existsSync(file) && spawnSync("gh", ["release","upload",tagOf.web,"-R",REPO,releaseAsset("web-template",file)], {stdio:"inherit"}).status === 0;
+		}),
 	csharp: async (missing) => {
 		const results = [];
 		// 머신별 편집기·glue 준비 → 빠진 템플릿 병렬 빌드 → 업로드 완료 후 키트 생성
@@ -46,7 +54,11 @@ const steps = {
 					"module_mono_enabled=yes", ...flags, "--test", "dotnet-glue"),
 				(host, [target, suffix]) => remoteTemplate(host, sha, target, suffix));
 			if (!linux || commit() !== sha) return false;
-			if (lin) results.push(remoteKit(linux, "linux-x86_64", "--pin", "--commit", sha, "--test", "dotnet-kit"));
+			if (lin) {
+				const kitHost = process.env.GE_LINUX_KIT_WORKER || linux;
+				if (kitHost !== linux && !await runPinned(kitHost, sha, "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
+				results.push(remoteKit(kitHost, "linux-x86_64", "--pin", "--commit", sha, "--test", "dotnet-kit"));
+			}
 		}
 		if (results.includes(false)) return false;
 		// mac: C# 편집기 arm64 → 키트
@@ -91,7 +103,15 @@ function ensureDraft(kind) {
 function remoteKit(host, platform, ...args) {
 	const file = join(root, "bin", "remote", host, `godot-${version}-enhanced.dotnet-web.${platform}.zip`);
 	rmSync(file, { force: true });
+	const base = file.replace(/\.zip$/, ".base.zip");
+	rmSync(base, { force: true });
 	if (!remote(host, ...args)) return false;
+	checkSource();
+	if (platform === "macos-arm64") {
+		if (!existsSync(base)) return false;
+		if (spawnSync("python", ["misc/scripts/complete_macos_kit.py", base, file, tagOf.csharp, sha], {cwd:root, stdio:"inherit"}).status !== 0) return false;
+		checkSource();
+	}
 	if (!existsSync(file)) return true;
 	console.log(`[release-all] ${host} 가 돌려준 키트를 이 PC 에서 올림`);
 	return spawnSync("gh", ["release", "upload", tagOf.csharp, "-R", REPO, releaseAsset("dotnet-web", file), "--clobber"], { stdio: "inherit" }).status === 0;
