@@ -330,22 +330,23 @@ namespace Godot
         internal static bool TryDeserializeDelegate(Collections.Array serializedData,
             [MaybeNullWhen(false)] out Delegate @delegate)
         {
-            return TryRestoreList(serializedData, 0, out @delegate);
+            Assembly[]? assemblies = null;
+            return TryRestoreList(serializedData, 0, ref assemblies, out @delegate);
         }
 
-        private static bool TryRestoreElement(in Variant element, int depth, [MaybeNullWhen(false)] out Delegate callback)
+        private static bool TryRestoreElement(in Variant element, int depth, ref Assembly[]? assemblies, [MaybeNullWhen(false)] out Delegate callback)
         {
             callback = null;
             if (element.VariantType == Variant.Type.PackedByteArray)
-                return TryDeserializeSingleDelegate(element.AsByteArray(), out callback);
+                return TryDeserializeSingleDelegate(element.AsByteArray(), assemblies ??= AppDomain.CurrentDomain.GetAssemblies(), out callback);
             // Multicast delegates are flattened by the writer. Bound recursion for cyclic arrays.
             if (element.VariantType != Variant.Type.Array || depth >= 32)
                 return false;
             using var nested = element.AsGodotArray();
-            return TryRestoreList(nested, depth + 1, out callback);
+            return TryRestoreList(nested, depth + 1, ref assemblies, out callback);
         }
 
-        private static bool TryRestoreList(Collections.Array serializedData, int depth,
+        private static bool TryRestoreList(Collections.Array serializedData, int depth, ref Assembly[]? assemblies,
             [MaybeNullWhen(false)] out Delegate @delegate)
         {
             @delegate = null;
@@ -353,7 +354,7 @@ namespace Godot
             if (length == 1)
             {
                 using var element = serializedData[0];
-                return TryRestoreElement(element, depth, out @delegate);
+                return TryRestoreElement(element, depth, ref assemblies, out @delegate);
             }
 
             using var buffer = new NativeCallBuffer<Delegate>(length, 0);
@@ -362,7 +363,7 @@ namespace Godot
             for (int i = 0; i < length; i++)
             {
                 using var element = serializedData[i];
-                if (TryRestoreElement(element, depth, out var callback))
+                if (TryRestoreElement(element, depth, ref assemblies, out var callback))
                     delegates[count++] = callback;
             }
 
@@ -374,17 +375,17 @@ namespace Godot
         }
 
         // Scope the assembly snapshot to one payload so a reload cannot reuse stale assemblies.
-        private sealed class CallbackReader(Stream input) : BinaryReader(input)
+        private sealed class CallbackReader(Stream input, Assembly[] assemblies) : BinaryReader(input)
         {
-            internal readonly Assembly[] Assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            internal readonly Assembly[] Assemblies = assemblies;
         }
 
-        private static bool TryDeserializeSingleDelegate(byte[] buffer, [MaybeNullWhen(false)] out Delegate @delegate)
+        private static bool TryDeserializeSingleDelegate(byte[] buffer, Assembly[] assemblies, [MaybeNullWhen(false)] out Delegate @delegate)
         {
             @delegate = null;
 
             using (var stream = new MemoryStream(buffer, writable: false))
-            using (var reader = new CallbackReader(stream))
+            using (var reader = new CallbackReader(stream, assemblies))
             {
                 var targetKind = (TargetKind)reader.ReadUInt64();
 
@@ -443,7 +444,9 @@ namespace Godot
 
                         int fieldCount = reader.ReadInt32();
 
-                        object recreatedTarget = Activator.CreateInstance(targetType)!;
+                        object recreatedTarget = ClosureConstructors.GetValue(targetType, static type =>
+                            ConstructorInvoker.Create(type.GetConstructor(Type.EmptyTypes)
+                                ?? throw new MissingMethodException(type.FullName, ".ctor"))).Invoke();
 
                         var fields = ClosureFields.GetValue(targetType,
                             static t => t.GetFields(BindingFlags.Instance | BindingFlags.Public));
@@ -483,6 +486,16 @@ namespace Godot
             }
         }
 
+        // Retain at most the last resolved method per declaring type. Never hold a
+        // caller-supplied Type[] or a static reference to a collectible script type.
+        private sealed class MethodSlot
+        {
+            internal volatile MethodInfo? Last;
+        }
+
+        private static readonly ConditionalWeakTable<Type, MethodSlot> MethodSlots = new();
+        private static readonly ConditionalWeakTable<Type, ConstructorInvoker> ClosureConstructors = new();
+
         private static bool TryDeserializeMethodInfo(CallbackReader reader,
             [MaybeNullWhen(false)] out MethodInfo methodInfo)
         {
@@ -503,22 +516,52 @@ namespace Godot
             int parametersCount = reader.ReadInt32();
             if ((uint)parametersCount > (reader.BaseStream.Length - reader.BaseStream.Position) / sizeof(int))
                 return false;
-            var parameterTypes = parametersCount == 0 ? Type.EmptyTypes : new Type[parametersCount];
+            var slot = MethodSlots.GetValue(declaringType, static _ => new MethodSlot());
+            var previous = slot.Last;
+            ParameterInfo[]? cached = null;
+            if (previous != null && previous.Name == methodName && previous.ReturnType == returnType &&
+                flags == ((previous.IsPublic ? BindingFlags.Public : BindingFlags.NonPublic) |
+                          (previous.IsStatic ? BindingFlags.Static : BindingFlags.Instance)))
+            {
+                var parameters = CallbackParameters.GetValue(previous, static m => m.GetParameters());
+                if (parameters.Length == parametersCount)
+                    cached = parameters;
+            }
 
+            Type[]? parameterTypes = null;
             for (int i = 0; i < parametersCount; i++)
             {
                 Type? parameterType = DeserializeType(reader);
                 if (parameterType == null)
                     return false;
+                if (parameterTypes == null)
+                {
+                    if (cached != null && cached[i].ParameterType == parameterType)
+                        continue;
+                    parameterTypes = new Type[parametersCount];
+                    for (int j = 0; j < i; j++)
+                        parameterTypes[j] = cached![j].ParameterType;
+                }
                 parameterTypes[i] = parameterType;
             }
 
+            if (cached != null && parameterTypes == null)
+            {
+                methodInfo = previous!;
+                return true;
+            }
+
+            parameterTypes ??= Type.EmptyTypes;
 #pragma warning disable REFL045 // These flags are insufficient to match any members
             // TODO: Suppressing invalid warning, remove when issue is fixed
             // https://github.com/DotNetAnalyzers/ReflectionAnalyzers/issues/209
             methodInfo = declaringType.GetMethod(methodName, flags, null, parameterTypes, null);
 #pragma warning restore REFL045
-            return methodInfo != null && methodInfo.ReturnType == returnType;
+            if (methodInfo == null || methodInfo.ReturnType != returnType)
+                return false;
+            if (methodInfo.DeclaringType == declaringType)
+                slot.Last = methodInfo;
+            return true;
         }
 
         private static Type? DeserializeType(CallbackReader reader)
@@ -675,6 +718,8 @@ namespace Godot
                         return VariantUtils.CreateFrom(vector2Array);
                     case Vector3[] vector3Array:
                         return VariantUtils.CreateFrom(vector3Array);
+                    case Vector4[] vector4Array:
+                        return VariantUtils.CreateFrom(vector4Array);
                     case Color[] colorArray:
                         return VariantUtils.CreateFrom(colorArray);
                     case StringName[] stringNameArray:
@@ -755,6 +800,7 @@ namespace Godot
                     [typeof(string[])] = (in godot_variant variant) => VariantUtils.ConvertTo<string[]>(variant),
                     [typeof(Vector2[])] = (in godot_variant variant) => VariantUtils.ConvertTo<Vector2[]>(variant),
                     [typeof(Vector3[])] = (in godot_variant variant) => VariantUtils.ConvertTo<Vector3[]>(variant),
+                    [typeof(Vector4[])] = (in godot_variant variant) => VariantUtils.ConvertTo<Vector4[]>(variant),
                     [typeof(Color[])] = (in godot_variant variant) => VariantUtils.ConvertTo<Color[]>(variant),
                     [typeof(StringName[])] =
                         (in godot_variant variant) => VariantUtils.ConvertTo<StringName[]>(variant),

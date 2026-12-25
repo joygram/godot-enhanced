@@ -10,6 +10,30 @@ public partial class NativeBindingProbe : SceneTree
     private delegate bool Restore(G.Array data, out Delegate callback);
     private static Func<int, int> Offset(int offset) => x => x + offset;
 
+    private static unsafe void CheckArgumentBuffers()
+    {
+        static void Read(object target, Godot.NativeInterop.NativeVariantPtrArgs args,
+            out Godot.NativeInterop.godot_variant result)
+        {
+            ((Action)target)();
+            int total = 0;
+            for (int i = 0; i < args.Count; i++)
+                total += Godot.NativeInterop.VariantUtils.ConvertToInt32(args[i]);
+            result = Godot.NativeInterop.VariantUtils.CreateFromInt(total);
+        }
+
+        var inner = Callable.CreateWithUnsafeTrampoline((Action)(() => { }), &Read);
+        var large = new Variant[65];
+        for (int i = 0; i < large.Length; i++) large[i] = i + 1;
+        var outer = Callable.CreateWithUnsafeTrampoline((Action)(() =>
+        {
+            if (inner.Call(large).AsInt32() != 2145) throw new Exception("Nested argument lease");
+        }), &Read);
+        foreach (int n in new[] { 0, 1, 15, 16, 17, 33, 65 })
+            if (outer.Call(large.AsSpan(0, n)).AsInt32() != n * (n + 1) / 2)
+                throw new Exception($"Argument buffer length {n}");
+    }
+
     private static void CheckRepeatedDispose()
     {
         static void Twice(IDisposable owner)
@@ -20,15 +44,22 @@ public partial class NativeBindingProbe : SceneTree
 
         Twice(new G.Array());
         Twice(new G.Dictionary());
+        using var sameName = new StringName("probe");
         Twice(new StringName("probe"));
+        if (sameName.ToString() != "probe") throw new Exception("Tracker identity");
         Twice(new NodePath("Root/Child"));
         Twice(new StringName());
         Twice(new NodePath());
         using var resource = new RefCounted();
         int initial = resource.GetReferenceCount();
         Variant value = resource;
+        _ = value.Obj;
         var alias = value;
         value.Dispose();
+        if (alias.VariantType != Variant.Type.Nil || alias.Obj != null)
+            throw new Exception("Stale Variant alias");
+        using var afterRelease = alias.CopyNativeVariant();
+        if (afterRelease.Type != Variant.Type.Nil) throw new Exception("Released native reference");
         alias.Dispose();
         value.Dispose();
         if (resource.GetReferenceCount() != initial) throw new Exception("Variant owner released incorrectly");
@@ -196,6 +227,14 @@ public partial class NativeBindingProbe : SceneTree
             Measure("indent", 10000, () => "abc\ndef".Indent(">").Length, 9);
             using var script = GD.Load<CSharpScript>("res://BindingTarget.cs");
 #if GE_FULL_AUDIT
+            using var probeSignal = new StringName("ProbeUpdated");
+            if (!script.HasScriptSignal(probeSignal)) throw new Exception("Missing signal metadata");
+            using (var withArgs = script.New(true, 256))
+            using (var created = (BindingTarget)withArgs.AsGodotObject())
+                if (created.Number != 256) throw new Exception("Constructor arguments");
+            using (var withArgs = script.New(false, -1))
+            using (var created = (BindingTarget)withArgs.AsGodotObject())
+                if (created.Number != -1) throw new Exception("Boolean constructor argument");
             var properties = script.GetScriptPropertyList();
             using (var lastName = new StringName("Extra95"))
             using (var lastValue = script.GetPropertyDefaultValue(lastName))
@@ -212,6 +251,28 @@ public partial class NativeBindingProbe : SceneTree
             using var instance = script.New(42);
             var target = (BindingTarget)instance.AsGodotObject();
 #if GE_FULL_AUDIT
+            using (var dynamicName = new StringName("custom_probe"))
+            using (var missingName = new StringName("missing_method"))
+            using (var fromMethod = target.Get(sumName))
+            using (var fromSignal = target.Get(probeSignal))
+            {
+                if (fromMethod.VariantType != Variant.Type.Callable || fromSignal.VariantType != Variant.Type.Signal ||
+                    !target.HasMethod(sumName) || target.HasMethod(missingName) ||
+                    target.GetMethodArgumentCount(sumName) != 12)
+                    throw new Exception("Member index resolution");
+                using (Variant input = "retained") target.Set(dynamicName, input);
+                using var output = target.Get(dynamicName);
+                if (output.AsString() != "retained") throw new Exception("Dynamic property ownership");
+            }
+            using (var objectArray = Variant.From(new GodotObject[] { target }))
+            using (var emptyPaths = Variant.From(System.Array.Empty<NodePath>()))
+            using (var nullPaths = Variant.From<NodePath[]>(null!))
+            {
+                if (objectArray.As<GodotObject[]>()[0] != target || emptyPaths.VariantType != Variant.Type.Array ||
+                    emptyPaths.As<NodePath[]>().Length != 0 || nullPaths.VariantType != Variant.Type.Nil)
+                    throw new Exception("Native reference array conversion");
+            }
+            CheckArgumentBuffers();
             CheckRepeatedDispose();
             CheckArrayOwnership();
             var left = new G.Array<string> { "first" };

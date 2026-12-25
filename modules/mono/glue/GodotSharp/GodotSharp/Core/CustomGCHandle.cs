@@ -29,6 +29,7 @@ public static class CustomGCHandle
     // to another assembly (e.g. Action, an awaiter, or an explicit valueType).
     private static readonly ConditionalWeakTable<AssemblyLoadContext, ContextHandles> Contexts = new();
     private static readonly Dictionary<GCHandle, ContextHandles> Owners = new();
+    private static volatile bool _hasOwners;
 
     private static ContextHandles GetOrRegister(AssemblyLoadContext alc)
     {
@@ -64,6 +65,7 @@ public static class CustomGCHandle
             state.Unloading = true;
             foreach (var handle in state.Values.Keys)
                 Owners.Remove(handle);
+            _hasOwners = Owners.Count != 0;
             state.Values.Clear();
             // Native owners still hold the weak tokens and release them exactly once.
         }
@@ -97,8 +99,18 @@ public static class CustomGCHandle
             var handle = GCHandle.Alloc(value, GCHandleType.Weak);
             if (!state.Unloading)
             {
-                state.Values.Add(handle, value);
-                Owners.Add(handle, state);
+                try
+                {
+                    state.Values.Add(handle, value);
+                    Owners.Add(handle, state);
+                    _hasOwners = true;
+                }
+                catch
+                {
+                    state.Values.Remove(handle);
+                    handle.Free();
+                    throw;
+                }
             }
             return handle;
         }
@@ -109,12 +121,15 @@ public static class CustomGCHandle
 
     public static void Free(GCHandle handle)
     {
-        if (AlcReloadCfg.IsAlcReloadingEnabled)
+        if (AlcReloadCfg.IsAlcReloadingEnabled && _hasOwners)
         {
             lock (Owners)
             {
                 if (Owners.Remove(handle, out var owner))
+                {
                     owner.Values.Remove(handle);
+                    _hasOwners = Owners.Count != 0;
+                }
             }
         }
 

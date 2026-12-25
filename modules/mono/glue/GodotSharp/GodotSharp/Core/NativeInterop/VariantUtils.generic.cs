@@ -35,7 +35,7 @@ public partial class VariantUtils
     // closed T instead of walking all packed-array types and IsAssignableFrom on each call.
     private enum ReferenceKind : byte
     {
-        Custom, Object,
+        Custom, Object, ObjectArray,
         String,
         ByteArray,
         IntArray,
@@ -63,6 +63,7 @@ public partial class VariantUtils
         private static ReferenceKind Resolve()
         {
             if (typeof(T) == typeof(string)) return ReferenceKind.String;
+            if (typeof(T) == typeof(GodotObject[])) return ReferenceKind.ObjectArray;
             if (typeof(T) == typeof(byte[])) return ReferenceKind.ByteArray;
             if (typeof(T) == typeof(int[])) return ReferenceKind.IntArray;
             if (typeof(T) == typeof(long[])) return ReferenceKind.LongArray;
@@ -106,6 +107,7 @@ public partial class VariantUtils
                 case ReferenceKind.NodePath: return CreateFromNodePath(UnsafeAs<NodePath>(from));
                 case ReferenceKind.Dictionary: return CreateFromDictionary(UnsafeAs<Godot.Collections.Dictionary>(from));
                 case ReferenceKind.Array: return CreateFromArray(UnsafeAs<Godot.Collections.Array>(from));
+                case ReferenceKind.ObjectArray: return CreateFromSystemArrayOfGodotObject(UnsafeAs<GodotObject[]>(from));
                 case ReferenceKind.Object: return CreateFromGodotObject(UnsafeAs<GodotObject>(from));
                 default: return GenericConversion<T>.ToVariant(from);
             }
@@ -134,6 +136,7 @@ public partial class VariantUtils
                 case ReferenceKind.NodePath: return UnsafeAsT(ConvertToNodePath(variant));
                 case ReferenceKind.Dictionary: return UnsafeAsT(ConvertToDictionary(variant));
                 case ReferenceKind.Array: return UnsafeAsT(ConvertToArray(variant));
+                case ReferenceKind.ObjectArray: return UnsafeAsT(ConvertToSystemArrayOfGodotObject<GodotObject>(variant));
                 case ReferenceKind.Object: return (T)(object)ConvertToGodotObject(variant);
                 default: return GenericConversion<T>.FromVariant(variant);
             }

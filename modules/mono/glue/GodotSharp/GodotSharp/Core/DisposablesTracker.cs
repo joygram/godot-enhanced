@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot.NativeInterop;
 
@@ -48,63 +48,32 @@ namespace Godot
             // like StringName, NodePath, Godot.Collections.Array/Dictionary, etc.
             // The Godot Object Dispose() method may need any of the later instances.
 
-            foreach (WeakReference<GodotObject> item in GodotObjectInstances.Keys)
-            {
-                if (item.TryGetTarget(out GodotObject? self))
-                    self.Dispose();
-            }
+            foreach (var entry in GodotObjectInstances)
+                entry.Key.Dispose();
 
-            foreach (WeakReference<IDisposable> item in OtherInstances.Keys)
-            {
-                if (item.TryGetTarget(out IDisposable? self))
-                    self.Dispose();
-            }
+            foreach (var entry in OtherInstances)
+                entry.Key.Dispose();
 
             if (isStdoutVerbose)
                 GD.Print("Unloading: Finished disposing tracked instances.");
         }
 
-        private static ConcurrentDictionary<WeakReference<GodotObject>, byte> GodotObjectInstances { get; } =
-            new();
+        // Compare by object identity, never by StringName/NodePath value. The shared marker
+        // has no reference to a key. A finalizer can run after its weak entry was removed.
+        private static readonly object Registered = new();
+        private static readonly ConditionalWeakTable<GodotObject, object> GodotObjectInstances = new();
+        private static readonly ConditionalWeakTable<IDisposable, object> OtherInstances = new();
 
-        private static ConcurrentDictionary<WeakReference<IDisposable>, byte> OtherInstances { get; } =
-            new();
+        internal static void RegisterGodotObject(GodotObject instance) =>
+            GodotObjectInstances.Add(instance, Registered);
 
-        public static WeakReference<GodotObject> RegisterGodotObject(GodotObject godotObject)
-        {
-            var weakReferenceToSelf = new WeakReference<GodotObject>(godotObject);
-            GodotObjectInstances.TryAdd(weakReferenceToSelf, 0);
-            return weakReferenceToSelf;
-        }
+        internal static void RegisterDisposable(IDisposable instance) =>
+            OtherInstances.Add(instance, Registered);
 
-        public static WeakReference<IDisposable> RegisterDisposable(IDisposable disposable)
-        {
-            var weakReferenceToSelf = new WeakReference<IDisposable>(disposable);
-            OtherInstances.TryAdd(weakReferenceToSelf, 0);
-            return weakReferenceToSelf;
-        }
+        internal static void UnregisterGodotObject(GodotObject instance) =>
+            GodotObjectInstances.Remove(instance);
 
-        public static void UnregisterGodotObject(GodotObject godotObject, WeakReference<GodotObject> weakReferenceToSelf)
-        {
-            if (!GodotObjectInstances.TryRemove(weakReferenceToSelf, out _))
-                throw new ArgumentException("Godot Object not registered.", nameof(weakReferenceToSelf));
-        }
-
-        // Null also denotes an incompletely constructed wrapper. Its finalizer must
-        // still release native storage if registration failed. Only this marker means done.
-        private static readonly WeakReference<IDisposable> Released = new(null!);
-
-        internal static bool TryBeginDispose(ref WeakReference<IDisposable>? registration,
-            out WeakReference<IDisposable>? token)
-        {
-            token = System.Threading.Interlocked.Exchange(ref registration, Released);
-            return !ReferenceEquals(token, Released);
-        }
-
-        public static void UnregisterDisposable(WeakReference<IDisposable> weakReference)
-        {
-            if (!OtherInstances.TryRemove(weakReference, out _))
-                throw new ArgumentException("Disposable not registered.", nameof(weakReference));
-        }
+        internal static void UnregisterDisposable(IDisposable instance) =>
+            OtherInstances.Remove(instance);
     }
 }

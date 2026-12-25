@@ -247,43 +247,40 @@ namespace Godot.NativeInterop
             return CreateFromPackedColorArray(nativePackedArray);
         }
 
-        public static godot_variant CreateFromSystemArrayOfStringName(scoped Span<StringName> from)
+        // This untyped array is local to one conversion. New slots are Nil and take
+        // ownership of each converted value. Dispose also unwinds partially filled arrays.
+        private static unsafe godot_variant CreateNativeArray<[MustBeVariant] T>(scoped ReadOnlySpan<T> source)
         {
-#pragma warning disable CA2265 // Comparing a span to 'null' might be redundant.
-            if (from == null)
-                return default;
-#pragma warning restore CA2265
-            using var fromGodot = new Collections.Array(from);
-            return CreateFromArray((godot_array)fromGodot.NativeValue);
+            NativeFuncs.godotsharp_array_new(out var array);
+            try
+            {
+                if (!source.IsEmpty)
+                {
+                    if (NativeFuncs.godotsharp_array_resize(ref array, source.Length) != Error.Ok)
+                        throw new OutOfMemoryException();
+                    var items = NativeFuncs.godotsharp_array_ptrw(ref array);
+                    for (int i = 0; i < source.Length; i++)
+                        items[i] = CreateFrom(source[i]);
+                }
+                return CreateFromArray(array);
+            }
+            finally
+            {
+                array.Dispose();
+            }
         }
 
-        public static godot_variant CreateFromSystemArrayOfNodePath(scoped Span<NodePath> from)
-        {
-#pragma warning disable CA2265 // Comparing a span to 'null' might be redundant.
-            if (from == null)
-                return default;
-#pragma warning restore CA2265
-            using var fromGodot = new Collections.Array(from);
-            return CreateFromArray((godot_array)fromGodot.NativeValue);
-        }
+        public static godot_variant CreateFromSystemArrayOfStringName(scoped Span<StringName> from) =>
+            from == default ? default : CreateNativeArray<StringName>(from);
 
-        public static godot_variant CreateFromSystemArrayOfRid(scoped Span<Rid> from)
-        {
-#pragma warning disable CA2265 // Comparing a span to 'null' might be redundant.
-            if (from == null)
-                return default;
-#pragma warning restore CA2265
-            using var fromGodot = new Collections.Array(from);
-            return CreateFromArray((godot_array)fromGodot.NativeValue);
-        }
+        public static godot_variant CreateFromSystemArrayOfNodePath(scoped Span<NodePath> from) =>
+            from == default ? default : CreateNativeArray<NodePath>(from);
 
-        public static godot_variant CreateFromSystemArrayOfGodotObject(GodotObject[]? from)
-        {
-            if (from == null)
-                return default; // Nil
-            using var fromGodot = new Collections.Array(from);
-            return CreateFromArray((godot_array)fromGodot.NativeValue);
-        }
+        public static godot_variant CreateFromSystemArrayOfRid(scoped Span<Rid> from) =>
+            from == default ? default : CreateNativeArray<Rid>(from);
+
+        public static godot_variant CreateFromSystemArrayOfGodotObject(GodotObject[]? from) =>
+            from == null ? default : CreateNativeArray<GodotObject>(from);
 
         public static godot_variant CreateFromArray(scoped in godot_array from)
         {

@@ -33,7 +33,7 @@ def run(editor, *, correctness_only=False):
         )
         (project / "BindingCheck.csproj").write_text(
             f'<Project Sdk="Godot.NET.Sdk/{version}"><PropertyGroup><TargetFramework>net11.0</TargetFramework>'
-            '<EnableDynamicLoading>true</EnableDynamicLoading><DefineConstants>$(DefineConstants);GE_FULL_AUDIT</DefineConstants>'
+            '<AllowUnsafeBlocks>true</AllowUnsafeBlocks><EnableDynamicLoading>true</EnableDynamicLoading><DefineConstants>$(DefineConstants);GE_FULL_AUDIT</DefineConstants>'
             '</PropertyGroup><ItemGroup><EmbeddedResource Include="bindings.tsv" LogicalName="bindings.tsv"/>'
             '</ItemGroup></Project>'
         )
@@ -59,6 +59,11 @@ def run(editor, *, correctness_only=False):
         # Exercise both metadata callbacks above the 2 KiB stack limit.
         (project / "ExtraExports.cs").write_text(
             "using Godot; public partial class BindingTarget {\n"
+            + 'private Variant _stored;\n'
+            + 'public override bool _Set(StringName name, Variant value) { if (name.ToString() != "custom_probe") return false; _stored = value; return true; }\n'
+            + 'public override Variant _Get(StringName name) => name.ToString() == "custom_probe" ? _stored : default;\n'
+            + "[Signal] public delegate void ProbeUpdatedEventHandler(int number);\n"
+            + "public BindingTarget(bool enabled, int value) { Number = enabled ? value : -1; }\n"
             + "".join(f"[Export] public int Extra{i} {{ get; set; }} = {i};\n" for i in range(96))
             + "}\n"
         )

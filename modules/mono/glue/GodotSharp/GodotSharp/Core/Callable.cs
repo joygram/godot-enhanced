@@ -1,6 +1,5 @@
 using System;
 using System.Runtime.CompilerServices;
-using System.Runtime.InteropServices;
 using Godot.NativeInterop;
 
 namespace Godot
@@ -77,8 +76,6 @@ namespace Godot
             _trampoline = trampoline;
         }
 
-        private const int VarArgsSpanThreshold = 16;
-
         /// <inheritdoc cref="Call(ReadOnlySpan{Variant})"/>
         public Variant Call(params Variant[] args)
         {
@@ -95,19 +92,13 @@ namespace Godot
         {
             int argc = args.Length;
 
-            using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(argc, VarArgsSpanThreshold);
-            Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc godot_variant.movable[Math.Max(1, argc)] :
-                variantBuffer.Span;
-
-            using var pointerBuffer = new NativeCallBuffer<IntPtr>(argc, VarArgsSpanThreshold);
-            Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc IntPtr[Math.Max(1, argc)] :
-                pointerBuffer.Span;
-
-            fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
-            fixed (IntPtr* argsPtr = &MemoryMarshal.GetReference(argsSpan))
+            int words = NativeArgumentBuffer.WordCount(argc, argc);
+            using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);
+            Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;
+            fixed (long* buffer = storage)
             {
+                var varargs = (godot_variant*)buffer;
+                var argsPtr = (IntPtr*)(varargs + argc);
                 for (int i = 0; i < argc; i++)
                 {
                     varargs[i] = (godot_variant)args[i].NativeVar;
@@ -157,19 +148,13 @@ namespace Godot
 
             int argc = args.Length;
 
-            using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(argc, VarArgsSpanThreshold);
-            Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc godot_variant.movable[Math.Max(1, argc)] :
-                variantBuffer.Span;
-
-            using var pointerBuffer = new NativeCallBuffer<IntPtr>(argc, VarArgsSpanThreshold);
-            Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc IntPtr[Math.Max(1, argc)] :
-                pointerBuffer.Span;
-
-            fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
-            fixed (IntPtr* argsPtr = &MemoryMarshal.GetReference(argsSpan))
+            int words = NativeArgumentBuffer.WordCount(argc, argc);
+            using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);
+            Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;
+            fixed (long* buffer = storage)
             {
+                var varargs = (godot_variant*)buffer;
+                var argsPtr = (IntPtr*)(varargs + argc);
                 for (int i = 0; i < argc; i++)
                 {
                     varargs[i] = (godot_variant)args[i].NativeVar;

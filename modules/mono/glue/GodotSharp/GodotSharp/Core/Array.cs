@@ -30,7 +30,7 @@ namespace Godot.Collections
     {
         internal godot_array.movable NativeValue;
 
-        private WeakReference<IDisposable>? _weakReferenceToSelf;
+        private int _disposed;
 
         /// <summary>
         /// Constructs a new empty <see cref="Array"/>.
@@ -38,7 +38,7 @@ namespace Godot.Collections
         public Array()
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
         }
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace Godot.Collections
             ArgumentNullException.ThrowIfNull(array);
 
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
 
             AddRange<Variant>(array.AsSpan());
         }
@@ -84,7 +84,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<StringName> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
 
             AddRange<StringName>(span);
         }
@@ -103,7 +103,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<NodePath> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
 
             AddRange<NodePath>(span);
         }
@@ -122,7 +122,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<Rid> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
 
             AddRange<Rid>(span);
         }
@@ -141,7 +141,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<GodotObject> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
 
             AddRange<GodotObject>(span);
         }
@@ -151,7 +151,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)(nativeValueToOwn.IsAllocated ?
                 nativeValueToOwn :
                 NativeFuncs.godotsharp_array_new());
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
         }
 
         // Explicit name to make it very clear
@@ -174,15 +174,12 @@ namespace Godot.Collections
 
         public void Dispose(bool disposing)
         {
-            if (!DisposablesTracker.TryBeginDispose(ref _weakReferenceToSelf, out var token))
+            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
                 return;
 
             NativeValue.DangerousSelfRef.Dispose();
 
-            if (token != null)
-            {
-                DisposablesTracker.UnregisterDisposable(token);
-            }
+            DisposablesTracker.UnregisterDisposable(this);
         }
 
         /// <summary>

@@ -119,6 +119,22 @@ namespace Godot.Bridge
             private object? _first;
         }
 
+        // Only exact by-value parameters can use shared boxes. Never expose them to object or ref arguments.
+        private static class ConstructorValues
+        {
+            internal static readonly object True = true;
+            internal static readonly object False = false;
+            private static readonly object?[] SmallInts = new object?[257];
+
+            internal static object Box(int value)
+            {
+                uint index = unchecked((uint)value + 1);
+                if (index >= SmallInts.Length)
+                    return value;
+                return SmallInts[index] ??= value;
+            }
+        }
+
         // ConstructorInfo retains its declaring type. A weak key lets the editor unload
         // the entire script assembly and its constructor metadata together.
         private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, ParameterInfo[] Parameters)>>
@@ -164,6 +180,13 @@ namespace Godot.Bridge
 
                 var obj = (GodotObject)RuntimeHelpers.GetUninitializedObject(scriptType);
 
+                if (argCount == 0)
+                {
+                    obj.NativePtr = godotObject;
+                    binding.Constructor.Invoke(obj);
+                    return godot_bool.True;
+                }
+
                 var parameters = binding.Parameters;
                 int paramCount = parameters.Length;
 
@@ -173,16 +196,18 @@ namespace Godot.Bridge
 
                 for (int i = 0; i < paramCount; i++)
                 {
-                    invokeParams[i] = DelegateUtils.RuntimeTypeConversionHelper.ConvertToObjectOfType(
-                        *args[i], parameters[i].ParameterType);
+                    var type = parameters[i].ParameterType;
+                    if (type == typeof(int))
+                        invokeParams[i] = ConstructorValues.Box(VariantUtils.ConvertToInt32(*args[i]));
+                    else if (type == typeof(bool))
+                        invokeParams[i] = VariantUtils.ConvertToBool(*args[i]) ? ConstructorValues.True : ConstructorValues.False;
+                    else
+                        invokeParams[i] = DelegateUtils.RuntimeTypeConversionHelper.ConvertToObjectOfType(*args[i], type);
                 }
 
                 obj.NativePtr = godotObject;
 
-                if (paramCount == 0)
-                    binding.Constructor.Invoke(obj);
-                else
-                    binding.Constructor.Invoke(obj, invokeParams);
+                binding.Constructor.Invoke(obj, invokeParams);
 
                 return godot_bool.True;
             }
@@ -912,6 +937,47 @@ namespace Godot.Bridge
             return result;
         }
 
+        // Metadata never escapes to managed user code. Keep native temporaries on the stack
+        // and release each owned value after the container takes its own reference.
+        private static void SetMetadata(scoped in godot_dictionary destination, string key, godot_variant value)
+        {
+            using (value)
+            {
+                using var name = VariantUtils.CreateFromString(key);
+                var self = destination;
+                NativeFuncs.godotsharp_dictionary_set_value(ref self, name, value);
+            }
+        }
+
+        private static void AppendMetadata(scoped in godot_array destination, godot_variant value)
+        {
+            using (value)
+            {
+                var self = destination;
+                NativeFuncs.godotsharp_array_add(ref self, value);
+            }
+        }
+
+        private static godot_variant PropertyMetadata(in PropertyInfo property)
+        {
+            using var info = NativeFuncs.godotsharp_dictionary_new();
+            SetMetadata(info, "name", VariantUtils.CreateFromStringName(property.Name));
+            SetMetadata(info, "type", VariantUtils.CreateFromInt((int)property.Type));
+            SetMetadata(info, "usage", VariantUtils.CreateFromInt((int)property.Usage));
+            if (property.ClassName != null)
+                SetMetadata(info, "class_name", VariantUtils.CreateFromStringName(property.ClassName));
+            return VariantUtils.CreateFromDictionary(info);
+        }
+
+        private static godot_variant ArgumentMetadata(List<PropertyInfo>? arguments)
+        {
+            using var parameters = NativeFuncs.godotsharp_array_new();
+            if (arguments != null)
+                foreach (var argument in arguments)
+                    AppendMetadata(parameters, PropertyMetadata(argument));
+            return VariantUtils.CreateFromArray(parameters);
+        }
+
         [UnmanagedCallersOnly]
         internal static unsafe void UpdateScriptClassInfo(IntPtr scriptPtr, godot_csharp_type_info* outTypeInfo,
             godot_array* outMethodsDest, godot_dictionary* outRpcFunctionsDest, godot_dictionary* outEventSignalsDest,
@@ -927,129 +993,44 @@ namespace Godot.Bridge
 
                 Type native = GodotObject.InternalGetClassNativeBase(scriptType);
 
-                // Methods
-
-                using var methods = new Collections.Array();
-
-                if (scriptType != native)
+                using var methods = NativeFuncs.godotsharp_array_new();
+                if (scriptType != native && GetMethodListForType(scriptType) is { } methodList)
                 {
-                    var methodList = GetMethodListForType(scriptType);
-
-                    if (methodList != null)
+                    foreach (var method in methodList)
                     {
-                        foreach (var method in methodList)
-                        {
-                            using var methodInfo = new Collections.Dictionary();
-
-                            methodInfo.Add("name", method.Name);
-
-                            using var returnVal = new Collections.Dictionary()
-                            {
-                                { "name", method.ReturnVal.Name },
-                                { "type", (int)method.ReturnVal.Type },
-                                { "usage", (int)method.ReturnVal.Usage }
-                            };
-                            if (method.ReturnVal.ClassName != null)
-                            {
-                                returnVal["class_name"] = method.ReturnVal.ClassName;
-                            }
-
-                            methodInfo.Add("return_val", returnVal);
-
-                            using var methodParams = new Collections.Array();
-
-                            if (method.Arguments != null)
-                            {
-                                foreach (var param in method.Arguments)
-                                {
-                                    using var pinfo = new Collections.Dictionary()
-                                    {
-                                        { "name", param.Name },
-                                        { "type", (int)param.Type },
-                                        { "usage", (int)param.Usage }
-                                    };
-                                    if (param.ClassName != null)
-                                    {
-                                        pinfo["class_name"] = param.ClassName;
-                                    }
-
-                                    methodParams.Add(pinfo);
-                                }
-                            }
-
-                            methodInfo.Add("params", methodParams);
-
-                            methodInfo.Add("flags", (int)method.Flags);
-
-                            methods.Add(methodInfo);
-                        }
+                        using var info = NativeFuncs.godotsharp_dictionary_new();
+                        SetMetadata(info, "name", VariantUtils.CreateFromStringName(method.Name));
+                        SetMetadata(info, "return_val", PropertyMetadata(method.ReturnVal));
+                        SetMetadata(info, "params", ArgumentMetadata(method.Arguments));
+                        SetMetadata(info, "flags", VariantUtils.CreateFromInt((int)method.Flags));
+                        AppendMetadata(methods, VariantUtils.CreateFromDictionary(info));
                     }
                 }
 
-                *outMethodsDest = NativeFuncs.godotsharp_array_new_copy(
-                    (godot_array)methods.NativeValue);
-
-                // RPC functions
-
-                using var rpcFunctions = new Collections.Dictionary();
+                using var rpcFunctions = NativeFuncs.godotsharp_dictionary_new();
                 foreach (var (methodName, rpcAttr) in RpcMethods.GetValue(scriptType, CollectRpcMethods))
                 {
-                    using var rpcConfig = new Collections.Dictionary();
-                    rpcConfig["rpc_mode"] = (long)rpcAttr.Mode;
-                    rpcConfig["call_local"] = rpcAttr.CallLocal;
-                    rpcConfig["transfer_mode"] = (long)rpcAttr.TransferMode;
-                    rpcConfig["channel"] = rpcAttr.TransferChannel;
-                    rpcFunctions.Add(methodName, rpcConfig);
+                    using var config = NativeFuncs.godotsharp_dictionary_new();
+                    SetMetadata(config, "rpc_mode", VariantUtils.CreateFromInt((long)rpcAttr.Mode));
+                    SetMetadata(config, "call_local", VariantUtils.CreateFromBool(rpcAttr.CallLocal));
+                    SetMetadata(config, "transfer_mode", VariantUtils.CreateFromInt((long)rpcAttr.TransferMode));
+                    SetMetadata(config, "channel", VariantUtils.CreateFromInt(rpcAttr.TransferChannel));
+                    SetMetadata(rpcFunctions, methodName, VariantUtils.CreateFromDictionary(config));
                 }
 
-                *outRpcFunctionsDest = NativeFuncs.godotsharp_dictionary_new_copy(
-                    (godot_dictionary)rpcFunctions.NativeValue);
-
-                // Event signals
-
-                using var signals = new Collections.Dictionary();
-
-                if (scriptType != native)
+                using var signals = NativeFuncs.godotsharp_dictionary_new();
+                if (scriptType != native && GetSignalListForType(scriptType) is { } signalList)
                 {
-                    var signalList = GetSignalListForType(scriptType);
-
-                    if (signalList != null)
+                    var self = signals;
+                    foreach (var signal in signalList)
                     {
-                        foreach (var signal in signalList)
-                        {
-                            string signalName = signal.Name;
-
-                            if (signals.ContainsKey(signalName))
-                                continue;
-
-                            using var signalParams = new Collections.Array();
-
-                            if (signal.Arguments != null)
-                            {
-                                foreach (var param in signal.Arguments)
-                                {
-                                    using var pinfo = new Collections.Dictionary()
-                                    {
-                                        { "name", param.Name },
-                                        { "type", (int)param.Type },
-                                        { "usage", (int)param.Usage }
-                                    };
-                                    if (param.ClassName != null)
-                                    {
-                                        pinfo["class_name"] = param.ClassName;
-                                    }
-
-                                    signalParams.Add(pinfo);
-                                }
-                            }
-
-                            signals.Add(signalName, signalParams);
-                        }
+                        using var name = VariantUtils.CreateFromString(signal.Name);
+                        if (NativeFuncs.godotsharp_dictionary_contains_key(ref self, name).ToBool())
+                            continue;
+                        using var parameters = ArgumentMetadata(signal.Arguments);
+                        NativeFuncs.godotsharp_dictionary_set_value(ref self, name, parameters);
                     }
                 }
-
-                *outEventSignalsDest = NativeFuncs.godotsharp_dictionary_new_copy(
-                    (godot_dictionary)signals.NativeValue);
 
                 // Base script
 
@@ -1062,6 +1043,11 @@ namespace Godot.Bridge
                 {
                     *outBaseScript = default;
                 }
+
+                // Publish only after all managed callbacks succeeded.
+                *outMethodsDest = NativeFuncs.godotsharp_array_new_copy(methods);
+                *outRpcFunctionsDest = NativeFuncs.godotsharp_dictionary_new_copy(rpcFunctions);
+                *outEventSignalsDest = NativeFuncs.godotsharp_dictionary_new_copy(signals);
             }
             catch (Exception e)
             {
@@ -1240,7 +1226,7 @@ namespace Godot.Bridge
         {
             // Careful with padding...
             public godot_string_name Name; // Not owned
-            public godot_variant Value; // Not owned
+            public godot_variant Value; // Borrowed except for legacy conversions.
         }
 #pragma warning restore IDE1006
 
@@ -1332,33 +1318,11 @@ namespace Godot.Bridge
                 if (defaultValuesObj == null)
                     return;
 
-                Dictionary<StringName, Variant> defaultValues;
-
-                if (defaultValuesObj is Dictionary<StringName, object> defaultValuesLegacy)
-                {
-                    // We have to support this for some time, otherwise this could cause data loss for projects
-                    // built with previous releases. Ideally, we should remove this before Godot 4.0 stable.
-
-                    if (defaultValuesLegacy.Count <= 0)
-                        return;
-
-                    defaultValues = new();
-
-                    foreach (var pair in defaultValuesLegacy)
-                    {
-                        defaultValues[pair.Key] = Variant.CreateTakingOwnershipOfDisposableValue(
-                            DelegateUtils.RuntimeTypeConversionHelper.ConvertToVariant(pair.Value));
-                    }
-                }
-                else
-                {
-                    defaultValues = (Dictionary<StringName, Variant>)defaultValuesObj;
-                }
-
-                if (defaultValues.Count <= 0)
+                var legacy = defaultValuesObj as Dictionary<StringName, object>;
+                var current = defaultValuesObj as Dictionary<StringName, Variant>;
+                int length = legacy?.Count ?? current?.Count ?? 0;
+                if (length == 0)
                     return;
-
-                int length = defaultValues.Count;
 
                 int words = checked((length * sizeof(godotsharp_property_def_val_pair) + sizeof(long) - 1) / sizeof(long));
                 using var scratch = new NativeCallBuffer<long>(words, MetadataStackWords);
@@ -1366,25 +1330,39 @@ namespace Godot.Bridge
                 fixed (long* storage = buffer)
                 {
                     var interopDefaultValues = (godotsharp_property_def_val_pair*)storage;
-                    int i = 0;
-                    foreach (var defaultValuePair in defaultValues)
+                    int written = 0;
+                    try
                     {
-                        godotsharp_property_def_val_pair interopProperty = new()
+                        if (legacy != null)
                         {
-                            Name = (godot_string_name)defaultValuePair.Key.NativeValue, // Not owned
-                            Value = (godot_variant)defaultValuePair.Value.NativeVar // Not owned
-                        };
+                            foreach (var pair in legacy)
+                            {
+                                interopDefaultValues[written].Name = (godot_string_name)pair.Key.NativeValue;
+                                interopDefaultValues[written].Value =
+                                    DelegateUtils.RuntimeTypeConversionHelper.ConvertToVariant(pair.Value);
+                                written++;
+                            }
+                        }
+                        else
+                        {
+                            foreach (var pair in current!)
+                            {
+                                interopDefaultValues[written].Name = (godot_string_name)pair.Key.NativeValue;
+                                interopDefaultValues[written].Value = (godot_variant)pair.Value.NativeVar;
+                                written++;
+                            }
+                        }
 
-                        interopDefaultValues[i] = interopProperty;
-
-                        i++;
+                        addDefValFunc(scriptPtr, interopDefaultValues, written);
                     }
-
-                    addDefValFunc(scriptPtr, interopDefaultValues, length);
-
-                    // We're borrowing the native value of the StringName and Variant entries.
-                    // The dictionary needs to be kept alive until `addDefValFunc` returns.
-                    GC.KeepAlive(defaultValues);
+                    finally
+                    {
+                        // Legacy values were converted here. Current values belong to the caller.
+                        if (legacy != null)
+                            for (int i = 0; i < written; i++)
+                                interopDefaultValues[i].Value.Dispose();
+                        GC.KeepAlive(defaultValuesObj);
+                    }
                 }
             }
             catch (Exception e)

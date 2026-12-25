@@ -29,3 +29,16 @@ internal readonly ref struct NativeCallBuffer<T>
         }
     }
 }
+
+// Keep the Variant block and its pointer table in one aligned lease. Neither part
+// owns the borrowed values. The table follows the last Variant, including on wasm32.
+internal static class NativeArgumentBuffer
+{
+    internal const int StackWords = 64;
+
+    internal static unsafe int WordCount(int values, int pointers)
+    {
+        int bytes = checked(values * sizeof(godot_variant.movable) + pointers * sizeof(IntPtr));
+        return Math.Max(1, checked(bytes + sizeof(long) - 1) / sizeof(long));
+    }
+}

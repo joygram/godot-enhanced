@@ -51,12 +51,13 @@ public static class HandleLifetimeProbe
             handles[i] = CustomGCHandle.AllocStrong(callback);
         });
         RequireCollected(ReleaseForeignTarget(type));
-        for (int i = 0; i < handles.Length; i += 2)
+        // Disjoint native owners release their tokens while the context drops its strong roots.
+        Parallel.Invoke(context.Unload, () => Parallel.For(0, handles.Length / 2, i =>
         {
-            CustomGCHandle.Free(handles[i]);
-            handles[i] = default;
-        }
-        context.Unload();
+            int index = 2 * i;
+            CustomGCHandle.Free(handles[index]);
+            handles[index] = default;
+        }));
         if (!CustomGCHandle.IsAlcBeingUnloaded(context))
             throw new Exception("missing unload notification");
         handles[0] = CustomGCHandle.AllocStrong(callback);

@@ -255,7 +255,7 @@ namespace Godot.NativeInterop
 
         public static unsafe godot_string ConvertStringToNative(string? p_mono_string)
         {
-            if (p_mono_string == null)
+            if (string.IsNullOrEmpty(p_mono_string))
                 return new godot_string();
 
             fixed (char* methodChars = p_mono_string)
@@ -276,7 +276,7 @@ namespace Godot.NativeInterop
             if (size == 0)
                 return string.Empty;
             size -= 1; // zero at the end
-            int sizeInBytes = size * SizeOfChar32;
+            int sizeInBytes = checked(size * SizeOfChar32);
             return System.Text.Encoding.UTF32.GetString(bytes, sizeInBytes);
         }
 

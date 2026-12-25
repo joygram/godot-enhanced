@@ -12,7 +12,7 @@ namespace Godot
 {
     public partial class GodotObject : IDisposable
     {
-        private bool _disposed;
+        private int _disposed;
         private static readonly Type _cachedType = typeof(GodotObject);
 
         private static readonly ConditionalWeakTable<Type, Type> NativeBases = new();
@@ -27,8 +27,6 @@ namespace Godot
 
         internal IntPtr NativePtr;
         private bool _memoryOwn;
-
-        private WeakReference<GodotObject>? _weakReferenceToSelf;
 
         /// <summary>
         /// Constructs a new <see cref="GodotObject"/>.
@@ -75,7 +73,7 @@ namespace Godot
                     GetType(), cachedType);
             }
 
-            _weakReferenceToSelf = DisposablesTracker.RegisterGodotObject(this);
+            DisposablesTracker.RegisterGodotObject(this);
         }
 
         internal GodotObject(bool memoryOwn)
@@ -98,7 +96,7 @@ namespace Godot
             // NativePtr is assigned, that would result in UB or crashes when calling
             // native functions that receive the pointer, which can happen because the
             // debugger calls ToString() and tries to get the value of properties.
-            ObjectDisposedException.ThrowIf(instance._disposed || instance.NativePtr == IntPtr.Zero, instance);
+            ObjectDisposedException.ThrowIf(System.Threading.Volatile.Read(ref instance._disposed) != 0 || instance.NativePtr == IntPtr.Zero, instance);
 
             return instance.NativePtr;
         }
@@ -122,10 +120,8 @@ namespace Godot
         /// </summary>
         protected virtual void Dispose(bool disposing)
         {
-            if (_disposed)
+            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
                 return;
-
-            _disposed = true;
 
             if (NativePtr != IntPtr.Zero)
             {
@@ -153,10 +149,7 @@ namespace Godot
                 NativePtr = IntPtr.Zero;
             }
 
-            if (_weakReferenceToSelf != null)
-            {
-                DisposablesTracker.UnregisterGodotObject(this, _weakReferenceToSelf);
-            }
+            DisposablesTracker.UnregisterGodotObject(this);
         }
 
         /// <summary>

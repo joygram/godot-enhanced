@@ -11,20 +11,23 @@ namespace Godot;
 public partial struct Variant : IDisposable
 #pragma warning restore CA1001
 {
-    internal godot_variant.movable NativeVar;
+    // Struct copies share an owner. Never read a stale pointer from a disposed copy.
+    private godot_variant.movable _inline;
+    internal readonly godot_variant.movable NativeVar => _disposer is null ? _inline : _disposer.Value;
     private object? _obj;
     private Disposer? _disposer;
 
     private sealed class Disposer : IDisposable
     {
         private godot_variant.movable _native;
+        internal godot_variant.movable Value => _native;
 
-        private WeakReference<IDisposable>? _weakReferenceToSelf;
+        private int _disposed;
 
         public Disposer(in godot_variant.movable nativeVar)
         {
             _native = nativeVar;
-            _weakReferenceToSelf = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this);
         }
 
         ~Disposer()
@@ -40,21 +43,18 @@ public partial struct Variant : IDisposable
 
         private void Dispose(bool disposing)
         {
-            if (!DisposablesTracker.TryBeginDispose(ref _weakReferenceToSelf, out var token))
+            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
                 return;
 
             _native.DangerousSelfRef.Dispose();
 
-            if (token != null)
-            {
-                DisposablesTracker.UnregisterDisposable(token);
-            }
+            DisposablesTracker.UnregisterDisposable(this);
         }
     }
 
     private Variant(in godot_variant nativeVar)
     {
-        NativeVar = (godot_variant.movable)nativeVar;
+        _inline = default;
         _obj = null;
 
         switch (nativeVar.Type)
@@ -75,11 +75,12 @@ public partial struct Variant : IDisposable
             case Type.Quaternion:
             case Type.Color:
             case Type.Rid:
+                _inline = (godot_variant.movable)nativeVar;
                 _disposer = null;
                 break;
             default:
             {
-                _disposer = new Disposer(NativeVar);
+                _disposer = new Disposer((godot_variant.movable)nativeVar);
                 break;
             }
         }
@@ -104,17 +105,18 @@ public partial struct Variant : IDisposable
     public void Dispose()
     {
         _disposer?.Dispose();
-        NativeVar = default;
+        _disposer = null;
+        _inline = default;
         _obj = null;
     }
 
     // TODO: Consider renaming Variant.Type to VariantType and this property to Type. VariantType would also avoid ambiguity with System.Type.
-    public Type VariantType => NativeVar.DangerousSelfRef.Type;
+    public Type VariantType => ((godot_variant)NativeVar).Type;
 
     public override string ToString() => AsString();
 
     public object? Obj =>
-        _obj ??= NativeVar.DangerousSelfRef.Type switch
+        VariantType == Type.Nil ? null : _obj ??= VariantType switch
         {
             Type.Bool => AsBool(),
             Type.Int => AsInt64(),
@@ -156,7 +158,7 @@ public partial struct Variant : IDisposable
             Type.PackedColorArray => AsColorArray(),
             Type.Nil => null,
             Type.Max or _ =>
-                throw new InvalidOperationException($"Invalid Variant type: {NativeVar.DangerousSelfRef.Type}"),
+                throw new InvalidOperationException($"Invalid Variant type: {((godot_variant)NativeVar).Type}"),
         };
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -165,7 +167,7 @@ public partial struct Variant : IDisposable
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public T As<[MustBeVariant] T>() =>
-        VariantUtils.ConvertTo<T>(NativeVar.DangerousSelfRef);
+        VariantUtils.ConvertTo<T>((godot_variant)NativeVar);
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public bool AsBool() =>
