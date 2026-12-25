@@ -23,8 +23,6 @@ namespace GodotTools.Export
     {
         public override string _GetName() => "C#";
 
-        private const string WebCoreClr = "dotnet/web_use_coreclr";
-        private const string CompactCoreClr = "dotnet/web_coreclr12_referenced_only";
         private const string ProtectWeb = "dotnet/web_release_protection";
         private const string ExpandProtection = "dotnet/web_protect_game_logic";
         private bool _protectWeb;
@@ -50,7 +48,7 @@ namespace GodotTools.Export
 
             if (platform.GetOsName().Equals(OS.Platforms.Web, StringComparison.OrdinalIgnoreCase))
             {
-                foreach (string option in new[] { WebCoreClr, CompactCoreClr, ProtectWeb, ExpandProtection })
+                foreach (string option in new[] { ProtectWeb, ExpandProtection })
                 {
                     exportOptionList.Add(new Godot.Collections.Dictionary
                     {
@@ -207,47 +205,10 @@ namespace GodotTools.Export
                 throw new NotSupportedException("Target platform not supported.");
 
             _protectWeb = !isDebug && platform == OS.Platforms.Web && (bool)GetOption(ProtectWeb);
-            string? threadedBcl = null;
-            bool coreClr = platform == OS.Platforms.Web && (bool)GetOption(WebCoreClr);
             if (platform == OS.Platforms.Web)
             {
                 string template = (string)GetOption(isDebug ? "custom_template/debug" : "custom_template/release");
-                bool experimental = coreClr && (bool)GetOption("variant/thread_support");
-                template = VerifyEnhancedTemplate(template, isDebug, experimental ? "coreclr12" : coreClr ? "coreclr" : "mono");
-                if (experimental)
-                {
-                    if ((int)GetOption("threads/emscripten_pool_size") <= 8)
-                        GetExportPlatform().AddMessage(EditorExportPlatform.ExportMessageType.Warning, "CoreCLR 12",
-                            "The default worker pool can stall managed Thread.Start. Test Emscripten Pool Size 16 with Godot Pool Size 4.");
-                    if (_protectWeb)
-                        throw new InvalidOperationException("Disable assembly protection for experimental CoreCLR 12.");
-                    threadedBcl = System.Environment.GetEnvironmentVariable("GODOT_CORECLR_MT_BCL");
-                    if (string.IsNullOrWhiteSpace(threadedBcl))
-                    {
-                        threadedBcl = System.IO.Directory.CreateTempSubdirectory("ge-coreclr12-").FullName;
-                        _tempFolders.Add(threadedBcl);
-                        using var archive = System.IO.Compression.ZipFile.OpenRead(template);
-                        long remaining = 128 * 1024 * 1024;
-                        foreach (var dll in archive.Entries)
-                        {
-                            if (dll.FullName != "coreclr12/" + dll.Name || !dll.Name.EndsWith(".dll", StringComparison.Ordinal))
-                                continue;
-                            if (dll.Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || (remaining -= dll.Length) < 0)
-                                throw new InvalidOperationException("Invalid CoreCLR framework entry.");
-                            using var input = dll.Open();
-                            using var output = System.IO.File.Open(Path.Combine(threadedBcl, dll.Name), FileMode.CreateNew);
-                            input.CopyTo(output);
-                        }
-                    }
-                    using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-                    foreach (string dll in System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll").OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal))
-                    {
-                        digest.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(dll)));
-                        digest.AppendData(SHA256.HashData(System.IO.File.ReadAllBytes(dll)));
-                    }
-                    if (Convert.ToHexString(digest.GetHashAndReset()) != "A9135C4338062F35F7ABE9DC79BDA0232267118EC3EA52C37601C8F15AA37F44")
-                        throw new InvalidOperationException("Mismatched experimental CoreCLR framework. Regenerate the managed directory.");
-                }
+                VerifyEnhancedTemplate(template, isDebug, "mono");
             }
             bool useAndroidLinuxBionic = (bool)GetOption("dotnet/android_use_linux_bionic");
             PublishConfig publishConfig = new()
@@ -356,18 +317,14 @@ namespace GodotTools.Export
                     var extraProperties = new List<string>();
                     if (platform == OS.Platforms.Web)
                     {
-                        extraProperties.Add(coreClr ? "UseMonoRuntime=false" : "UseMonoRuntime=true");
+                        extraProperties.Add("UseMonoRuntime=true");
                         // All packs share a RID. Reusing linked DLLs across packs can silently disable threads.
                         bool threaded = (bool)GetOption("variant/thread_support");
-                        if (threadedBcl != null)
-                            extraProperties.Add("PublishTrimmed=false");
-                        string pack = threadedBcl != null ? "coreclr12" : coreClr ? "coreclr" : threaded ? "mono-threads" : "mono-single";
+                        string pack = threaded ? "mono-threads" : "mono-single";
                         string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, GeneratedGodotNupkgsVersions.EnhancedIdentity, pack, buildConfig, runtimeIdentifier);
                         extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
                         extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
-                        if (coreClr)
-                            extraProperties.AddRange(new[] { "WasmBuildNative=false", "WasmEnableWebcil=false", "RunAOTCompilation=false", "InvariantGlobalization=true" });
-                        extraProperties.Add($"GodotWebThreads={(threaded && !coreClr ? "true" : "false")}");
+                        extraProperties.Add($"GodotWebThreads={(threaded ? "true" : "false")}");
                     }
                     if (_protectWeb)
                     {
@@ -407,26 +364,6 @@ namespace GodotTools.Export
                         if (System.IO.File.Exists(Path.Combine(publishOutputDir, "GodotSharp.dll")) ||
                             !System.IO.File.Exists(api) || !MatchesEnhancedApi(api))
                             throw new InvalidOperationException($"Expected godotEnhancedSharp.dll for {GeneratedGodotNupkgsVersions.EnhancedIdentity}. Restore Godot.NET.Sdk/{GeneratedGodotNupkgsVersions.GodotNETSdk} from the matching GE kit.");
-                    }
-
-                    HashSet<string>? omittedFrameworkFiles = null;
-                    // Build the game with the .NET 11 SDK, then pair it with the CI host's untrimmed BCL.
-                    if (threadedBcl != null)
-                    {
-                        var framework = System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll")
-                            .Where(path => Path.GetFileName(path) != "System.Runtime.InteropServices.JavaScript.dll")
-                            .ToDictionary(path => Path.GetFileName(path), StringComparer.OrdinalIgnoreCase);
-                        if ((bool)GetOption(CompactCoreClr))
-                            omittedFrameworkFiles = FindUnusedFrameworkFiles(publishOutputDir, framework);
-                        foreach (string source in framework.Values)
-                        {
-                            string name = Path.GetFileName(source);
-                            if (name.Equals(GodotSharpDirs.ProjectAssemblyName + ".dll", StringComparison.OrdinalIgnoreCase))
-                                throw new InvalidOperationException("Game assembly conflicts with the runtime pack.");
-                            if (omittedFrameworkFiles?.Contains(Path.Combine(publishOutputDir, name)) == true)
-                                continue;
-                            System.IO.File.Copy(source, Path.Combine(publishOutputDir, name), overwrite: true);
-                        }
                     }
 
                     string soExt = ridOS switch
@@ -489,10 +426,6 @@ namespace GodotTools.Export
                         },
                         filterFile: file =>
                         {
-                            // The SDK may already have published a .NET 11 copy of an unused DLL.
-                            if (omittedFrameworkFiles?.Contains(file) == true)
-                                return false;
-
                             if (_protectWeb && WebReleaseProtection.IsDevelopmentFile(file))
                                 return false;
 
@@ -727,34 +660,6 @@ namespace GodotTools.Export
             return metadata.StringComparer.Equals(metadata.GetAssemblyDefinition().Name, "godotEnhancedSharp") &&
                 metadata.ManifestResources.Any(handle => metadata.StringComparer.Equals(
                     metadata.GetManifestResource(handle).Name, GeneratedGodotNupkgsVersions.EnhancedIdentity));
-        }
-
-        // Keep complete assemblies so interface implementations survive the ABI change.
-        // Opt in only for games that do not dynamically load unreferenced framework DLLs.
-        private static HashSet<string> FindUnusedFrameworkFiles(string output, Dictionary<string, string> framework)
-        {
-            var unused = new HashSet<string>(framework.Keys, StringComparer.OrdinalIgnoreCase);
-            var pending = new Queue<string>(System.IO.Directory.EnumerateFiles(output, "*.dll", SearchOption.AllDirectories)
-                .Where(path => !framework.ContainsKey(Path.GetFileName(path))));
-            void Require(string name)
-            {
-                if (unused.Remove(name))
-                    pending.Enqueue(framework[name]);
-            }
-
-            Require("System.Private.CoreLib.dll");
-            while (pending.TryDequeue(out string? path))
-            {
-                using var stream = System.IO.File.OpenRead(path);
-                using var pe = new PEReader(stream);
-                if (!pe.HasMetadata)
-                    continue;
-                var metadata = pe.GetMetadataReader();
-                foreach (var reference in metadata.AssemblyReferences)
-                    Require(metadata.GetString(metadata.GetAssemblyReference(reference).Name) + ".dll");
-            }
-
-            return unused.Select(name => Path.Combine(output, name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         }
 
         private static void RecursePublishContents(string path, Func<string, bool> filterDir,

@@ -27,11 +27,19 @@ test("drafts, incomplete uploads and prereleases do not pass publication", () =>
 	assert.ok(!inspect(version,releases.map(r=>({...r,prerelease:true})),tags).publicReady);
 });
 
-test("GE 1.6 requires both CoreCLR web runtimes in both configurations", () => {
+test("GE 1.6 ships only Mono for Web in both configurations", () => {
     const names = assets("4.8.0-1.6.0").csharp;
-    assert.equal(new Set(names).size, 11);
-    for (const mode of ["debug", "release"]) {
-        assert.ok(names.includes(`godot.web.template_${mode}.wasm32.nothreads.coreclr.zip`));
-        assert.ok(names.includes(`godot.web.template_${mode}.wasm32.coreclr12.zip`));
-    }
+    assert.equal(new Set(names).size, 7);
+    assert.ok(!names.some(name => /coreclr/i.test(name)));
+    for (const mode of ["debug", "release"])
+        for (const suffix of ["", ".nothreads"])
+            assert.ok(names.includes('godot.web.template_' + mode + '.wasm32' + suffix + '.mono.zip'));
+});
+
+test("stale CoreCLR archives block publishing a Mono-only kit", () => {
+    const stale = structuredClone(releases);
+    stale.find(r => r.tag_name.startsWith("dotnet-web-")).assets.push({
+        name: "godot.web.template_release.wasm32.coreclr12.zip", size: 1, state: "uploaded",
+    });
+    assert.equal(inspect(version, stale, tags).publicReady, false);
 });

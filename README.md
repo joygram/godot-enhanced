@@ -13,7 +13,7 @@
 
 <p align="center"><strong>We’re actively researching and improving C# on the web in Godot.</strong><br>
 <strong>Godot에서 C# 게임을 더 빠르고 가볍게 실행하기 위해 런타임과 엔진을 함께 연구하고 개선하고 있어요.</strong><br>
-<a href="patches/dotnet-web-runtimes.md">Mono &amp; CoreCLR benchmarks · 런타임 비교와 개선 기록</a></p>
+<a href="patches/dotnet-web-runtimes.md">Mono Web · 웹 성능 측정 기록</a></p>
 
 <p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
@@ -70,11 +70,10 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 
 In the [0.3.0 comparison](ENHANCED_HISTORY.md), Enhanced C# transferred **12.2 MB** versus **21.8 MB** for Unity WebGL. Unity reached the first screen sooner, **3.10 s** versus **4.44 s**. These are medians of three uncached runs of this game.
 
-**How does C# perform in a running game?** We measure frame intervals, calls into Godot and C# simulation time separately. In YangVil’s village, both Mono 11 and experimental CoreCLR 12 recorded a median frame interval of about **16.5–16.6 ms** in Chromium. Mono completed a separate batch of 1,000 automated battles faster. The batch measures simulation throughput. [Engine checks and measurements](patches/dotnet-web-runtimes.md#ge-frame-audit)
+**GE 1.6 C# Web uses Mono only.** Single-threaded and multithreaded templates are available for Debug and Release builds. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
 
 Standalone browser tests reproduced a gap in string comparison and hashing without Godot. [Runtime measurements](patches/dotnet-web-runtimes.md#runtime-isolation) · [Research TODO](TODO.md)
 
-We also test what needs to ship. On experimental CoreCLR 12, exporting only the framework assemblies YangVil references reduced its uncompressed Release PCK from **28.91 to 17.90 MiB**. [Packaging results](patches/dotnet-web-runtimes.md#ge-내보내기-개선-실험)
 
 For GDScript, choose [built-in SQLite](patches/sqlite-module.md) or dynamic linking for GDExtension. Both offer single-threaded and multi-threaded builds. [Choose a template](#export-a-web-game)
 
@@ -252,11 +251,10 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 
 [0.3.0 당시 측정](ENHANCED_HISTORY.md)에서 전송량은 Enhanced C# **12.2 MB**, Unity WebGL **21.8 MB**였어요. 첫 화면까지는 각각 **4.44초**, **3.10초**로 Unity가 빨랐어요. 같은 게임을 캐시 없이 세 번 실행한 중앙값이에요.
 
-**C# 게임을 실행할 때 어디에 시간이 걸릴까요?** 화면의 프레임 간격, C#에서 Godot을 호출하는 비용, 전투 계산을 나눠 측정해요. Chromium에서 YangVil 마을 화면의 프레임 간격 중앙값은 Mono 11과 실험용 CoreCLR 12 모두 **약 16.5~16.6ms**였어요. 별도로 전투 1,000회를 연속 계산한 실험에서는 Mono의 처리량이 더 높았어요. [GE 코드 검증과 실측 자료](patches/dotnet-web-runtimes.md#ge-frame-audit)
+**GE 1.6 C# 웹 빌드는 Mono만 사용해요.** 단일·멀티스레드 각각 Debug와 Release를 지원해요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
 
 Godot 없이 같은 DLL을 브라우저에서 실행해도 문자열 비교와 해싱에서 성능 차이가 나타났어요. [런타임 단독 측정](patches/dotnet-web-runtimes.md#runtime-isolation) · [연구 TODO](TODO.md)
 
-배포 크기도 줄이고 있어요. 실험용 CoreCLR 12에서 참조하는 프레임워크 DLL만 포함하면 YangVil의 압축 전 Release PCK가 **28.91MiB에서 17.90MiB로** 줄어요. [내보내기 실험과 적용 조건](patches/dotnet-web-runtimes.md#ge-내보내기-개선-실험)
 
 ## 엔진 기능
 

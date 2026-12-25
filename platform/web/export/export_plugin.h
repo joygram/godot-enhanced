@@ -36,7 +36,6 @@
 #include "editor/editor_string_names.h"
 #include "editor/export/editor_export_platform.h"
 #include "main/splash.gen.h"
-#include "modules/modules_enabled.gen.h"
 
 class ImageTexture;
 
@@ -57,13 +56,8 @@ class EditorExportPlatformWeb : public EditorExportPlatform {
 
 	Ref<EditorHTTPServer> server;
 
-	String _get_template_name(const Ref<EditorExportPreset> &p_preset, bool p_extension, bool p_thread_support, bool p_debug) const {
+	String _get_template_name(bool p_extension, bool p_thread_support, bool p_debug) const {
 		String name = "web";
-#ifdef MODULE_MONO_ENABLED
-		if (p_preset->has("dotnet/web_use_coreclr") && (bool)p_preset->get("dotnet/web_use_coreclr")) {
-			name += p_thread_support ? "_coreclr12" : "_coreclr";
-		}
-#endif
 		if (p_extension) {
 			name += "_dlink";
 		}

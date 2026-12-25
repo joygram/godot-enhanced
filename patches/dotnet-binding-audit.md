@@ -34,7 +34,7 @@ Commit aa58164687. [All eight configurations](dotnet-binding-web-160.csv) ran in
 
 Recompute the CSV from a directory of benchmark logs containing one folder per configuration with info.json and trial-1.json through trial-3.json:
 
-    python misc/scripts/summarize_dotnet_trials.py LOG_DIRECTORY aa58164687f97920f3f877692c438b5fd8745554
+    python misc/scripts/summarize_dotnet_trials.py --historical LOG_DIRECTORY aa58164687f97920f3f877692c438b5fd8745554
 
 Start is navigation to first game marker. Idle maximum is measured over 60 frames before combat. Battle time, generation 0 collections and managed bytes use the median of batches 1, 2, 4 and 5 across launches. Batch 0 warms up and 3 changes the database object. Wasm memory is final linear memory capacity. Renderer memory is the median peak sampled RSS. These overlap and must not be added.
 

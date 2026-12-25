@@ -37,9 +37,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
     parser.add_argument("commit")
+    parser.add_argument("--historical", action="store_true", help="Include existing archived CoreCLR logs")
     args = parser.parse_args()
+    runtimes = ("mono-st", "mono-mt")
+    if args.historical:
+        runtimes += ("coreclr-st", "coreclr12-mt")
     rows = [summarize(args.directory / f"{runtime}-{mode}", args.commit)
-            for runtime in ("mono-st", "mono-mt", "coreclr-st", "coreclr12-mt")
+            for runtime in runtimes
             for mode in ("release", "debug")]
     writer = csv.writer(sys.stdout, lineterminator="\n")
     writer.writerow(["configuration", "start_ms", "idle_max_ms", "battle_ms", "gen0",

@@ -30,7 +30,7 @@ def complete(base: Path, output: Path, tag: str, sha: str) -> None:
             if not kit.getinfo(prefix + "Godot.app/Contents/MacOS/Godot").file_size:
                 raise ValueError("Missing macOS executable")
             for mode in ("debug", "release"):
-                for suffix, runtime in (("", "mono"), (".nothreads", "mono"), (".nothreads", "coreclr"), ("", "coreclr12")):
+                for suffix, runtime in (("", "mono"), (".nothreads", "mono")):
                     name = f"godot.web.template_{mode}.wasm32{suffix}.{runtime}.zip"
                     path = Path(folder) / name
                     subprocess.run(["gh", "release", "download", tag, "-R", repo, "-p", name, "-D", folder], check=True)

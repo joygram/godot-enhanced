@@ -19,7 +19,7 @@ nuget_dir="$HOME/.nuget/NuGet/nuget"
 
 echo "Copying export templates to '$template_dir'..."
 mkdir -p "$template_dir"
-for file in "$here"/web_mono_*.zip "$here"/web_coreclr_*.zip "$here"/web_coreclr12_*.zip; do
+for file in "$here"/web_mono_*.zip; do
   [[ -f "$file" ]] || continue
   name=$(basename "$file")
   cp -f "$file" "$template_dir/$name"

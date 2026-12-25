@@ -2,7 +2,7 @@
 
 - 바로 설치(빌드 없이) = [설치 안내](README.md#install)
 - 이 문서 = 소스에서 엔진 빌드: 원클릭 명령, 수동 단계, 원리
-- C# 웹용 [Mono·CoreCLR 템플릿 빌드와 내보내기](patches/dotnet-web-runtimes.md)
+- C# 웹용 [Mono 템플릿 빌드와 내보내기](patches/dotnet-web-runtimes.md)
 
 로컬 빌드와 게임 내보내기는 한 대의 컴퓨터에서 진행할 수 있습니다. 빌드 에이전트나 원격 서버를 설정할 필요가 없습니다.
 

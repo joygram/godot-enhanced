@@ -4,11 +4,8 @@ import { resolve } from "node:path";
 import { products } from "./release_plan.mjs";
 import { releaseVersion } from "./release_name.mjs";
 
-export function managedTemplates(version) {
-	const [major, minor] = version.split("-")[1].split(".").map(Number);
+export function managedTemplates() {
 	const variants = [["", "mono"], [".nothreads", "mono"]];
-	if (major > 1 || (major === 1 && minor >= 6))
-		variants.push([".nothreads", "coreclr"], ["", "coreclr12"]);
 	return ["template_release", "template_debug"].flatMap(target =>
 		variants.map(([suffix, runtime]) => ({
 			target, suffix, runtime, name: `godot.web.${target}.wasm32${suffix}.${runtime}`,
@@ -21,7 +18,7 @@ export function assets(version) {
 			.map(p => `godot-${version}-enhanced.${p}.zip`),
 		web: ["", ".nothreads", ".dlink", ".nothreads.dlink"].map(s => `godot.web.template_release.wasm32${s}.zip`),
 		csharp: [
-			...managedTemplates(version).map(({ name }) => name + ".zip"),
+			...managedTemplates().map(({ name }) => name + ".zip"),
 			...["windows-x86_64", "linux-x86_64", "macos-arm64"].map(k => `godot-${version}-enhanced.dotnet-web.${k}.zip`),
 		],
 	};
@@ -34,9 +31,10 @@ export function inspect(version, releases, tags) {
 		const present = new Set(release?.assets.filter(a => a.state === "uploaded" && a.size > 0).map(a => a.name));
 		const sha = tags.get(tag) ?? (release?.draft ? release.target_commitish : null);
 		const state = !release ? "missing" : release.draft ? "draft" : release.prerelease ? "prerelease" : "published";
-		return { tag, state, sha, missing: files.filter(name => !present.has(name)), required: files.length };
+		const excluded = kind === "csharp" ? (release?.assets ?? []).filter(a => /coreclr/i.test(a.name)).map(a => a.name) : [];
+		return { tag, state, sha, excluded, missing: files.filter(name => !present.has(name)), required: files.length };
 	});
-	const aligned = rows.every(r => /^[a-f0-9]{40}$/.test(r.sha) && r.sha === rows[0].sha && !r.missing.length);
+	const aligned = rows.every(r => /^[a-f0-9]{40}$/.test(r.sha) && r.sha === rows[0].sha && !r.missing.length && !r.excluded.length);
 	return { version, rows, aligned, publicReady: aligned && rows.every(r => r.state === "published") };
 }
 

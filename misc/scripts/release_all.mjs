@@ -44,7 +44,7 @@ const steps = {
 		const results = [];
 		// 머신별 편집기·glue 준비 → 빠진 템플릿 병렬 빌드 → 업로드 완료 후 키트 생성
 		// (템플릿 = 빌드 단계로: 검사 단계 제한 1800s 로는 4종 못 끝냄)
-		const tpls = managedTemplates(version).filter(({ name }) => missing.includes(name + ".zip"));
+		const tpls = managedTemplates().filter(({ name }) => missing.includes(name + ".zip"));
 		const lin = missing.some(has(".dotnet-web.linux-x86_64.zip"));
 		if (tpls.length || lin) {
 			const sha = commit();
@@ -160,6 +160,7 @@ if (gate?.length !== 2 || !/^- \[x\] /m.test(gate[0]) || /^- \[ \] /m.test(gate[
 const selected = Object.keys(products);
 const initial = status();
 for (const row of initial.rows) {
+	if (row.excluded.length) throw Error("Excluded web assets: " + row.excluded.join(", "));
 	if ((row.state !== "missing" || row.sha) && row.sha !== sha) throw Error("Different commit for " + row.tag);
 	if (row.state === "prerelease" || (row.state === "published" && row.missing.length))
 		throw Error("Cannot replace public assets on " + row.tag);

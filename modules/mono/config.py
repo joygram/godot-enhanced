@@ -6,7 +6,7 @@ def get_opts(platform):
     if platform != "web":
         return []
     return [
-        ("dotnet_web_runtime", "Web .NET runtime (mono, coreclr or experimental coreclr12)", "mono"),
+        ("dotnet_web_runtime", "Web .NET runtime (mono only)", "mono"),
         (
             "mono_wasm_aot_dir",
             "Web only: the wasm/for-publish folder of a game's AOT publish (RunAOTCompilation=true). "
@@ -32,12 +32,8 @@ def configure(env):
         sys.exit(255)
 
     runtime = env.get("dotnet_web_runtime", "mono")
-    if runtime not in ("mono", "coreclr", "coreclr12"):
-        raise ValueError("dotnet_web_runtime must be mono, coreclr or coreclr12")
-    if runtime == "coreclr" and (env["threads"] or env["dlink_enabled"] or env.get("mono_wasm_aot_dir") or env.get("mono_wasm_native_packages")):
-        raise ValueError("CoreCLR web requires threads=no, dlink_enabled=no and no Mono AOT or native packages")
-    if runtime == "coreclr12" and (not env["threads"] or env["dlink_enabled"] or env.get("mono_wasm_aot_dir") or env.get("mono_wasm_native_packages")):
-        raise ValueError("Experimental CoreCLR 12 requires threads=yes, dlink_enabled=no and no Mono AOT or native packages")
+    if runtime != "mono":
+        raise ValueError("GE Web builds support dotnet_web_runtime=mono only. CoreCLR Web is on hold.")
     env.add_module_version_string(runtime)
 
 

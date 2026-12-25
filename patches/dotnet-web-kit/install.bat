@@ -14,10 +14,6 @@ for %%F in (release debug nothreads_release nothreads_debug) do (
         copy /y "%~dp0web_mono_%%F.zip" "%TEMPLATE_FOLDER%\web_%%F.zip" >nul || exit /b 1
     )
 )
-for %%F in (coreclr_nothreads_release coreclr_nothreads_debug coreclr12_release coreclr12_debug) do (
-    if exist "%~dp0web_%%F.zip" copy /y "%~dp0web_%%F.zip" "%TEMPLATE_FOLDER%" >nul || exit /b 1
-)
-
 echo Copying NuGet packages to "%NUGET_FOLDER%"...
 md "%NUGET_FOLDER%" 2>nul
 copy /y "%~dp0nuget\*" "%NUGET_FOLDER%" >nul

@@ -74,7 +74,7 @@ Error EditorExportPlatformWeb::_extract_template(const String &p_template, const
 		String file = String::utf8(fname);
 
 		// The GE identity is only needed during template validation.
-		if (file.ends_with("/") || file == "godotEnhancedSharp.props" || file.begins_with("coreclr12/")) {
+		if (file.ends_with("/") || file == "godotEnhancedSharp.props") {
 			continue;
 		}
 
@@ -435,8 +435,8 @@ bool EditorExportPlatformWeb::has_valid_export_configuration(const Ref<EditorExp
 #endif
 
 	// Look for export templates (first official, and if defined custom templates).
-	bool dvalid = exists_export_template(_get_template_name(p_preset, extensions, thread_support, true), &err);
-	bool rvalid = exists_export_template(_get_template_name(p_preset, extensions, thread_support, false), &err);
+	bool dvalid = exists_export_template(_get_template_name(extensions, thread_support, true), &err);
+	bool rvalid = exists_export_template(_get_template_name(extensions, thread_support, false), &err);
 
 	if (p_preset->get("custom_template/debug") != "") {
 		dvalid = FileAccess::exists(p_preset->get("custom_template/debug"));
@@ -519,7 +519,7 @@ Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_p
 	if (template_path.is_empty()) {
 		bool extensions = (bool)p_preset->get("variant/extensions_support");
 		bool thread_support = (bool)p_preset->get("variant/thread_support");
-		template_path = find_export_template(_get_template_name(p_preset, extensions, thread_support, p_debug));
+		template_path = find_export_template(_get_template_name(extensions, thread_support, p_debug));
 	}
 
 	if (!template_path.is_empty() && !FileAccess::exists(template_path)) {

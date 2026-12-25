@@ -57,10 +57,6 @@ echo "── 템플릿 폴더 이름: $(cat "$d/version.txt")"
 echo "── 웹 템플릿 ($tag)"
 pairs=("godot.web.template_release.wasm32.mono.zip:web_mono_release.zip" "godot.web.template_release.wasm32.nothreads.mono.zip:web_mono_nothreads_release.zip" \
 	"godot.web.template_debug.wasm32.mono.zip:web_mono_debug.zip" "godot.web.template_debug.wasm32.nothreads.mono.zip:web_mono_nothreads_debug.zip")
-for mode in debug release; do
-    pairs+=("godot.web.template_${mode}.wasm32.nothreads.coreclr.zip:web_coreclr_nothreads_${mode}.zip")
-    pairs+=("godot.web.template_${mode}.wasm32.coreclr12.zip:web_coreclr12_${mode}.zip")
-done
 # The signed app can be built on a Mac that has no access to draft releases.
 # Send only the signed base to the coordinator, which supplies verified templates.
 base_only=0
