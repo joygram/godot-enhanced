@@ -425,6 +425,9 @@ public partial class NativeBindingProbe : SceneTree
                 throw new Exception("empty lines");
             if ("\nx".Indent(">") != "\n>x" || "a\n".Indent(">") != ">a\n" || "\n".Indent(">") != "\n")
                 throw new Exception("single newline");
+            string text = new string('a', 1024);
+            Measure("count", 50, () => text.Count("aa"), 512);
+            Measure("escape", 1000, () => text.CEscape().Length, 1024);
             Measure("hex128", 1000, () => bytes.HexEncode().Length, 256);
             Measure("html", 10000, () => color.ToHtml().Length, 8);
             Measure("decimals", 10000, () => "1".PadDecimals(12).Length, 14);
@@ -590,6 +593,32 @@ public partial class NativeBindingProbe : SceneTree
                 list.Add(i);
                 map.Add(i, i + 1);
                 plain.Add(i, i + 1);
+            }
+            var actor = new Node2D();
+            try
+            {
+                using var positionName = new StringName("get_position");
+                var position = new Callable(actor, positionName);
+                var small = new G.Dictionary<int, int>();
+                using var smallOwner = (G.Dictionary)small;
+                for (int i = 0; i < 32; i++) small.Add(i, i);
+                int repeat = 0;
+                Measure("mixed", 100, () => {
+                    int checksum = 0;
+                    for (int step = 0; step < 300; step++)
+                    {
+                        actor.Position = new Vector2(step, repeat);
+                        checksum += (int)position.Call().AsVector2().X;
+                        if ((step & 15) == 0)
+                            foreach (var item in small) checksum += item.Value;
+                    }
+                    repeat = (repeat + 1) % 100;
+                    return checksum;
+                }, 44850 + 19 * 496);
+            }
+            finally
+            {
+                actor.Free();
             }
             Measure("dict", 50, () => {
                 int sum = 0;

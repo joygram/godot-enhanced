@@ -6,7 +6,39 @@ After generating both glue projects and building the editor and local packages i
 
 The static pass checks callback order and arity in both directions, generated method links, dispatch and known allocation regressions. bin/interop-audit/patterns.tsv includes candidates in tooling and tests. Its line-based matches can miss multiline expressions and include comments or strings. The context column is an approximate declaration. bindings.tsv maps call sites to shared stubs. The runtime pass checks ClassDB signatures and exercises representative values, lifetime, collection and call paths. Signature lookup alone does not execute each API.
 
-## Binding changes awaiting integration
+## GE language comparison
+
+Use two GE .NET editor paths with matching local NuGet packages in each editor's sibling nuget directory.
+
+    python misc/scripts/compare_ge_bindings.py <previous-editor> <current-editor>
+
+[Windows samples](ge-binding-comparison.csv) cover GE 4.8.0-1.5.0 and the GE 4.8.0-1.6.0 candidate. The candidate editor was compiled before the native source commit 50d490e562, so its banner retains the parent hash d0cb2e67d. The C# API includes the subsequent SearchValues fast path. Each test ran headless in four fresh processes per version and language, alternating version order. Each process contributed three timed passes after warm-up. Times are medians in ms. C# callers used .NET 11 with Optimize enabled. Both editors used their own generated bindings. This is a Windows editor comparison. Browser and shipping build performance requires separate measurements.
+
+| Work per sample | GE 1.5 GD | GE 1.5 C# | GE 1.6 GD | GE 1.6 C# | C# managed bytes, old → new |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 50 traversals of 1,024 typed dictionary entries | 2.7425 | 101.4535 | 2.6530 | 2.6675 | 2,000 → 0 |
+| 500 concatenations of two 1,024-element arrays | 4.1290 | 35.9985 | 4.1855 | 4.1780 | 60,000 → 28,000 |
+| 50 traversals of 1,024 typed array elements | 0.7025 | 2.2425 | 0.7740 | 1.0065 | 2,000 → 0 |
+| 100 batches of 300 position writes and calls, with 19 dictionary scans per batch | 7.1310 | 10.7440 | 7.3735 | 7.3090 | 76,000 → 0 |
+
+Dictionary and array traversal check the same sums. The mixed test reads each position through a native Callable and sums 32 values every 16 steps. The current languages finished within 1% of one another on three tests. Typed array traversal still took C# 30% longer. Allocation counters cover the calling managed thread only. Owned packed int array conversions still allocated 41.2 MB per 10,000 conversions. A separate unoptimized C# debug probe took 26.172 ms for the mixed case. Do not apply optimized results to ordinary debug sessions.
+
+On the separate C# combat fixture, 240 frames per version at the highest workload gave median work of 0.4051 → 0.3856 ms and managed bytes of 490,152 → 489,392 per frame. Median frame intervals stayed near 6.90 ms. The 95th percentile interval rose from 6.95 to 11.23 ms, so these samples do not establish smoother frame pacing. There is no GDScript port of this fixture in the comparison.
+
+## Mono web validation after the binding changes
+
+Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran three times per configuration with SwiftShader and cross-origin isolation. All 12 runs passed SQLite restore, shared memory mode and six 500-battle batches each. Four loads of 60 measured frames per run yielded 2,880 frames. The mixed load below uses medians across runs, with frame metrics reduced to a median within each run. Linear memory and renderer RSS measure different scopes.
+
+| Mono | Work ms | Frame interval ms | Managed B/frame | Final Wasm MiB | Peak renderer RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| MT Release | 9.258 | 16.820 | 431816 | 191.188 | 552.723 |
+| ST Release | 8.782 | 16.535 | 431816 | 158.000 | 456.312 |
+| MT Debug | 22.997 | 29.965 | 449848 | 191.750 | 653.871 |
+| ST Debug | 22.375 | 29.335 | 449848 | 191.750 | 567.449 |
+
+## Binding integration
+
+The Windows checks resolved 16,773 signatures and passed the value, lifetime, scheduler and callback probes. All 43 generator tests passed. A throwing constructor followed by successful recreation recovered four times. An editor assembly reload changed a live script's revision from 1 to 2 and retained its exported value of 73.
 
 The current source adds slot 232 for refilling a private dictionary snapshot. The managed metadata callback now borrows initialized C++ containers. Rebuild the engine, export templates, generated glue, managed libraries and consuming projects together. The earlier Windows and browser measurements do not establish performance for this revision.
 

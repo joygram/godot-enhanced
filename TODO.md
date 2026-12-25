@@ -12,7 +12,7 @@
 
 `python misc/scripts/audit_dotnet_bindings.py` 실행 후 `bin/interop-audit/bindings.tsv`에서 생성 호출 위치를, `patterns.tsv`에서 추가 검토 후보를 확인한다. 성능과 관리 할당은 [Windows 측정 기록](patches/dotnet-binding-audit.md#integrated-windows-check)에서 확인한다.
 
-### 이번 소스 변경 · 실행 검증 전
+### 이번 소스 변경 · [GE 버전별 GDScript 및 C# 비교](patches/dotnet-binding-audit.md#ge-language-comparison)
 
 - 인스턴스 추적은 GDScript의 SelfList, 바인딩 보관은 WorkerThreadPool의 페이지 할당 HashMap을 적용했다. 생성 실패 시 삭제된 인스턴스에 접근하지 않고 재진입으로 교체된 인스턴스를 보존한다.
 - 네이티브 클래스 이름과 생성자를 재사용한다. 메서드·신호 키는 소유 테이블의 StringName 식별자를 빌려 쓰며, 재로드할 때 호출 테이블을 먼저 비운다. 자주 쓰는 훅 7개를 등록할 때 찾는다.
@@ -58,10 +58,10 @@
 
 ### GE 4.8.0-1.6.0 통합 검증
 
-- [ ] 전체 소스 반영 후 에디터와 글루, SDK를 다시 만들고 바인딩·생성기·핸들·생성 실패·재로드·신호·큐·메모리 회귀 검증을 통과한다.
+- [x] 에디터와 글루, SDK 재생성 후 바인딩 16,773개와 생성기 테스트 43개를 통과했다. 핸들·신호·큐·메모리 회귀, 생성자 실패 후 재생성 및 에디터 재로드 시 속성 보존을 확인했다.
 
 - [x] Windows 헤드리스 전투에서 위치 쓰기, 콜백, 사전 순회를 차례로 추가했다. 최종 단계에서 프레임당 관리 할당은 760바이트 감소했고 프레임 간격은 약 6.90ms로 유지됐다.
-- [ ] 변경된 232개 슬롯에 맞춘 Mono 웹 템플릿으로 브라우저 전투 프레임과 메모리를 다시 확인한다.
+- [x] 232개 슬롯 적용 후 Mono 웹 MT/ST × Debug/Release 각 3회 통과. SQLite 복원, 전투 2,880프레임과 메모리 측정 결과는 [검증 기록](patches/dotnet-binding-audit.md#mono-web-validation-after-the-binding-changes) 참조.
 - [x] [aa58164687 웹 8개 구성 검증](patches/dotnet-binding-audit.md#browser-matrix)에서 시작 시간, 전투 시간, 유휴 프레임 간격, 메모리와 GC를 기록했다. 전투 중 프레임 검증은 별도 항목이다.
 <!-- release-optimizations:end -->
 

@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Security;
@@ -191,6 +192,9 @@ namespace Godot
             return EscapeText(instance, cStyle: true);
         }
 
+        private static readonly SearchValues<char> CEscapes = SearchValues.Create("\\\"'\a\b\f\n\r\t\v");
+        private static readonly SearchValues<char> JsonEscapes = SearchValues.Create("\\\"\b\f\n\r\t\v");
+
         private static string EscapeText(string input, bool cStyle)
         {
             static char Code(char ch, bool c) => ch switch
@@ -207,17 +211,21 @@ namespace Godot
                 _ => '\0'
             };
 
-            int extra = 0;
-            foreach (char ch in input)
-                if (Code(ch, cStyle) != '\0')
-                    extra++;
-            if (extra == 0)
+            var escapes = cStyle ? CEscapes : JsonEscapes;
+            int first = input.AsSpan().IndexOfAny(escapes);
+            if (first < 0)
                 return input;
 
-            return string.Create(checked(input.Length + extra), (input, cStyle), static (dest, state) =>
+            int extra = 1;
+            foreach (char ch in input.AsSpan(first + 1))
+                if (Code(ch, cStyle) != '\0')
+                    extra++;
+
+            return string.Create(checked(input.Length + extra), (input, cStyle, first), static (dest, state) =>
             {
-                int i = 0;
-                foreach (char ch in state.input)
+                int i = state.first;
+                state.input.AsSpan(0, i).CopyTo(dest);
+                foreach (char ch in state.input.AsSpan(i))
                 {
                     char code = Code(ch, state.cStyle);
                     if (code != '\0')
