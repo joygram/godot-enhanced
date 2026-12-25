@@ -63,12 +63,14 @@ namespace Godot.Collections
 
         public void Dispose(bool disposing)
         {
-            // Always dispose `NativeValue` even if disposing is true
+            if (!DisposablesTracker.TryBeginDispose(ref _weakReferenceToSelf, out var token))
+                return;
+
             NativeValue.DangerousSelfRef.Dispose();
 
-            if (_weakReferenceToSelf != null)
+            if (token != null)
             {
-                DisposablesTracker.UnregisterDisposable(_weakReferenceToSelf);
+                DisposablesTracker.UnregisterDisposable(token);
             }
         }
 

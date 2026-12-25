@@ -90,6 +90,17 @@ namespace Godot
                 throw new ArgumentException("Godot Object not registered.", nameof(weakReferenceToSelf));
         }
 
+        // Null also denotes an incompletely constructed wrapper. Its finalizer must
+        // still release native storage if registration failed. Only this marker means done.
+        private static readonly WeakReference<IDisposable> Released = new(null!);
+
+        internal static bool TryBeginDispose(ref WeakReference<IDisposable>? registration,
+            out WeakReference<IDisposable>? token)
+        {
+            token = System.Threading.Interlocked.Exchange(ref registration, Released);
+            return !ReferenceEquals(token, Released);
+        }
+
         public static void UnregisterDisposable(WeakReference<IDisposable> weakReference)
         {
             if (!OtherInstances.TryRemove(weakReference, out _))

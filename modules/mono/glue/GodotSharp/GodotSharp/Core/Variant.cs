@@ -40,11 +40,14 @@ public partial struct Variant : IDisposable
 
         private void Dispose(bool disposing)
         {
+            if (!DisposablesTracker.TryBeginDispose(ref _weakReferenceToSelf, out var token))
+                return;
+
             _native.DangerousSelfRef.Dispose();
 
-            if (_weakReferenceToSelf != null)
+            if (token != null)
             {
-                DisposablesTracker.UnregisterDisposable(_weakReferenceToSelf);
+                DisposablesTracker.UnregisterDisposable(token);
             }
         }
     }

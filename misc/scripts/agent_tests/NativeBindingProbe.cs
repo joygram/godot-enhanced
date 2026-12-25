@@ -10,6 +10,30 @@ public partial class NativeBindingProbe : SceneTree
     private delegate bool Restore(G.Array data, out Delegate callback);
     private static Func<int, int> Offset(int offset) => x => x + offset;
 
+    private static void CheckRepeatedDispose()
+    {
+        static void Twice(IDisposable owner)
+        {
+            owner.Dispose();
+            owner.Dispose();
+        }
+
+        Twice(new G.Array());
+        Twice(new G.Dictionary());
+        Twice(new StringName("probe"));
+        Twice(new NodePath("Root/Child"));
+        Twice(new StringName());
+        Twice(new NodePath());
+        using var resource = new RefCounted();
+        int initial = resource.GetReferenceCount();
+        Variant value = resource;
+        var alias = value;
+        value.Dispose();
+        alias.Dispose();
+        value.Dispose();
+        if (resource.GetReferenceCount() != initial) throw new Exception("Variant owner released incorrectly");
+    }
+
     private static void CheckArrayOwnership()
     {
         using var resource = new RefCounted();
@@ -188,6 +212,7 @@ public partial class NativeBindingProbe : SceneTree
             using var instance = script.New(42);
             var target = (BindingTarget)instance.AsGodotObject();
 #if GE_FULL_AUDIT
+            CheckRepeatedDispose();
             CheckArrayOwnership();
             var left = new G.Array<string> { "first" };
             using var leftStorage = (G.Array)left;
