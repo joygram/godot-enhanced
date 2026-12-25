@@ -11,9 +11,9 @@ cat $pack/bin/browser-wasm/runtime-pack-dir.txt
 { ls -d "$HOME"/.dotnet/packs/*browser-wasm*/*; find "$HOME/.dotnet/packs" "$HOME/.nuget/packages" -path '*browser-wasm*' -name System.Private.CoreLib.dll; find $pack -name 'System.Private.CoreLib.*'; } 2>/dev/null | while read -r f; do
 	if [ -f "$f" ]; then row "$f"; else echo "$f"; fi
 done
-echo "── 생성된 표 (flavor: $(cat $pack/obj/Release/flavor.txt 2>/dev/null))"
+echo "── 생성된 표 (flavor: $(cat $pack/bin/Release/flavor.txt 2>/dev/null))"
 find $pack/obj $pack/bin -name 'pinvoke-table.h' -o -name 'wasm_m2n_invoke.g.h' | while read -r f; do row "$f"; done
-find $pack/obj -name 'pinvoke-table.h' -exec grep -n 'wasm_native_to_interp\|UnmanagedCallersOnly\|export_name' {} + | cut -c1-220 | head -30
+find $pack/obj -name 'pinvoke-table.h' -exec grep -n -B1 'TimerHandler\|BackgroundJobHandler\|SystemJS_' {} + | cut -c1-220 | head -60
 echo "── 객체"
 find bin/obj -name '*pinvoke*.o' | while read -r f; do row "$f"; done
 echo "── 템플릿"

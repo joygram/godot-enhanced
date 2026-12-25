@@ -120,17 +120,20 @@ def configure(env, env_mono):
             os.remove(native_packages_props)
 
         # The generated tables list the callbacks of one runtime pack flavor. An incremental publish keeps those of
-        # the other flavor, and then .NET timers stop a single-threaded game ("timerHandler" is null).
+        # the other flavor, and then .NET timers stop a single-threaded game ("timerHandler" is null). The published
+        # assemblies have to go too: the generator reads them, and publish does not replace a file with an older one.
         intermediate_dir = os.path.join(get_runtime_pack_project_path, "obj", "Release")
+        published_dir = os.path.join(get_runtime_pack_project_path, "bin", "Release")
         flavor = "threads" if env["threads"] else "nothreads"
-        flavor_path = os.path.join(intermediate_dir, "flavor.txt")
+        flavor_path = os.path.join(published_dir, "flavor.txt")
         published_flavor = ""
         if os.path.isfile(flavor_path):
             with open(flavor_path, encoding="utf-8") as f:
                 published_flavor = f.read()
         if published_flavor != flavor:
             shutil.rmtree(intermediate_dir, ignore_errors=True)
-            os.makedirs(intermediate_dir)
+            shutil.rmtree(published_dir, ignore_errors=True)
+            os.makedirs(published_dir)
             with open(flavor_path, "w", encoding="utf-8") as f:
                 f.write(flavor)
 
@@ -234,6 +237,14 @@ def configure(env, env_mono):
             # SCons doesn't treat files in LINKFLAGS as inputs; platform/web/SCsub makes the program
             # depend on these, so a new AOT compile relinks the template.
             env.Append(WEB_LINK_DEPENDS=aot_objects)
+
+        if not env["threads"]:
+            with open(os.path.join(get_runtime_pack_project_includes, "pinvoke-table.h"), encoding="utf-8") as f:
+                if "TimerQueue_TimerHandler" not in f.read():
+                    raise RuntimeError(
+                        "The callback table in '" + get_runtime_pack_project_includes + "' has no .NET timer callback: "
+                        "it was generated from the threaded runtime pack. Delete that project's bin and obj folders."
+                    )
 
         env_thirdparty.Prepend(CPPPATH=os.path.join(get_runtime_pack_project_includes))
         env_thirdparty.add_source_files(
