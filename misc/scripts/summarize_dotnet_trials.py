@@ -15,6 +15,9 @@ def summarize(folder, commit):
     for i in range(1, 4):
         path = folder / f"trial-{i}.json"
         trial = json.loads(path.read_text())
+        if trial.get("failure") or any(line.lstrip().lower().startswith(("error ", "error:", "unhandled exception"))
+                                       for line in trial["logs"]):
+            raise ValueError(f"Browser error in {path}")
         shared = "true" if "-mt-" in folder.name else "false"
         if (trial["key"] != folder.name or trial["trial"] != i or trial["rss"] <= 0
                 or trial["done"][-2] != shared or not trial["sqlite"]):
