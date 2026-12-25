@@ -1,6 +1,6 @@
 # godot-enhanced — Godot 4.8 with a live boot screen (no frozen splash), smaller web downloads, Web (WASM) memory patch, C# web export, Korean IME fix and verified Japanese input
 
-Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The C# kit remains at 1.2.0.
+Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The [1.3.0 C# kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0) includes SQLite in its web templates.
 
 ## GDX UI 1.3.0
 

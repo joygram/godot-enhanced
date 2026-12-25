@@ -160,17 +160,17 @@ Four bands repeat independently around a fixed crest. The agent can show you bot
 
 ## Install
 
-[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.2.0)
+[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0)
 
 This guide follows `main`. [Build from source](BUILDING.md) for the latest UI tools. Release packages vary by version.
 
 Node.js 22+ · Desktop debug builds for gameplay control · Chrome or Edge for UI conversion
 
-> **Godot 4.8 stable · Editor and GDX 1.3.0 · Web templates and C# kit 1.2.0**
+> **Godot 4.8 stable · Editor, GDX and C# kit 1.3.0 · Web templates 1.2.0**
 > [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.3.0)
 
 - **For GDX on main** — clone the repository and follow the [toolchain guide](BUILDING.md). Run the following commands in the source directory. Installation adds the GDX command and agent skills.
-- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Enhanced 1.3.0 updated the editor and GDX. The installers reuse the 1.2.0 web templates. For C# projects, use the [1.2.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.2.0). [Release policy](BUILDING.md#버전-기준)
+- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Enhanced 1.3.0 updated the editor and GDX. The installers reuse the 1.2.0 web templates. For C# projects, use the [1.3.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0). [Release policy](BUILDING.md#버전-기준)
 
 ```sh
 npm run doctor
@@ -337,11 +337,11 @@ Left · HTML design　/　Right · Godot scene<br>
 
 ## 설치와 배포
 
-[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.2.0)
+[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0)
 
 [편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.3.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
 
-최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. 1.3.0은 편집기와 GDX를 업데이트했어요. 설치 프로그램은 1.2.0 웹 템플릿을 재사용하고, C# 게임은 1.2.0 .NET 키트로 실행해요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
+최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. 1.3.0은 편집기와 GDX, C# 키트를 업데이트했어요. 설치 프로그램은 1.2.0 웹 템플릿을 재사용하고, C# 게임은 1.3.0 .NET 키트로 실행해요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
 
 [빌드 도구 설정](BUILDING.md)을 마친 뒤 저장소 루트에서 실행하세요. [플랫폼별 설치 프로그램](ENHANCED_HISTORY.md#installers)도 제공해요.
 
