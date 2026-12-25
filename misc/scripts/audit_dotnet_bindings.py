@@ -94,6 +94,14 @@ def generated():
                 raise ValueError(f"Invalid native dispatch {name}")
             if calls == ["ptrcall"] and name.startswith("godot_icall_1_") and "&call_arg," not in body:
                 raise ValueError(f"Single argument pointer missing in {name}")
+            if calls == ["ptrcall"]:
+                arity = int(name.split("_")[2])
+                if arity >= 2:
+                    indices = [int(i) for i in re.findall(r"call_args\[(\d+)\] =", body)]
+                    if f"CallArgs{arity} arguments;" not in body or indices != list(range(arity)):
+                        raise ValueError(f"Incomplete native pointer table in {name}")
+            if calls == ["call"] and body.count("new NativeCallBuffer<long>") != 1:
+                raise ValueError(f"Expected one shared argument buffer in {name}")
             if calls == ["call"] and ("new IntPtr[" in body or "new godot_variant.movable[" in body):
                 raise ValueError(f"Unpooled argument buffer in {name}")
             bodies[group + "." + name] = (calls[0], body.count("ConvertSystemArrayToNative"),

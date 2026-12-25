@@ -1540,16 +1540,15 @@ bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
 		return false;
 	}
 
-	for (const KeyValue<CSharpScript::SignalKey, godotsharp::RaiseSignalTrampoline> &kvp : script->raise_signal_trampolines) {
-		if (kvp.key.name == p_name) {
+	if (const CSharpScript::MemberLookup *member = script->member_lookup.getptr(p_name)) {
+		if (member->signal_proxy) {
 			r_ret = Signal(owner->get_instance_id(), p_name);
 			return true;
 		}
-	}
-
-	if (script->_has_method_mapping_to_proxy_include_base(p_name)) {
-		r_ret = Callable(owner->get_instance_id(), p_name);
-		return true;
+		if (member->method_proxy) {
+			r_ret = Callable(owner->get_instance_id(), p_name);
+			return true;
+		}
 	}
 
 	if (has_method(SNAME("_get"))) {
@@ -1732,13 +1731,12 @@ int CSharpInstance::get_method_argument_count(const StringName &p_method, bool *
 
 	const CSharpScript *top = script.ptr();
 	while (top != nullptr) {
-		for (const CSharpScript::CSharpMethodInfo &E : top->methods) {
-			if (E.name == p_method) {
-				if (r_is_valid) {
-					*r_is_valid = true;
-				}
-				return E.method_info.arguments.size();
+		const CSharpScript::MemberLookup *member = top->member_lookup.getptr(p_method);
+		if (member && member->method_index >= 0) {
+			if (r_is_valid) {
+				*r_is_valid = true;
 			}
+			return top->methods[member->method_index].method_info.arguments.size();
 		}
 
 		top = top->base_script.ptr();
@@ -2360,6 +2358,7 @@ void GD_CLR_STDCALL CSharpScript::_try_add_method_tramp(CSharpScript *p_scr, con
 	MethodKey method_key{ *p_name, p_argc };
 	if (!p_scr->method_trampolines.has(method_key)) {
 		p_scr->method_trampolines.insert_new(method_key, p_trampoline);
+		p_scr->member_lookup[*p_name].method_proxy = true;
 	}
 	// We add static methods to both `static_method_trampolines` and `method_trampolines`.
 	// This allows static methods to be called on instances (e.g., `object.SomeStaticMethod()`).
@@ -2405,11 +2404,13 @@ void GD_CLR_STDCALL CSharpScript::_try_add_raise_signal_tramp(CSharpScript *p_sc
 	SignalKey signal_key{ *p_name, p_argc };
 	if (!p_scr->raise_signal_trampolines.has(signal_key)) {
 		p_scr->raise_signal_trampolines.insert_new(signal_key, p_trampoline);
+		p_scr->member_lookup[*p_name].signal_proxy = true;
 	}
 }
 
 // Extract information about the script using the mono class.
 void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
+	p_script->member_lookup.clear();
 	p_script->static_method_trampolines.clear();
 	p_script->method_trampolines.clear();
 	p_script->notification_trampoline = {};
@@ -2477,6 +2478,12 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 
 		mi.flags = (uint32_t)method_info_dict["flags"];
 
+		MemberLookup &member = p_script->member_lookup[name];
+		if (member.method_index < 0) {
+			member.method_index = push_index;
+		} else {
+			member.overloaded = true;
+		}
 		p_script->methods.set(push_index++, CSharpMethodInfo{ name, mi });
 	}
 
@@ -2490,13 +2497,13 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 	p_script->event_signals.resize(signals_dict.size());
 	push_index = 0;
 
-	for (const Variant *s = signals_dict.next(nullptr); s != nullptr; s = signals_dict.next(s)) {
-		StringName name = *s;
+	for (const KeyValue<Variant, Variant> &entry : signals_dict) {
+		StringName name = entry.key;
 
 		MethodInfo mi;
 		mi.name = name;
 
-		Array params = signals_dict[*s];
+		Array params = entry.value;
 
 		for (int i = 0; i < params.size(); i++) {
 			Dictionary param = params[i];
@@ -2510,6 +2517,7 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 			mi.arguments.push_back(arg_info);
 		}
 
+		p_script->member_lookup[name].declared_signal = true;
 		p_script->event_signals.set(push_index++, EventSignalInfo{ name, mi });
 	}
 
@@ -2694,71 +2702,30 @@ void CSharpScript::get_script_method_list(List<MethodInfo> *p_list) const {
 }
 
 bool CSharpScript::_has_method_mapping_to_proxy_include_base(const StringName &p_name) const {
-	for (const KeyValue<MethodKey, godotsharp::MethodTrampoline> &kvp : method_trampolines) {
-		if (kvp.key.name == p_name) {
-			return true;
-		}
-	}
-
-	return false;
+	const MemberLookup *member = member_lookup.getptr(p_name);
+	return member && member->method_proxy;
 }
 
 bool CSharpScript::has_method(const StringName &p_method) const {
-	if (!valid) {
-		return false;
-	}
-
-	for (const CSharpMethodInfo &E : methods) {
-		if (E.name == p_method) {
-			return true;
-		}
-	}
-
-	return false;
+	const MemberLookup *member = valid ? member_lookup.getptr(p_method) : nullptr;
+	return member && member->method_index >= 0;
 }
 
 int CSharpScript::get_script_method_argument_count(const StringName &p_method, bool *r_is_valid) const {
-	if (!valid) {
-		if (r_is_valid) {
-			*r_is_valid = false;
-		}
-		return 0;
-	}
-
-	for (const CSharpMethodInfo &E : methods) {
-		if (E.name == p_method) {
-			if (r_is_valid) {
-				*r_is_valid = true;
-			}
-			return E.method_info.arguments.size();
-		}
-	}
-
+	const MemberLookup *member = valid ? member_lookup.getptr(p_method) : nullptr;
+	const bool found = member && member->method_index >= 0;
 	if (r_is_valid) {
-		*r_is_valid = false;
+		*r_is_valid = found;
 	}
-	return 0;
+	return found ? methods[member->method_index].method_info.arguments.size() : 0;
 }
 
 MethodInfo CSharpScript::get_method_info(const StringName &p_method) const {
-	if (!valid) {
+	const MemberLookup *member = valid ? member_lookup.getptr(p_method) : nullptr;
+	if (!member || member->method_index < 0 || member->overloaded) {
 		return MethodInfo();
 	}
-
-	MethodInfo mi;
-	for (const CSharpMethodInfo &E : methods) {
-		if (E.name == p_method) {
-			if (mi.name == p_method) {
-				// We already found a method with the same name before so
-				// that means this method has overloads, the best we can do
-				// is return an empty MethodInfo.
-				return MethodInfo();
-			}
-			mi = E.method_info;
-		}
-	}
-
-	return mi;
+	return methods[member->method_index].method_info;
 }
 
 bool CSharpScript::_callp_static(const CSharpScript *p_script, const StringName &p_method,
@@ -2868,10 +2835,9 @@ bool CSharpScript::has_script_signal(const StringName &p_signal) const {
 		return false;
 	}
 
-	for (const EventSignalInfo &signal : event_signals) {
-		if (signal.name == p_signal) {
-			return true;
-		}
+	const MemberLookup *member = member_lookup.getptr(p_signal);
+	if (member && member->declared_signal) {
+		return true;
 	}
 
 	if (base_script.is_valid()) {

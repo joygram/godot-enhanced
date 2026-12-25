@@ -1749,6 +1749,17 @@ void BindingsGenerator::_generate_global_constants(StringBuilder &p_output) {
 	}
 }
 
+// Fixed ptrcalls need a contiguous table of pointers. Use a fixed-size local for
+// each distinct arity so the interpreter does not need a localloc instruction.
+static void emit_ptrcall_block(StringBuilder &r_output, HashSet<int> &r_emitted, int p_count) {
+	if (p_count <= 1 || r_emitted.has(p_count)) {
+		return;
+	}
+	r_emitted.insert(p_count);
+	r_output << MEMBER_BEGIN "[System.Runtime.CompilerServices.InlineArray(" << itos(p_count) << ")]\n"
+			 << INDENT1 "private struct CallArgs" << itos(p_count) << " { private IntPtr _first; }\n";
+}
+
 Error BindingsGenerator::generate_cs_core_project(const String &p_proj_dir) {
 	ERR_FAIL_COND_V(!initialized, ERR_UNCONFIGURED);
 
@@ -1888,11 +1899,13 @@ Error BindingsGenerator::generate_cs_core_project(const String &p_proj_dir) {
 	cs_icalls_content.append(MEMBER_BEGIN "internal static ulong godot_api_hash = ");
 	cs_icalls_content.append(String::num_uint64(ClassDB::get_api_hash(ClassDB::API_CORE)) + ";\n");
 
-	cs_icalls_content.append(MEMBER_BEGIN "private const int VarArgsSpanThreshold = 16;\n");
-
+	HashSet<int> emitted_blocks;
 	for (const InternalCall &icall : method_icalls) {
 		if (icall.editor_only) {
 			continue;
+		}
+		if (!icall.is_vararg) {
+			emit_ptrcall_block(cs_icalls_content, emitted_blocks, icall.get_arguments_count());
 		}
 		RETURN_IF_ERROR(_generate_cs_native_calls(icall, cs_icalls_content));
 	}
@@ -2033,13 +2046,15 @@ Error BindingsGenerator::generate_cs_editor_project(const String &p_proj_dir) {
 	cs_icalls_content.append(INDENT1 "internal static ulong godot_api_hash = ");
 	cs_icalls_content.append(String::num_uint64(ClassDB::get_api_hash(ClassDB::API_EDITOR)) + ";\n");
 
-	cs_icalls_content.append(MEMBER_BEGIN "private const int VarArgsSpanThreshold = 16;\n");
-
 	cs_icalls_content.append("\n");
 
+	HashSet<int> emitted_blocks;
 	for (const InternalCall &icall : method_icalls) {
 		if (!icall.editor_only) {
 			continue;
+		}
+		if (!icall.is_vararg) {
+			emit_ptrcall_block(cs_icalls_content, emitted_blocks, icall.get_arguments_count());
 		}
 		RETURN_IF_ERROR(_generate_cs_native_calls(icall, cs_icalls_content));
 	}
@@ -3433,14 +3448,17 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 						<< "] = new IntPtr(&" << c_param_name << "_in);\n";
 			}
 		} else {
-			if (i > 0) {
-				c_args_var_content << ", ";
+			if (p_icall.get_arguments_count() > 1) {
+				c_args_var_content << INDENT2 C_LOCAL_PTRCALL_ARGS "[" << itos(i) << "] = ";
 			}
 			if (arg_type->c_in.size()) {
 				c_in_statements << sformat(arg_type->c_in, arg_type->c_type, c_param_name,
 						String(), String(), String(), INDENT2);
 			}
 			c_args_var_content << sformat(arg_type->c_arg_in, c_param_name);
+			if (p_icall.get_arguments_count() > 1) {
+				c_args_var_content << ";\n";
+			}
 		}
 
 		c_func_sig << ", " << arg_type->c_type_in << " " << c_param_name;
@@ -3562,25 +3580,15 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 			String vararg_arg = "arg" + argc_str;
 			String real_argc_str = itos(p_icall.get_arguments_count() - 1); // Arguments count without vararg
 
-			p_icall.get_arguments_count();
-
 			r_output << INDENT2 "int vararg_length = " << vararg_arg << ".Length;\n"
-					 << INDENT2 "int total_length = " << real_argc_str << " + vararg_length;\n";
-
-			r_output << INDENT2 "using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(vararg_length, VarArgsSpanThreshold);\n"
-					 << INDENT2 "Span<godot_variant.movable> varargs_span = vararg_length <= VarArgsSpanThreshold ?\n"
-					 << INDENT3 "stackalloc godot_variant.movable[System.Math.Max(1, vararg_length)] :\n"
-					 << INDENT3 "variantBuffer.Span;\n";
-
-			r_output << INDENT2 "using var pointerBuffer = new NativeCallBuffer<IntPtr>(total_length, VarArgsSpanThreshold);\n"
-					 << INDENT2 "Span<IntPtr> " C_LOCAL_PTRCALL_ARGS "_span = total_length <= VarArgsSpanThreshold ?\n"
-					 << INDENT3 "stackalloc IntPtr[System.Math.Max(1, total_length)] :\n"
-					 << INDENT3 "pointerBuffer.Span;\n";
-
-			r_output << INDENT2 "fixed (godot_variant.movable* varargs = &MemoryMarshal.GetReference(varargs_span))\n"
-					 << INDENT2 "fixed (IntPtr* " C_LOCAL_PTRCALL_ARGS " = "
-								"&MemoryMarshal.GetReference(" C_LOCAL_PTRCALL_ARGS "_span))\n"
-					 << OPEN_BLOCK_L2;
+					 << INDENT2 "int total_length = checked(" << real_argc_str << " + vararg_length);\n"
+					 << INDENT2 "int words = NativeArgumentBuffer.WordCount(vararg_length, total_length);\n"
+					 << INDENT2 "using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);\n"
+					 << INDENT2 "Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;\n"
+					 << INDENT2 "fixed (long* buffer = storage)\n"
+					 << OPEN_BLOCK_L2
+					 << INDENT3 "var varargs = (godot_variant.movable*)buffer;\n"
+					 << INDENT3 "var " C_LOCAL_PTRCALL_ARGS " = (IntPtr*)(varargs + vararg_length);\n";
 
 			r_output << c_in_statements.as_string();
 
@@ -3599,8 +3607,9 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 				// A single pointer local has the ptrcall layout without a dynamic stack allocation.
 				r_output << INDENT2 "void* call_arg = " << c_args_var_content.as_string() << ";\n";
 			} else {
-				r_output << INDENT2 "void** " C_LOCAL_PTRCALL_ARGS " = stackalloc void*["
-						 << argc_str << "] { " << c_args_var_content.as_string() << " };\n";
+				r_output << INDENT2 "CallArgs" << argc_str << " arguments;\n"
+						 << INDENT2 "void** " C_LOCAL_PTRCALL_ARGS " = (void**)&arguments;\n"
+						 << c_args_var_content.as_string();
 			}
 
 			generate_call_and_return_stmts(INDENT2);

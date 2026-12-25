@@ -13,6 +13,7 @@ namespace Godot
     public partial class GodotObject : IDisposable
     {
         private int _disposed;
+        private WeakReference<GodotObject>? _registration;
         private static readonly Type _cachedType = typeof(GodotObject);
 
         private static readonly ConditionalWeakTable<Type, Type> NativeBases = new();
@@ -73,7 +74,7 @@ namespace Godot
                     GetType(), cachedType);
             }
 
-            DisposablesTracker.RegisterGodotObject(this);
+            _registration = DisposablesTracker.RegisterGodotObject(this);
         }
 
         internal GodotObject(bool memoryOwn)
@@ -149,7 +150,8 @@ namespace Godot
                 NativePtr = IntPtr.Zero;
             }
 
-            DisposablesTracker.UnregisterGodotObject(this);
+            DisposablesTracker.UnregisterGodotObject(_registration);
+            _registration = null;
         }
 
         /// <summary>

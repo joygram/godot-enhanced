@@ -30,7 +30,7 @@ namespace Godot.Collections
     {
         internal godot_array.movable NativeValue;
 
-        private int _disposed;
+        private WeakReference<IDisposable>? _registration;
 
         /// <summary>
         /// Constructs a new empty <see cref="Array"/>.
@@ -38,7 +38,7 @@ namespace Godot.Collections
         public Array()
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
         }
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace Godot.Collections
             ArgumentNullException.ThrowIfNull(array);
 
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
 
             AddRange<Variant>(array.AsSpan());
         }
@@ -84,7 +84,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<StringName> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
 
             AddRange<StringName>(span);
         }
@@ -103,7 +103,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<NodePath> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
 
             AddRange<NodePath>(span);
         }
@@ -122,7 +122,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<Rid> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
 
             AddRange<Rid>(span);
         }
@@ -141,7 +141,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<GodotObject> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
 
             AddRange<GodotObject>(span);
         }
@@ -151,7 +151,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)(nativeValueToOwn.IsAllocated ?
                 nativeValueToOwn :
                 NativeFuncs.godotsharp_array_new());
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
         }
 
         // Explicit name to make it very clear
@@ -174,12 +174,12 @@ namespace Godot.Collections
 
         public void Dispose(bool disposing)
         {
-            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
+            if (!DisposablesTracker.TryBeginDispose(ref _registration, out var token))
                 return;
 
             NativeValue.DangerousSelfRef.Dispose();
 
-            DisposablesTracker.UnregisterDisposable(this);
+            DisposablesTracker.UnregisterDisposable(token);
         }
 
         /// <summary>
@@ -619,10 +619,10 @@ namespace Godot.Collections
             {
                 var self = (godot_array)NativeValue;
                 godot_variant* items = NativeFuncs.godotsharp_array_ptrw(ref self);
+                // Resolve the converter once per primitive/vector batch, including on the interpreter.
+                ref T first = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(span);
                 if (typeof(T) == typeof(int))
                 {
-                    // Hoist generic conversion out of the loop for the interpreter.
-                    ref T first = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(span);
                     ref int source = ref Unsafe.As<T, int>(ref first);
                     for (int i = 0; i < span.Length; i++)
                     {
@@ -630,13 +630,76 @@ namespace Godot.Collections
                         items[oldCount + i] = VariantUtils.CreateFromInt(Unsafe.Add(ref source, i));
                     }
                 }
-                else
+                else if (typeof(T) == typeof(long))
                 {
+                    ref long source = ref Unsafe.As<T, long>(ref first);
                     for (int i = 0; i < span.Length; i++)
                     {
-                        godot_variant value = VariantUtils.CreateFrom(span[i]);
                         items[oldCount + i].Dispose();
-                        items[oldCount + i] = value;
+                        items[oldCount + i] = VariantUtils.CreateFromInt(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(float))
+                {
+                    ref float source = ref Unsafe.As<T, float>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromFloat(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(double))
+                {
+                    ref double source = ref Unsafe.As<T, double>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromFloat(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Vector2))
+                {
+                    ref Vector2 source = ref Unsafe.As<T, Vector2>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromVector2(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Vector3))
+                {
+                    ref Vector3 source = ref Unsafe.As<T, Vector3>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromVector3(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Color))
+                {
+                    ref Color source = ref Unsafe.As<T, Color>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromColor(Unsafe.Add(ref source, i));
+                    }
+                }
+                else
+                {
+                    try
+                    {
+                        for (int i = 0; i < span.Length; i++)
+                        {
+                            godot_variant value = VariantUtils.CreateFrom(span[i]);
+                            items[oldCount + i].Dispose();
+                            items[oldCount + i] = value;
+                        }
+                    }
+                    catch
+                    {
+                        // Remove both partially converted values and default-initialized slots.
+                        Resize(oldCount);
+                        throw;
                     }
                 }
                 GC.KeepAlive(this);
@@ -1841,11 +1904,78 @@ namespace Godot.Collections
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
             }
 
-            for (int i = 0; i < count; i++)
+            // Span<T> rejects covariant reference arrays. Preserve normal array-store checks.
+            if (!typeof(T).IsValueType && array.GetType() != typeof(T[]))
             {
-                array[arrayIndex] = this[i];
-                arrayIndex++;
+                for (int i = 0; i < count; i++)
+                    array[arrayIndex + i] = this[i];
+                return;
             }
+            CopyTo(array.AsSpan(arrayIndex, count));
+        }
+
+        /// <summary>Copies all elements into caller-owned storage and returns the number written.</summary>
+        /// <exception cref="ArgumentException">The destination is too short.</exception>
+        public unsafe int CopyTo(Span<T> destination)
+        {
+            int count = Count;
+            if (destination.Length < count)
+                throw new ArgumentException("The destination is too short.", nameof(destination));
+            if (count == 0)
+                return 0;
+
+            var items = _underlyingArray.NativeValue.DangerousSelfRef.Elements;
+            ref T first = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(destination);
+            if (typeof(T) == typeof(int))
+            {
+                ref int output = ref Unsafe.As<T, int>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToInt32(items[i]);
+            }
+            else if (typeof(T) == typeof(long))
+            {
+                ref long output = ref Unsafe.As<T, long>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToInt64(items[i]);
+            }
+            else if (typeof(T) == typeof(float))
+            {
+                ref float output = ref Unsafe.As<T, float>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToFloat32(items[i]);
+            }
+            else if (typeof(T) == typeof(double))
+            {
+                ref double output = ref Unsafe.As<T, double>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToFloat64(items[i]);
+            }
+            else if (typeof(T) == typeof(Vector2))
+            {
+                ref Vector2 output = ref Unsafe.As<T, Vector2>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToVector2(items[i]);
+            }
+            else if (typeof(T) == typeof(Vector3))
+            {
+                ref Vector3 output = ref Unsafe.As<T, Vector3>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToVector3(items[i]);
+            }
+            else if (typeof(T) == typeof(Color))
+            {
+                ref Color output = ref Unsafe.As<T, Color>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToColor(items[i]);
+            }
+            else
+            {
+                // Object conversion may reenter user code. Reacquire the element on every iteration.
+                for (int i = 0; i < count; i++)
+                    destination[i] = this[i];
+            }
+            GC.KeepAlive(this);
+            return count;
         }
 
         /// <summary>

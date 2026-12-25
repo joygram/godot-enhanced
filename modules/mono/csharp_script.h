@@ -224,6 +224,17 @@ private:
 		}
 	};
 
+	// Name-only queries cannot use the (name, arity) trampoline key. Keep the
+	// first declaration for argument counts and preserve ambiguous overloads.
+	struct MemberLookup {
+		int method_index = -1;
+		bool overloaded = false;
+		bool method_proxy = false;
+		bool signal_proxy = false;
+		bool declared_signal = false;
+	};
+	AHashMap<StringName, MemberLookup> member_lookup;
+
 	using SignalKey = MethodKey;
 
 	/// Only includes methods declared in this exact script, not inherited ones.

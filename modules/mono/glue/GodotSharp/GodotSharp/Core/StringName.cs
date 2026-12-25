@@ -17,7 +17,7 @@ namespace Godot
     {
         internal godot_string_name.movable NativeValue;
 
-        private int _disposed;
+        private WeakReference<IDisposable>? _registration;
         // The native value is immutable. Cache its canonical text only when requested.
         private string? _text;
 
@@ -37,19 +37,19 @@ namespace Godot
 
         public void Dispose(bool disposing)
         {
-            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
+            if (!DisposablesTracker.TryBeginDispose(ref _registration, out var token))
                 return;
 
             NativeValue.DangerousSelfRef.Dispose();
             _text = null;
 
-            DisposablesTracker.UnregisterDisposable(this);
+            DisposablesTracker.UnregisterDisposable(token);
         }
 
         private StringName(godot_string_name nativeValueToOwn)
         {
             NativeValue = (godot_string_name.movable)nativeValueToOwn;
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
         }
 
         // Explicit name to make it very clear
@@ -72,7 +72,7 @@ namespace Godot
             if (!string.IsNullOrEmpty(name))
             {
                 NativeValue = (godot_string_name.movable)NativeFuncs.godotsharp_string_name_new_from_string(name);
-                DisposablesTracker.RegisterDisposable(this);
+                _registration = DisposablesTracker.RegisterDisposable(this);
             }
         }
 

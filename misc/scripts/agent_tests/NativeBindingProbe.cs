@@ -10,12 +10,67 @@ public partial class NativeBindingProbe : SceneTree
     private delegate bool Restore(G.Array data, out Delegate callback);
     private static Func<int, int> Offset(int offset) => x => x + offset;
 
+    private static void CheckBatch<[MustBeVariant] T>(T[] input) where T : unmanaged, IEquatable<T>
+    {
+        var values = new G.Array<T>();
+        using var storage = (G.Array)values;
+        values.AddRange(input);
+        values.AddRange(input.AsSpan());
+        Span<T> output = stackalloc T[input.Length * 2 + 1];
+        if (values.CopyTo(output[1..]) != input.Length * 2 ||
+            !output.Slice(1, input.Length).SequenceEqual(input) || !output[(input.Length + 1)..].SequenceEqual(input))
+            throw new Exception($"Batch conversion {typeof(T)}");
+        try { values.CopyTo(output[2..]); throw new Exception("Short span accepted"); }
+        catch (ArgumentException) { }
+    }
+
+    private static void CheckSnapshots()
+    {
+        CheckBatch(new[] { int.MinValue, 0, int.MaxValue });
+        CheckBatch(new[] { long.MinValue, 0L, long.MaxValue });
+        CheckBatch(new[] { 1.25f, -2.5f });
+        CheckBatch(new[] { 1.25, -2.5 });
+        CheckBatch(new[] { Vector2.Zero, Vector2.One });
+        CheckBatch(new[] { Vector3.Zero, Vector3.One });
+        CheckBatch(new[] { Colors.Red, Colors.Blue });
+        var dictionary = new G.Dictionary<int, int> { [4] = 8, [3] = 9 };
+        using var store = (G.Dictionary)dictionary;
+        Span<KeyValuePair<int, int>> pairs = stackalloc KeyValuePair<int, int>[3];
+        int count = dictionary.CopyTo(pairs[1..]);
+        dictionary[4] = 10;
+        dictionary.Remove(3);
+        if (count != 2 || pairs[1].Key != 4 || pairs[1].Value != 8 || pairs[2].Value != 9)
+            throw new Exception("Mutable dictionary snapshot");
+        if (dictionary.CopyTo(pairs) != 1 || pairs[0].Value != 10)
+            throw new Exception("Snapshot refresh");
+        try { dictionary.CopyTo(Span<KeyValuePair<int, int>>.Empty); throw new Exception("Short map span"); }
+        catch (ArgumentException) { }
+        var refs = new G.Array<RefCounted>();
+        using var refsOwner = (G.Array)refs;
+        using var live = new RefCounted();
+        var disposed = new RefCounted();
+        disposed.Dispose();
+        refs.Add(live);
+        int before = live.GetReferenceCount();
+        try { refs.AddRange(new[] { live, disposed }); throw new Exception("Invalid reference accepted"); }
+        catch (ObjectDisposedException) { }
+        if (refs.Count != 1 || refs[0] != live || live.GetReferenceCount() != before)
+            throw new Exception("Failed batch retained partial values");
+    }
+
     private static unsafe void CheckArgumentBuffers()
     {
         static void Read(object target, Godot.NativeInterop.NativeVariantPtrArgs args,
             out Godot.NativeInterop.godot_variant result)
         {
             ((Action)target)();
+            if (args.Count == 0)
+            {
+                try { _ = args[0].Type; throw new Exception("Missing argument bound"); }
+                catch (IndexOutOfRangeException) { }
+                try { _ = args[-1].Type; throw new Exception("Negative argument bound"); }
+                catch (IndexOutOfRangeException) { }
+            }
             int total = 0;
             for (int i = 0; i < args.Count; i++)
                 total += Godot.NativeInterop.VariantUtils.ConvertToInt32(args[i]);
@@ -42,6 +97,13 @@ public partial class NativeBindingProbe : SceneTree
             owner.Dispose();
         }
 
+        var burst = new G.Array[512];
+        for (int i = 0; i < burst.Length; i++) burst[i] = new G.Array();
+        System.Threading.Tasks.Parallel.For(0, burst.Length * 2, i => burst[i % burst.Length].Dispose());
+        using var reused = new G.Array();
+        reused.Add(23);
+        foreach (var prior in burst) prior.Dispose();
+        if (reused[0].AsInt32() != 23) throw new Exception("Reused registry token");
         Twice(new G.Array());
         Twice(new G.Dictionary());
         using var sameName = new StringName("probe");
@@ -272,6 +334,7 @@ public partial class NativeBindingProbe : SceneTree
                     emptyPaths.As<NodePath[]>().Length != 0 || nullPaths.VariantType != Variant.Type.Nil)
                     throw new Exception("Native reference array conversion");
             }
+            CheckSnapshots();
             CheckArgumentBuffers();
             CheckRepeatedDispose();
             CheckArrayOwnership();

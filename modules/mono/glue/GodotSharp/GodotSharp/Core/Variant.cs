@@ -22,12 +22,12 @@ public partial struct Variant : IDisposable
         private godot_variant.movable _native;
         internal godot_variant.movable Value => _native;
 
-        private int _disposed;
+        private WeakReference<IDisposable>? _registration;
 
         public Disposer(in godot_variant.movable nativeVar)
         {
             _native = nativeVar;
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
         }
 
         ~Disposer()
@@ -43,12 +43,12 @@ public partial struct Variant : IDisposable
 
         private void Dispose(bool disposing)
         {
-            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
+            if (!DisposablesTracker.TryBeginDispose(ref _registration, out var token))
                 return;
 
             _native.DangerousSelfRef.Dispose();
 
-            DisposablesTracker.UnregisterDisposable(this);
+            DisposablesTracker.UnregisterDisposable(token);
         }
     }
 

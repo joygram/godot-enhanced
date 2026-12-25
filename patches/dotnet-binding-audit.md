@@ -6,6 +6,36 @@ After generating both glue projects and building the editor and local packages i
 
 The static pass checks callback order and arity in both directions, generated method links, dispatch and known allocation regressions. bin/interop-audit/patterns.tsv includes candidates in tooling and tests. Its line-based matches can miss multiline expressions and include comments or strings. The context column is an approximate declaration. bindings.tsv maps call sites to shared stubs. The runtime pass checks ClassDB signatures and exercises representative values, lifetime, collection and call paths. Signature lookup alone does not execute each API.
 
+## Integrated Windows check
+
+GE 1.6 candidate after the native dispatch and registry changes. Windows x64, .NET 11, headless editor. Both C# callers used an optimized Debug project. Four alternating processes per version ran three samples each. The table reports medians, with managed bytes on the calling thread. Native allocation and other threads are outside these counters.
+
+| Work per sample | GE 1.5 ms | GE 1.6 ms | GE 1.5 bytes | GE 1.6 bytes |
+|---|---:|---:|---:|---:|
+| Typed dictionary, 50 × 1,024 entries | 99.379 | 2.529 | 2,000 | 0 |
+| Untyped dictionary, 50 × 1,024 entries | 104.582 | 10.175 | 5,600 | 0 |
+| Array concatenation, 500 pairs | 35.789 | 4.034 | 60,000 | 28,000 |
+| Managed callback, 10,000 calls | 2.634 | 0.539 | 0 | 0 |
+| Object.Call, 12 arguments × 10,000 | 1.838 | 1.698 | 4,400,000 | 0 |
+| Script construction, 1,000 instances | 1.577 | 1.143 | 408,000 | 96,000 |
+| Owned packed int array, 10,000 copies | 1.757 | 1.799 | 41,200,000 | 41,200,000 |
+| Borrowed packed int view, 10,000 reads | — | 0.410 | — | 0 |
+
+In a separate unoptimized Debug probe with 96 additional exports, typed dictionary iteration took 6.712 ms versus 2.699 ms in GDScript. Array concatenation took 3.913 ms versus 4.386 ms in GDScript. The optimized C# results above use a different caller configuration. For read-only access to a packed array use `Variant.ReadPackedArray` within its callback. An owned array still requires a copy. Use `CopyTo(Span<KeyValuePair<TKey, TValue>>)` for a point-in-time dictionary snapshot. Mutable foreach preserves updates and skips deleted keys.
+
+The desktop battle fixture used ten battles and 300 simulation steps per frame with SQLite initialization excluded. Each tier had 240 sampled frames per version across four runs, with 90 warmup frames per process. Each row adds the indicated operation to the preceding row.
+
+| Tier | Work ms 1.5 → 1.6 | Interval ms 1.5 → 1.6 | Managed bytes/frame 1.5 → 1.6 |
+|---|---:|---:|---:|
+| Simulation | 0.3872 → 0.3590 | 6.8998 → 6.8999 | 496,352 → 496,352 |
+| Write Node2D.Position | 0.3820 → 0.3785 | 6.9004 → 6.8998 | 496,352 → 496,352 |
+| Call get_position | 0.4525 → 0.4372 | 6.9005 → 6.9006 | 496,352 → 496,352 |
+| Iterate 32 entries every 16 steps | 0.5484 → 0.5197 | 6.9006 → 6.8994 | 497,112 → 496,352 |
+
+The last tier had an identical p95 frame interval of 6.9205 ms. These runs show no material frame-rate change. They do not cover browser execution, rendering, or full game memory use.
+
+Rebuild C# consumers of the concrete array and dictionary enumerators. The native runtime now has 231 interop slots. Keep the editor, managed API, templates and NuGet packages together. The earlier browser matrix predates this ABI.
+
 ## Windows x64 desktop sample
 
 Initial candidate 3e1a8a0ee6. Headless .NET 11 debug projects, GE 1.5.0 and candidate editors. Four fresh processes per build in alternating order, three samples per process. Median milliseconds and managed bytes on the calling thread. Native allocations are excluded. The baseline probe uses GE_BASELINE to omit new APIs.

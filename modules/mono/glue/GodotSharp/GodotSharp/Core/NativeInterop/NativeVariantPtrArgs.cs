@@ -28,7 +28,12 @@ namespace Godot.NativeInterop
         public ref godot_variant this[int index]
         {
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
-            get => ref *_args[index];
+            get
+            {
+                if ((uint)index >= (uint)_argc)
+                    throw new System.IndexOutOfRangeException();
+                return ref *_args[index];
+            }
         }
     }
 }

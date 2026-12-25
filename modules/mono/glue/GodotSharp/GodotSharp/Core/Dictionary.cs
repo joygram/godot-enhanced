@@ -24,7 +24,7 @@ namespace Godot.Collections
     {
         internal godot_dictionary.movable NativeValue;
 
-        private int _disposed;
+        private WeakReference<IDisposable>? _registration;
 
         /// <summary>
         /// Constructs a new empty <see cref="Dictionary"/>.
@@ -32,7 +32,7 @@ namespace Godot.Collections
         public Dictionary()
         {
             NativeValue = (godot_dictionary.movable)NativeFuncs.godotsharp_dictionary_new();
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
         }
 
         private Dictionary(godot_dictionary nativeValueToOwn)
@@ -40,7 +40,7 @@ namespace Godot.Collections
             NativeValue = (godot_dictionary.movable)(nativeValueToOwn.IsAllocated ?
                 nativeValueToOwn :
                 NativeFuncs.godotsharp_dictionary_new());
-            DisposablesTracker.RegisterDisposable(this);
+            _registration = DisposablesTracker.RegisterDisposable(this);
         }
 
         // Explicit name to make it very clear
@@ -63,12 +63,12 @@ namespace Godot.Collections
 
         public void Dispose(bool disposing)
         {
-            if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
+            if (!DisposablesTracker.TryBeginDispose(ref _registration, out var token))
                 return;
 
             NativeValue.DangerousSelfRef.Dispose();
 
-            DisposablesTracker.UnregisterDisposable(this);
+            DisposablesTracker.UnregisterDisposable(token);
         }
 
         /// <summary>
@@ -449,6 +449,20 @@ namespace Godot.Collections
         }
 
         /// <summary>
+        /// Copies a snapshot of all entries in insertion order to caller-owned storage.
+        /// Returns the number of entries written. Later mutations do not change the snapshot.
+        /// </summary>
+        /// <exception cref="ArgumentException">The destination is too short.</exception>
+        public int CopyTo(Span<KeyValuePair<Variant, Variant>> destination)
+        {
+            int count = Count;
+            if (destination.Length < count)
+                throw new ArgumentException("The destination is too short.", nameof(destination));
+            CopyPairs(destination[..count]);
+            return count;
+        }
+
+        /// <summary>
         /// Copies the elements of this <see cref="Dictionary"/> to the given untyped
         /// <see cref="KeyValuePair{TKey, TValue}"/> array, starting at the given index.
         /// </summary>
@@ -478,7 +492,7 @@ namespace Godot.Collections
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
 
-            CopyPairs(array, arrayIndex, count);
+            CopyPairs(array.AsSpan(arrayIndex, count));
         }
 
         private godot_array SnapshotPairs()
@@ -494,8 +508,9 @@ namespace Godot.Collections
         }
 
         internal unsafe void CopyPairs<[MustBeVariant] TKey, [MustBeVariant] TValue>(
-            KeyValuePair<TKey, TValue>[] destination, int offset, int count)
+            Span<KeyValuePair<TKey, TValue>> destination)
         {
+            int count = destination.Length;
             if (count == 0)
                 return;
 
@@ -505,7 +520,7 @@ namespace Godot.Collections
 
             var data = pairs.Elements;
             for (int i = 0; i < count; i++)
-                destination[offset + i] = new(VariantUtils.ConvertTo<TKey>(data[2 * i]),
+                destination[i] = new(VariantUtils.ConvertTo<TKey>(data[2 * i]),
                     VariantUtils.ConvertTo<TValue>(data[2 * i + 1]));
         }
 
@@ -1003,6 +1018,20 @@ namespace Godot.Collections
         }
 
         /// <summary>
+        /// Copies a snapshot of all entries in insertion order to caller-owned storage.
+        /// Returns the number of entries written. Later mutations do not change the snapshot.
+        /// </summary>
+        /// <exception cref="ArgumentException">The destination is too short.</exception>
+        public int CopyTo(Span<KeyValuePair<TKey, TValue>> destination)
+        {
+            int count = Count;
+            if (destination.Length < count)
+                throw new ArgumentException("The destination is too short.", nameof(destination));
+            _underlyingDict.CopyPairs(destination[..count]);
+            return count;
+        }
+
+        /// <summary>
         /// Copies the elements of this <see cref="Dictionary{TKey, TValue}"/> to the given
         /// untyped C# array, starting at the given index.
         /// </summary>
@@ -1032,7 +1061,7 @@ namespace Godot.Collections
                 throw new ArgumentException(
                     "Destination array was not long enough. Check destIndex and length, and the array's lower bounds.");
 
-            _underlyingDict.CopyPairs(array, arrayIndex, count);
+            _underlyingDict.CopyPairs(array.AsSpan(arrayIndex, count));
         }
 
         bool ICollection<KeyValuePair<TKey, TValue>>.Remove(KeyValuePair<TKey, TValue> item)
