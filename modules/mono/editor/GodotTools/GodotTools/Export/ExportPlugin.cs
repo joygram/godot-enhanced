@@ -20,6 +20,9 @@ namespace GodotTools.Export
     {
         public override string _GetName() => "C#";
 
+        private const string ProtectWeb = "dotnet/web_release_protection";
+        private bool _protectWeb;
+
         private List<string> _tempFolders = new List<string>();
 
         private static bool ProjectContainsDotNet()
@@ -38,6 +41,20 @@ namespace GodotTools.Export
         public override Godot.Collections.Array<Godot.Collections.Dictionary> _GetExportOptions(EditorExportPlatform platform)
         {
             var exportOptionList = new Godot.Collections.Array<Godot.Collections.Dictionary>();
+
+            if (platform.GetOsName().Equals(OS.Platforms.Web, StringComparison.OrdinalIgnoreCase))
+            {
+                exportOptionList.Add(new Godot.Collections.Dictionary
+                {
+                    { "option", new Godot.Collections.Dictionary
+                        {
+                            { "name", ProtectWeb },
+                            { "type", (int)Variant.Type.Bool }
+                        }
+                    },
+                    { "default_value", false }
+                });
+            }
 
             if (platform.GetOsName().Equals(OS.Platforms.Android, StringComparison.OrdinalIgnoreCase))
             {
@@ -140,7 +157,7 @@ namespace GodotTools.Export
 
             bool includeScriptsContent = (bool)GetOption("dotnet/include_scripts_content");
 
-            if (!includeScriptsContent)
+            if (_protectWeb || !includeScriptsContent)
             {
                 // We don't want to include the source code on exported games.
 
@@ -155,6 +172,7 @@ namespace GodotTools.Export
 
         public override void _ExportBegin(string[] features, bool isDebug, string path, uint flags)
         {
+            _protectWeb = false;
             base._ExportBegin(features, isDebug, path, flags);
 
             try
@@ -179,11 +197,12 @@ namespace GodotTools.Export
             if (!TryDeterminePlatformFromOSName(osName, out string? platform))
                 throw new NotSupportedException("Target platform not supported.");
 
+            _protectWeb = !isDebug && platform == OS.Platforms.Web && (bool)GetOption(ProtectWeb);
             bool useAndroidLinuxBionic = (bool)GetOption("dotnet/android_use_linux_bionic");
             PublishConfig publishConfig = new()
             {
                 BuildConfig = isDebug ? "ExportDebug" : "ExportRelease",
-                IncludeDebugSymbols = (bool)GetOption("dotnet/include_debug_symbols"),
+                IncludeDebugSymbols = !_protectWeb && (bool)GetOption("dotnet/include_debug_symbols"),
                 RidOS = DetermineRuntimeIdentifierOS(platform, useAndroidLinuxBionic),
                 Archs = [],
                 UseTempDir = platform != OS.Platforms.iOS, // xcode project links directly to files in the publish dir, so use one that sticks around.
@@ -286,6 +305,12 @@ namespace GodotTools.Export
                     var extraProperties = new List<string>();
                     if (platform == OS.Platforms.Web)
                         extraProperties.Add($"GodotWebThreads={((bool)GetOption("variant/thread_support") ? "true" : "false")}");
+                    if (_protectWeb)
+                    {
+                        // The protected DLL must never be paired with precompiled method tokens.
+                        extraProperties.Add("RunAOTCompilation=false");
+                        extraProperties.Add("WasmEmitSymbolMap=false");
+                    }
                     // godot-enhanced: Android NativeAOT (linux-bionic) links with the NDK clang → tell the SDK where it is.
                     if (ridOS == OS.DotNetOS.LinuxBionic)
                     {
@@ -320,6 +345,12 @@ namespace GodotTools.Export
                     };
 
                     string assemblyPath = Path.Combine(publishOutputDir, $"{GodotSharpDirs.ProjectAssemblyName}.dll");
+                    byte[]? protectedAssembly = null;
+                    if (_protectWeb)
+                    {
+                        string maps = ProjectSettings.GlobalizePath("res://.godot/mono/release-maps");
+                        protectedAssembly = WebReleaseProtection.Apply(assemblyPath, maps);
+                    }
                     string nativeAotPath = Path.Combine(publishOutputDir,
                         $"{GodotSharpDirs.ProjectAssemblyName}.{soExt}");
 
@@ -371,6 +402,9 @@ namespace GodotTools.Export
                         },
                         filterFile: file =>
                         {
+                            if (_protectWeb && WebReleaseProtection.IsDevelopmentFile(file))
+                                return false;
+
                             if (platform == OS.Platforms.iOS)
                             {
                                 // Exclude the dylib artifact, since it's included separately as an xcframework.
@@ -470,7 +504,8 @@ namespace GodotTools.Export
                                     }
 
                                     string filePath = SanitizeSlashes(Path.GetRelativePath(publishOutputDir, path));
-                                    byte[] fileData = File.ReadAllBytes(path);
+                                    byte[] fileData = protectedAssembly != null && path == assemblyPath
+                                        ? protectedAssembly : File.ReadAllBytes(path);
                                     string hash = Convert.ToBase64String(SHA512.HashData(fileData));
 
                                     manifest.Append(CultureInfo.InvariantCulture, $"{filePath}\t{hash}\n");
@@ -623,6 +658,7 @@ namespace GodotTools.Export
 
         public override void _ExportEnd()
         {
+            _protectWeb = false;
             base._ExportEnd();
 
             string aotTempDir = Path.Combine(Path.GetTempPath(), $"godot-aot-{System.Environment.ProcessId}");

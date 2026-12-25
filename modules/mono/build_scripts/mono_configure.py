@@ -119,6 +119,21 @@ def configure(env, env_mono):
         elif os.path.isfile(native_packages_props):
             os.remove(native_packages_props)
 
+        # The generated tables list the callbacks of one runtime pack flavor. An incremental publish keeps those of
+        # the other flavor, and then .NET timers stop a single-threaded game ("timerHandler" is null).
+        intermediate_dir = os.path.join(get_runtime_pack_project_path, "obj", "Release")
+        flavor = "threads" if env["threads"] else "nothreads"
+        flavor_path = os.path.join(intermediate_dir, "flavor.txt")
+        published_flavor = ""
+        if os.path.isfile(flavor_path):
+            with open(flavor_path, encoding="utf-8") as f:
+                published_flavor = f.read()
+        if published_flavor != flavor:
+            shutil.rmtree(intermediate_dir, ignore_errors=True)
+            os.makedirs(intermediate_dir)
+            with open(flavor_path, "w", encoding="utf-8") as f:
+                f.write(flavor)
+
         import subprocess
         exit_code = subprocess.call(
             [
