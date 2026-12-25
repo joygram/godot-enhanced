@@ -21,6 +21,7 @@ namespace GodotTools.Export
         public override string _GetName() => "C#";
 
         private const string ProtectWeb = "dotnet/web_release_protection";
+        private const string ExpandProtection = "dotnet/web_protect_game_logic";
         private bool _protectWeb;
 
         private List<string> _tempFolders = new List<string>();
@@ -44,16 +45,19 @@ namespace GodotTools.Export
 
             if (platform.GetOsName().Equals(OS.Platforms.Web, StringComparison.OrdinalIgnoreCase))
             {
-                exportOptionList.Add(new Godot.Collections.Dictionary
+                foreach (string option in new[] { ProtectWeb, ExpandProtection })
                 {
-                    { "option", new Godot.Collections.Dictionary
-                        {
-                            { "name", ProtectWeb },
-                            { "type", (int)Variant.Type.Bool }
-                        }
-                    },
-                    { "default_value", false }
-                });
+                    exportOptionList.Add(new Godot.Collections.Dictionary
+                    {
+                        { "option", new Godot.Collections.Dictionary
+                            {
+                                { "name", option },
+                                { "type", (int)Variant.Type.Bool }
+                            }
+                        },
+                        { "default_value", false }
+                    });
+                }
             }
 
             if (platform.GetOsName().Equals(OS.Platforms.Android, StringComparison.OrdinalIgnoreCase))
@@ -503,7 +507,7 @@ namespace GodotTools.Export
                                     if (_protectWeb && filePath.Equals(Path.GetFileName(assemblyPath), StringComparison.OrdinalIgnoreCase))
                                     {
                                         string maps = ProjectSettings.GlobalizePath("res://.godot/mono/release-maps");
-                                        fileData = WebReleaseProtection.Apply(path, maps);
+                                        fileData = WebReleaseProtection.Apply(path, maps, (bool)GetOption(ExpandProtection));
                                         packedProtectedAssembly = true;
                                     }
                                     else

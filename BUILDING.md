@@ -82,13 +82,16 @@ C# 순서:
 - Web 프리셋 → .NET → Web Release Protection 켜기 (`dotnet/web_release_protection=true`, 기본 꺼짐)
 - 적용 범위 = Release + 일반 Mono 인터프리터 템플릿 + 서명 없는 게임 DLL. 디버그·다른 플랫폼은 기존 설정 유지
 - 보호 시 `RunAOTCompilation=false` 강제. 게임 전용 AOT 템플릿과 함께 사용 금지
-- publish → 게임 DLL의 비공개 메서드 이름 변경 → 재로딩·이름·심볼 검사 → 변경된 바이트로 manifest 해시 계산 → PCK 저장
-- 대상 = Object 직계 일반 클래스 중 중첩·제네릭·인터페이스 구현·특성·직렬화 대상 제외. 가상·특수·제네릭·특성 있는 메서드와 문자열 리터럴로 호출하는 이름 보존
+- 기본 보호 = 일반 Object 직계 클래스의 비공개 메서드. Web Protect Game Logic 추가 시 확장 보호 (`dotnet/web_protect_game_logic=true`, 기본 꺼짐, 단독 사용 시 효과 없음)
+- 확장 보호 = 일반 클래스의 private·internal·public 비가상 메서드, 게임 내 상속·중첩 클래스의 적격 메서드, 비공개 최상위 정적 도우미 클래스 이름
+- 자동 보존 = Godot·GodotPlugins 네임스페이스, 외부 기반 클래스 및 해당 파생 스크립트, 속성 접근자·필드·이벤트·가상 메서드·제네릭·인터페이스 구현 클래스·직렬화 특성·문자열과 일치하는 메서드명
+- 게임 DLL만 변경. 공개 메서드를 별도 DLL이나 외부 플러그인에서 호출하면 해당 API를 제외하거나 확장 보호 끄기
+- publish → 이름 변경 → 재로딩·이름·심볼 검사 → 변경된 바이트로 manifest 해시 계산 → PCK 저장
 - 동적 조합·외부 설정으로 찾는 메서드는 `[System.Reflection.Obfuscation(Exclude = true)]` 부여 후 호출 검증
-- 원본 C# 스크립트와 게시 폴더의 디버그 심볼 제외. IL 본문·문자열·공개 API는 여전히 분석 가능. 비밀값 저장 금지
+- 원본 C# 스크립트와 게시 폴더의 디버그 심볼 제외. IL 본문·문자열은 여전히 분석 가능. 비밀값 저장 금지
 - 로컬 매핑 = `.godot/mono/release-maps/<게임 DLL SHA256>.json`. 오류 분석용으로 빌드별 보관, 배포 제외
 - 검증 = Python Playwright와 Chromium 설치 후 저장소 루트에서 `python misc/scripts/agent_tests/web_release_protection.py <.NET 편집기> <web_release.zip>` 실행
-- 통과 기준 = 보호 켬·끔 PCK 비교, Chromium의 시그널·리플렉션 계산 결과 43, `WEB_RELEASE_PROTECTION_OK`
+- 통과 기준 = 보호 켬·끔 PCK 비교, Chromium의 시그널·리플렉션 계산 결과 43, 일반판 → 확장판 → 일반판 저장값 41 → 42 → 43, `WEB_RELEASE_PROTECTION_OK`
 
 Linux arm64:
 
