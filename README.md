@@ -14,6 +14,8 @@
 <p align="center"><a href="https://yangvil-godot-csharp.deuklab.workers.dev"><strong>▶ Play YangVil in your browser · 브라우저에서 바로 플레이</strong></a></p>
 <p align="center"><a href="ENHANCED_HISTORY.md#installers">Install · 설치</a> · <a href="GDX.md">GDX</a> · <a href="BUILDING.md">Build</a> · <a href="https://github.com/joygram/godot-enhanced/releases">Downloads · 다운로드</a></p>
 
+<p align="center"><a href="doc/gdx-yangvil.md">냥빌 C#으로 GDX 실습</a> · <a href="doc/gdx-yangvil.md#english">Hands-on GDX with YangVil</a> · <a href="https://github.com/joygram/yangvil-godot-csharp">Game source · 게임 소스</a></p>
+
 <a id="english"></a>
 
 ## Why Godot Enhanced?

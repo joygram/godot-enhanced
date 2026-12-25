@@ -2,6 +2,8 @@
 
 ## GDX UI 1.3.0
 
+[실제 C# 게임으로 시작하기](gdx-yangvil.md) · [Try the YangVil tutorial](gdx-yangvil.md#english) · [Source](https://github.com/joygram/yangvil-godot-csharp)
+
 실측한 화면에서 부품별 상태와 글자 공간을 추출해요. 프로젝트의 미리보기 세션에서 테마를 검증하고, 사용자가 승인했을 때만 같은 명령에 `--apply`를 추가해요.
 
 Measure real screens before producing a parts sheet. Run in an isolated preview session with the project's design contract.

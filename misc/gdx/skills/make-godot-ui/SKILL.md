@@ -7,6 +7,10 @@ description: Migrate existing Godot scenes to GDX UI, audit themes and layouts, 
 
 Use the project’s Godot Enhanced build and Node 22+. HTML design workflows also need Chrome or Edge.
 
+## Runtime-built C# screens
+
+For a working example, see the [YangVil tutorial](https://github.com/joygram/godot-enhanced/blob/main/doc/gdx-yangvil.md) and [project](https://github.com/joygram/yangvil-godot-csharp). In YangVil, use `npm run ui:lesson` for the exercise and `npm run ui:verify` for a clean measurement. These are project commands. In other games, discover the actual entry points and use their own save isolation and screen owners. Trace dynamic controls from the C# factory to the rendered tree, including popups. Compare the same state, viewport and language before and after edits. Use measured components for parts prompts and verify the original thresholds again.
+
 ## Inspect a running session
 
 Use `gdx list` and reuse the requested live session with `gdx dashboard --session NAME`. Keep its private local URL out of logs and shared reports. Check for automatically registered desktop games (F5/F6 or direct launch) before starting another game. Ctrl+Shift+F12 opens the inspector in the running game on demand. Enable the board-wide 게임 강조 switch (off by default) to highlight a selected Control, or hover it in the game and press Ctrl+Shift+F11. Ctrl+Shift+click selects a control in a desktop game. Save a baseline before changing live sizing, margins, alignment or font overrides. Revert unsaved edits per instance. Review the exact .tscn path and shared-instance impact before saving. Runtime-created nodes are preview-only. Refresh the tree to compare geometry, theme and properties by path. Verify the instance and scene before making changes. Normal runs use real saves. Use a dedicated isolated run for state-changing tests or older builds. Check `gdx offers` for layout and safe preview states. A dashboard handoff includes request.md, screen.png and context.json. Verify the current PID and node path before editing, then recapture and audit the result. Never send a screenshot to another agent without explicit user authorization.

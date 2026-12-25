@@ -1,4 +1,6 @@
-# GDX for Godot Enhanced 1.0.1
+# GDX for Godot Enhanced 1.3.0
+
+[Hands-on C# tutorial](doc/gdx-yangvil.md#english) · [냥빌 실전 가이드](doc/gdx-yangvil.md) · [YangVil source](https://github.com/joygram/yangvil-godot-csharp)
 
 [Home](README.md) · [Reward demo](#try-the-reward-screen) · [보상 창 실습](#보상-창-직접-실행하기) · [Play](#play) · [Design](#design) · [Agents](#agents) · [한국어 실습](#한국어-실습)
 
