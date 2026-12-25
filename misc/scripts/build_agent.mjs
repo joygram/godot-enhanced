@@ -6,5 +6,5 @@ import { fileURLToPath } from "node:url";
 serve({
 	root: fileURLToPath(new URL("../../", import.meta.url)),
 	build,
-	watch: [import.meta.url, new URL("./godot_build.mjs", import.meta.url)],
+	watch: [fileURLToPath(import.meta.url), new URL("./godot_build.mjs", import.meta.url)],
 });
