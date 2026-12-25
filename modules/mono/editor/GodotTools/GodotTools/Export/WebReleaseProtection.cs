@@ -62,8 +62,11 @@ internal static class WebReleaseProtection
 
         output.Position = 0;
         using var check = ModuleDefinition.ReadModule(output);
-        var names = check.GetTypes().SelectMany(t => t.Methods).Select(m => m.Name).ToHashSet();
-        if (!names.IsSupersetOf(mapping.Keys) || check.GetDebugHeader().Entries.Any(e =>
+        var verified = check.GetTypes().SelectMany(t => t.Methods).ToArray();
+        var names = verified.Select(m => m.Name).ToHashSet(StringComparer.Ordinal);
+        var signatures = verified.Select(m => m.FullName).ToHashSet(StringComparer.Ordinal);
+        if (verified.Length != methods.Length || !names.IsSupersetOf(mapping.Keys) ||
+            signatures.Overlaps(mapping.Values) || check.GetDebugHeader().Entries.Any(e =>
                 e.Directory.Type == ImageDebugType.EmbeddedPortablePdb))
             throw new InvalidDataException("Web release assembly verification failed.");
 

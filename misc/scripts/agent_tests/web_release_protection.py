@@ -5,12 +5,14 @@ import json
 import pathlib
 import subprocess
 import sys
+import tempfile
 import threading
 
 from playwright.sync_api import sync_playwright
 
 editor, template = [pathlib.Path(arg).resolve() for arg in sys.argv[1:]]
-root = pathlib.Path("bin/web-protection-check").resolve()
+scratch = tempfile.TemporaryDirectory(dir="bin", prefix="web-protection-")
+root = pathlib.Path(scratch.name).resolve()
 game = root / "game"
 web = root / "web"
 for folder in (game, web):
@@ -113,4 +115,15 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler
             page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
         browser.close()
     server.shutdown()
+
+# Switching off must restore normal packaging, including the original source setting.
+preset = game / "export_presets.cfg"
+options = preset.read_text(encoding="utf-8")
+write(preset.name, options.replace("web_release_protection=true", "web_release_protection=false"))
+subprocess.run([editor, "--headless", "--export-release", "Web", web / "plain.html"],
+               cwd=game, check=True, timeout=600)
+plain = (web / "plain.pck").read_bytes()
+assert b"HiddenCalculation" in plain and b"SOURCE_ONLY_MARKER" in plain
+assert b"__p0" not in plain
+scratch.cleanup()
 print("WEB_RELEASE_PROTECTION_OK")

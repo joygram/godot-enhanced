@@ -77,6 +77,19 @@ C# 순서:
 - C# 웹 템플릿 = glue 필요 → 편집기 다음 (`module_mono_enabled=yes module_sqlite_enabled=yes`, emsdk + wasm-tools)
 - 설계: [patches/dotnet-web-export.md](patches/dotnet-web-export.md)
 
+#### C# 웹 릴리스 보호
+
+- Web 프리셋 → .NET → Web Release Protection 켜기 (`dotnet/web_release_protection=true`, 기본 꺼짐)
+- 적용 범위 = Release + 일반 Mono 인터프리터 템플릿 + 서명 없는 게임 DLL. 디버그·다른 플랫폼은 기존 설정 유지
+- 보호 시 `RunAOTCompilation=false` 강제. 게임 전용 AOT 템플릿과 함께 사용 금지
+- publish → 게임 DLL의 비공개 메서드 이름 변경 → 재로딩·이름·심볼 검사 → 변경된 바이트로 manifest 해시 계산 → PCK 저장
+- 대상 = Object 직계 일반 클래스 중 중첩·제네릭·인터페이스 구현·특성·직렬화 대상 제외. 가상·특수·제네릭·특성 있는 메서드와 문자열 리터럴로 호출하는 이름 보존
+- 동적 조합·외부 설정으로 찾는 메서드는 `[System.Reflection.Obfuscation(Exclude = true)]` 부여 후 호출 검증
+- 원본 C# 스크립트와 게시 폴더의 디버그 심볼 제외. IL 본문·문자열·공개 API는 여전히 분석 가능. 비밀값 저장 금지
+- 로컬 매핑 = `.godot/mono/release-maps/<게임 DLL SHA256>.json`. 오류 분석용으로 빌드별 보관, 배포 제외
+- 검증 = Python Playwright와 Chromium 설치 후 저장소 루트에서 `python misc/scripts/agent_tests/web_release_protection.py <.NET 편집기> <web_release.zip>` 실행
+- 통과 기준 = 보호 켬·끔 PCK 비교, Chromium의 시그널·리플렉션 계산 결과 43, `WEB_RELEASE_PROTECTION_OK`
+
 Linux arm64:
 
 - `platform/linuxbsd/detect.py`: x86_64 에서 `arch=arm64` → `aarch64-linux-gnu-*` 자동 사용

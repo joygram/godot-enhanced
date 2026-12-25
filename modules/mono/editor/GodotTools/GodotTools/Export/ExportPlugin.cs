@@ -345,12 +345,6 @@ namespace GodotTools.Export
                     };
 
                     string assemblyPath = Path.Combine(publishOutputDir, $"{GodotSharpDirs.ProjectAssemblyName}.dll");
-                    byte[]? protectedAssembly = null;
-                    if (_protectWeb)
-                    {
-                        string maps = ProjectSettings.GlobalizePath("res://.godot/mono/release-maps");
-                        protectedAssembly = WebReleaseProtection.Apply(assemblyPath, maps);
-                    }
                     string nativeAotPath = Path.Combine(publishOutputDir,
                         $"{GodotSharpDirs.ProjectAssemblyName}.{soExt}");
 
@@ -386,6 +380,7 @@ namespace GodotTools.Export
                     if (!config.BundleOutputs)
                         continue;
 
+                    bool packedProtectedAssembly = false;
                     var manifest = new StringBuilder();
 
                     // Add to the exported project shared object list or packed resources.
@@ -504,8 +499,17 @@ namespace GodotTools.Export
                                     }
 
                                     string filePath = SanitizeSlashes(Path.GetRelativePath(publishOutputDir, path));
-                                    byte[] fileData = protectedAssembly != null && path == assemblyPath
-                                        ? protectedAssembly : File.ReadAllBytes(path);
+                                    byte[] fileData;
+                                    if (_protectWeb && filePath.Equals(Path.GetFileName(assemblyPath), StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        string maps = ProjectSettings.GlobalizePath("res://.godot/mono/release-maps");
+                                        fileData = WebReleaseProtection.Apply(path, maps);
+                                        packedProtectedAssembly = true;
+                                    }
+                                    else
+                                    {
+                                        fileData = File.ReadAllBytes(path);
+                                    }
                                     string hash = Convert.ToBase64String(SHA512.HashData(fileData));
 
                                     manifest.Append(CultureInfo.InvariantCulture, $"{filePath}\t{hash}\n");
@@ -528,6 +532,9 @@ namespace GodotTools.Export
                                 }
                             }
                         });
+
+                    if (_protectWeb && !packedProtectedAssembly)
+                        throw new InvalidDataException("Web release protection could not find the game assembly.");
 
                     if (embedBuildResults)
                     {
