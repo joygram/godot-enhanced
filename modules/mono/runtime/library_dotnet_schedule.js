@@ -4,8 +4,7 @@
 // at startup. Godot does not ship that runtime, so without this file they do nothing and an awaited Task.Delay or
 // Task.Run never returns. Linked after dotnet.es6.lib.js, whose definitions it overrides.
 //
-// The two callbacks are managed methods the generated tables export under these names. The linker does not know them
-// as symbols, so they cannot be listed in __deps.
+// The two callbacks come from the generated pinvoke-table.h. Listed in __deps, a table without them stops the link.
 const DotnetSchedule = {
 	$DotnetSchedule: {
 		timer: 0,
@@ -13,7 +12,7 @@ const DotnetSchedule = {
 	},
 
 	// Called with the time to the earliest timer whenever that changes: the last call wins.
-	SystemJS_ScheduleTimerImpl__deps: ['$DotnetSchedule', '$callUserCallback'],
+	SystemJS_ScheduleTimerImpl__deps: ['$DotnetSchedule', '$callUserCallback', 'SystemJS_ExecuteTimerCallback'],
 	SystemJS_ScheduleTimerImpl: function (p_delay_ms) {
 		if (DotnetSchedule.timer) {
 			clearTimeout(DotnetSchedule.timer);
@@ -27,7 +26,7 @@ const DotnetSchedule = {
 	},
 
 	// One run empties the queue, so one pending run is enough.
-	SystemJS_ScheduleBackgroundJobImpl__deps: ['$DotnetSchedule', '$callUserCallback'],
+	SystemJS_ScheduleBackgroundJobImpl__deps: ['$DotnetSchedule', '$callUserCallback', 'SystemJS_ExecuteBackgroundJobCallback'],
 	SystemJS_ScheduleBackgroundJobImpl: function () {
 		if (DotnetSchedule.job) {
 			return;

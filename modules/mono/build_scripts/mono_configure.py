@@ -240,7 +240,7 @@ def configure(env, env_mono):
 
         if not env["threads"]:
             with open(os.path.join(get_runtime_pack_project_includes, "pinvoke-table.h"), encoding="utf-8") as f:
-                if "TimerQueue_TimerHandler" not in f.read():
+                if "SystemJS_ExecuteTimerCallback" not in f.read():
                     raise RuntimeError(
                         "The callback table in '" + get_runtime_pack_project_includes + "' has no .NET timer callback: "
                         "it was generated from the threaded runtime pack. Delete that project's bin and obj folders."
