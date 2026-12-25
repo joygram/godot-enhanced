@@ -77,7 +77,8 @@
 
 // Types that will be skipped over (in favor of their base types) when setting up instance bindings.
 // This must be a superset of `ignored_types` in bindings_generator.cpp.
-const Vector<String> ignored_types = {};
+// SQLite: linked only into web templates, so GodotSharp has no wrapper. C# gets it as RefCounted.
+const Vector<String> ignored_types = { "SQLite" };
 
 CSharpLanguage *CSharpLanguage::singleton = nullptr;
 

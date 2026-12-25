@@ -50,7 +50,7 @@ const steps = {
 		const want = Object.entries(targets).filter(([a]) => missing.some(has(`.${a}.zip`))).map(([, t]) => t);
 		return node(join("misc", "scripts", "build_editors.mjs"), ...want);
 	},
-	// 정적 템플릿 = SQLite 내장(module_sqlite_enabled), dlink 템플릿 = GDExtension 용
+	// 정적 템플릿(C# 포함) = SQLite 내장(module_sqlite_enabled), dlink 템플릿 = GDExtension 용
 	web: (missing) => [
 		["wasm32.zip", ["module_sqlite_enabled=yes"]], ["wasm32.nothreads.zip", ["module_sqlite_enabled=yes", "threads=no"]],
 		["wasm32.dlink.zip", ["dlink_enabled=yes"]], ["wasm32.nothreads.dlink.zip", ["dlink_enabled=yes", "threads=no"]],
@@ -67,7 +67,7 @@ const steps = {
 			const linux = pickMachine("linux");
 			if (!linux) return false;
 			if (!remote(linux, "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", ...flags, "--test", "dotnet-glue")) return false;
-			for (const [t, s] of tpls) results.push(remote(linux, "platform=web", `target=${t}`, "module_mono_enabled=yes", "optimize=speed",
+			for (const [t, s] of tpls) results.push(remote(linux, "platform=web", `target=${t}`, "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed",
 				"lto=thin", ...(s ? ["threads=no"] : []), "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc",
 				"--release", "dotnet-web"));
 			if (results.includes(false)) return false;

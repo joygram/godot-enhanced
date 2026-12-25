@@ -4,7 +4,8 @@
 - Module: `enhanced/modules/sqlite` = [godot-sqlite](https://github.com/2shady4u/godot-sqlite) sources linked into the engine
 - API: same `SQLite` class as the GDExtension → game code unchanged
 - Default off (`is_enabled() = False`) → editors / desktop keep the GDExtension (same class name would clash)
-- On: `module_sqlite_enabled=yes`, used only for web static templates (threads + nothreads)
+- On: `module_sqlite_enabled=yes`, used only for web static templates (threads + nothreads), C# (`.mono`) templates included
+- C#: no typed wrapper in GodotSharp → `ClassDB.Instantiate("SQLite")` + `Call` / `Get` / `Set`
 - dlink templates: unchanged, GDExtension as before
 
 ## Project side

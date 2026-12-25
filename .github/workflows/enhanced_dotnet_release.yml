@@ -180,7 +180,7 @@ jobs:
           pip install scons
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget
       - name: Build web template
-        run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags="-sMALLOC=mimalloc"
+        run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags="-sMALLOC=mimalloc"
       - uses: actions/upload-artifact@v4
         with:
           name: web-${{ matrix.target }}${{ matrix.suffix }}

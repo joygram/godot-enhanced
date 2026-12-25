@@ -123,7 +123,7 @@ StringBuilder &operator<<(StringBuilder &r_sb, const char *p_cstring) {
 
 // Types that will be ignored by the generator and won't be available in C#.
 // This must be kept in sync with `ignored_types` in csharp_script.cpp
-const Vector<String> ignored_types = {};
+const Vector<String> ignored_types = { "SQLite" };
 
 // Special [code] keywords to wrap with <see langword="code"/> instead of <c>code</c>.
 // Don't check against all C# reserved words, as many cases are GDScript-specific.

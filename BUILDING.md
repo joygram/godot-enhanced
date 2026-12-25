@@ -74,7 +74,7 @@ npm run build          # 이 PC 용 편집기 (환경 확인 → 빠진 도구 �
 C# 순서:
 
 - C# 편집기(`module_mono_enabled=yes`) → glue(`--generate-mono-glue modules/mono/glue`) → `build_assemblies.py`
-- C# 웹 템플릿 = glue 필요 → 편집기 다음 (`module_mono_enabled=yes`, emsdk + wasm-tools)
+- C# 웹 템플릿 = glue 필요 → 편집기 다음 (`module_mono_enabled=yes module_sqlite_enabled=yes`, emsdk + wasm-tools)
 - 설계: [patches/dotnet-web-export.md](patches/dotnet-web-export.md)
 
 Linux arm64:

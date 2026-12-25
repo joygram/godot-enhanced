@@ -67,7 +67,8 @@ Our own addition: it is kept as one patch file so it can be applied alone or wit
 ## Limits
 
 - Experimental. Web builds lack some features:
-  - No GDExtension (the .NET runtime is built without position-independent code). `godot-sqlite` and similar addons do not work in C# web builds.
+  - No GDExtension (the .NET runtime is built without position-independent code). 
+  - SQLite: built in with `module_sqlite_enabled=yes` ([sqlite-module.md](sqlite-module.md)).
   - Globalization is always in invariant mode; some BCL APIs (for example crypto) do not work.
 - This is a **threaded** web template (`WasmEnableThreads=true`). It is not the `nothreads` template used by the GDScript web export in this repository. Hosting must serve it cross-origin isolated (COOP / COEP headers) so `SharedArrayBuffer` works (itch.io: enable "SharedArrayBuffer support").
 - Only Godot 4.7.2.
@@ -85,8 +86,8 @@ python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin -
 Web templates (Linux, Emscripten, .NET SDK with the `wasm-tools` workload):
 
 ```sh
-scons platform=web target=template_release module_mono_enabled=yes
-scons platform=web target=template_debug module_mono_enabled=yes
+scons platform=web target=template_release module_mono_enabled=yes module_sqlite_enabled=yes
+scons platform=web target=template_debug module_mono_enabled=yes module_sqlite_enabled=yes
 ```
 
 - Output: `bin/godot.web.template_release.wasm32.mono.zip` and `...template_debug...mono.zip`. Rename to `web_release.zip` / `web_debug.zip`.
@@ -151,7 +152,7 @@ scons platform=web target=template_debug module_mono_enabled=yes
 ### 한계
 
 - 실험적 기능입니다. 웹 빌드에서는 일부 기능이 빠집니다.
-  - GDExtension을 쓸 수 없습니다(.NET 런타임이 위치 독립 코드 없이 빌드됨). `godot-sqlite` 같은 애드온은 C# 웹 빌드에서 동작하지 않습니다.
+  - GDExtension을 쓸 수 없습니다(.NET 런타임이 위치 독립 코드 없이 빌드됨). GDExtension 애드온은 C# 웹 빌드에서 동작하지 않습니다. SQLite는 예외로, `module_sqlite_enabled=yes`로 빌드해 템플릿에 내장합니다([sqlite-module.md](sqlite-module.md)).
   - 세계화는 항상 invariant 모드이고, 암호화 등 일부 BCL API는 동작하지 않습니다.
 - **스레드 사용** 웹 템플릿입니다(`WasmEnableThreads=true`). 이 저장소의 GDScript 웹 내보내기가 쓰는 `nothreads` 템플릿과 다릅니다. `SharedArrayBuffer`가 동작하도록 호스팅에서 COOP / COEP 헤더를 보내야 합니다(itch.io는 "SharedArrayBuffer support" 켜기).
 - Godot 4.7.2에서만 다룹니다.
