@@ -36,6 +36,20 @@ TEST_FORCE_LINK(test_vector)
 
 namespace TestVector {
 
+TEST_CASE("[Vector] Oversize storage requests preserve existing elements and shared copies") {
+	Vector<uint64_t> values;
+	CHECK(values.reserve(INT64_MAX) == ERR_OUT_OF_MEMORY);
+	CHECK(values.is_empty());
+	values.push_back(42);
+	CHECK(values.reserve(INT64_MAX) == ERR_OUT_OF_MEMORY);
+	CHECK(values.size() == 1);
+	CHECK(values[0] == 42);
+	Vector<uint64_t> shared = values;
+	CHECK(values.reserve(INT64_MAX) == ERR_OUT_OF_MEMORY);
+	CHECK(shared[0] == 42);
+	CHECK(values[0] == 42);
+}
+
 TEST_CASE("[Vector] List initialization") {
 	Vector<int> vector{ 0, 1, 2, 3, 4 };
 

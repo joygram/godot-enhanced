@@ -86,7 +86,7 @@ void Memory::free_aligned_static(void *p_memory) {
 
 template <bool p_ensure_zero>
 void *Memory::alloc_static(size_t p_bytes, bool p_pad_align) {
-#ifdef DEBUG_ENABLED
+#if defined(DEBUG_ENABLED) || defined(GODOT_PROFILER_TRACK_MEMORY)
 	bool prepad = true;
 #else
 	bool prepad = p_pad_align;
@@ -130,9 +130,15 @@ void *Memory::realloc_static(void *p_memory, size_t p_bytes, bool p_pad_align) {
 		return alloc_static(p_bytes, p_pad_align);
 	}
 
+	// Never pass zero to realloc: a null result must have unambiguous ownership.
+	if (p_bytes == 0) {
+		free_static(p_memory, p_pad_align);
+		return nullptr;
+	}
+
 	uint8_t *mem = (uint8_t *)p_memory;
 
-#ifdef DEBUG_ENABLED
+#if defined(DEBUG_ENABLED) || defined(GODOT_PROFILER_TRACK_MEMORY)
 	bool prepad = true;
 #else
 	bool prepad = p_pad_align;
@@ -143,11 +149,6 @@ void *Memory::realloc_static(void *p_memory, size_t p_bytes, bool p_pad_align) {
 		if (p_bytes > SIZE_MAX - DATA_OFFSET) {
 			return nullptr;
 		}
-		if (p_bytes == 0) {
-			free_static(p_memory, p_pad_align);
-			return nullptr;
-		}
-
 		[[maybe_unused]] const uint64_t old_size = *(uint64_t *)(mem + SIZE_OFFSET);
 		GodotProfileFree(mem);
 		uint8_t *resized = (uint8_t *)realloc(mem, p_bytes + DATA_OFFSET);
@@ -167,13 +168,9 @@ void *Memory::realloc_static(void *p_memory, size_t p_bytes, bool p_pad_align) {
 #endif
 		return resized + DATA_OFFSET;
 	} else {
-		GodotProfileFree(mem);
-		mem = (uint8_t *)realloc(mem, p_bytes);
-
-		ERR_FAIL_COND_V(mem == nullptr && p_bytes > 0, nullptr);
-		GodotProfileAlloc(mem, p_bytes);
-
-		return mem;
+		// Tracked builds always have the size prefix and use the branch above.
+		// On failure realloc leaves the caller's original storage untouched.
+		return realloc(mem, p_bytes);
 	}
 }
 
@@ -182,7 +179,7 @@ void Memory::free_static(void *p_ptr, bool p_pad_align) {
 
 	uint8_t *mem = (uint8_t *)p_ptr;
 
-#ifdef DEBUG_ENABLED
+#if defined(DEBUG_ENABLED) || defined(GODOT_PROFILER_TRACK_MEMORY)
 	bool prepad = true;
 #else
 	bool prepad = p_pad_align;

@@ -65,6 +65,12 @@ TEST_CASE("[OS] Padded resize rejects overflow and preserves the previous alloca
 	CHECK(Memory::realloc_static(data, 0, true) == nullptr);
 }
 
+TEST_CASE("[OS] Zero resize frees existing storage without requiring a prefix") {
+	void *data = Memory::alloc_static(64, false);
+	REQUIRE(data != nullptr);
+	CHECK(Memory::realloc_static(data, 0, false) == nullptr);
+}
+
 TEST_CASE("[OS] Environment variables") {
 #ifdef WINDOWS_ENABLED
 	CHECK_MESSAGE(
