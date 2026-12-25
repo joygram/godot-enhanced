@@ -60,7 +60,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y build-essential pkg-config libx11-dev libxcursor-dev libxinerama-dev \
             libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev
-          python3 -m pip install --user scons
+          python3 -m pip install --user scons zstandard
           python3 -m SCons platform=linuxbsd arch=x86_64 target=editor module_mono_enabled=yes accesskit=no debug_symbols=no -j"$(nproc)"
       - name: Generate C# glue
         run: bin/godot.linuxbsd.editor.x86_64.mono --headless --quit --generate-mono-glue modules/mono/glue
@@ -92,7 +92,7 @@ jobs:
           dotnet-version: 11.0.x
       - name: Build editor
         run: |
-          pip install scons
+          pip install scons zstandard
           scons platform=windows target=editor module_mono_enabled=yes d3d12=no accesskit=no angle=no optimize=speed debug_symbols=no
       - uses: actions/upload-artifact@v4
         with:
@@ -119,7 +119,7 @@ jobs:
           dotnet-version: 11.0.x
       - name: Build editor
         run: |
-          pip install scons
+          pip install scons zstandard
           scons platform=macos arch=arm64 target=editor module_mono_enabled=yes vulkan=no accesskit=no angle=no optimize=speed lto=thin debug_symbols=no
       - uses: actions/upload-artifact@v4
         with:
@@ -177,7 +177,7 @@ jobs:
           path: modules/mono/glue
       - name: Build C# assemblies and NuGet packages
         run: |
-          pip install scons
+          pip install scons zstandard
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget
       - name: Build web template
         run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags="-sMALLOC=mimalloc"
@@ -239,12 +239,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="${{ needs.prepare.outputs.tag }}"
-          # The release may already exist (web templates uploaded by a build agent).
-          gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "${{ needs.prepare.outputs.sha }}" \
+          # Draft until the kits are checked. Publish with: npm run release -- csharp
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$tag" --draft -R "$GITHUB_REPOSITORY" --target "${{ needs.prepare.outputs.sha }}" \
             --title "$(node misc/scripts/release_name.mjs dotnet-web title)" \
             --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)"
           assets=()
-          for file in godot-*.zip; do
+          for file in godot-*.zip art/web-template_*/godot.web.*.mono.zip; do
             assets+=("$(node misc/scripts/release_name.mjs dotnet-web asset "$file")")
           done
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" "${assets[@]}" --clobber
