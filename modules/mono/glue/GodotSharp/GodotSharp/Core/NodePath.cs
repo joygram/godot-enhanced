@@ -78,7 +78,7 @@ namespace Godot
         private NodePath(godot_node_path nativeValueToOwn)
         {
             NativeValue = (godot_node_path.movable)nativeValueToOwn;
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         // Explicit name to make it very clear
@@ -126,7 +126,7 @@ namespace Godot
             if (!string.IsNullOrEmpty(path))
             {
                 NativeValue = (godot_node_path.movable)NativeFuncs.godotsharp_node_path_new_from_string(path);
-                _registration = DisposablesTracker.RegisterDisposable(this);
+                DisposablesTracker.RegisterDisposable(this, ref _registration);
             }
         }
 

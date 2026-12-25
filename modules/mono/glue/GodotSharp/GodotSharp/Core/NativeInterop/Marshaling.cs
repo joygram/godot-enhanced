@@ -213,12 +213,19 @@ namespace Godot.NativeInterop
             return Variant.Type.Nil;
         }
 
+        // Cache only CLR facts. Script references and native names belong to the current load.
+        private static class CollectionElement<T>
+        {
+            internal static readonly Variant.Type Kind = ConvertManagedTypeToVariantType(typeof(T), out _);
+            internal static readonly bool NeedsScript = Kind == Variant.Type.Object && !GodotObject.IsNativeClass(typeof(T));
+        }
+
         internal static void GetTypedCollectionParameterInfo<T>(
             out Variant.Type variantType,
             out godot_string_name className,
             out godot_ref script)
         {
-            variantType = ConvertManagedTypeToVariantType(typeof(T), out _);
+            variantType = CollectionElement<T>.Kind;
 
             if (variantType != Variant.Type.Object)
             {
@@ -229,7 +236,7 @@ namespace Godot.NativeInterop
 
             godot_ref scriptRef = default;
 
-            if (!GodotObject.IsNativeClass(typeof(T)))
+            if (CollectionElement<T>.NeedsScript)
             {
                 unsafe
                 {
@@ -294,15 +301,27 @@ namespace Godot.NativeInterop
                 var gcHandle = CustomGCHandle.AllocStrong(p_managed_callable.Delegate);
                 unsafe
                 {
-                    NativeFuncs.godotsharp_callable_new_with_delegate(
-                        GCHandle.ToIntPtr(gcHandle), (IntPtr)p_managed_callable.Trampoline,
-                        objectPtr, out godot_callable callable);
-
-                    return callable;
+                    try
+                    {
+                        NativeFuncs.godotsharp_callable_new_with_delegate(
+                            GCHandle.ToIntPtr(gcHandle), (IntPtr)p_managed_callable.Trampoline,
+                            objectPtr, out godot_callable callable);
+                        return callable;
+                    }
+                    catch
+                    {
+                        CustomGCHandle.Free(gcHandle);
+                        throw;
+                    }
+                    finally
+                    {
+                        GC.KeepAlive(p_managed_callable.Target);
+                    }
                 }
             }
             else
             {
+                ulong targetId = p_managed_callable.Target?.GetInstanceId() ?? 0;
                 godot_string_name method;
 
                 if (p_managed_callable.Method != null && !p_managed_callable.Method.IsEmpty)
@@ -315,8 +334,7 @@ namespace Godot.NativeInterop
                     method = default;
                 }
 
-                return new godot_callable(method /* Takes ownership of disposable */,
-                    p_managed_callable.Target?.GetInstanceId() ?? 0);
+                return new godot_callable(method /* Takes ownership of disposable */, targetId);
             }
         }
 

@@ -343,7 +343,7 @@ void Callable::operator=(const Callable &p_callable) {
 	}
 
 	if (cleanup_ref != nullptr && cleanup_ref->ref_count.unref()) {
-		memdelete(cleanup_ref);
+		cleanup_ref->_destroy_callable();
 	}
 	cleanup_ref = nullptr;
 }
@@ -438,10 +438,14 @@ Callable::Callable(const Callable &p_callable) {
 Callable::~Callable() {
 	if (is_custom()) {
 		if (custom->ref_count.unref()) {
-			memdelete(custom);
+			custom->_destroy_callable();
 			custom = nullptr;
 		}
 	}
+}
+
+void CallableCustom::_destroy_callable() {
+	memdelete(this);
 }
 
 bool CallableCustom::is_valid() const {

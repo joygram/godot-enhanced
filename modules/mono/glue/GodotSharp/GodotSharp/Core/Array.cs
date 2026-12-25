@@ -38,7 +38,7 @@ namespace Godot.Collections
         public Array()
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace Godot.Collections
             ArgumentNullException.ThrowIfNull(array);
 
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
 
             AddRange<Variant>(array.AsSpan());
         }
@@ -84,7 +84,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<StringName> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
 
             AddRange<StringName>(span);
         }
@@ -103,7 +103,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<NodePath> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
 
             AddRange<NodePath>(span);
         }
@@ -122,7 +122,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<Rid> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
 
             AddRange<Rid>(span);
         }
@@ -141,7 +141,7 @@ namespace Godot.Collections
         public Array(scoped ReadOnlySpan<GodotObject> span)
         {
             NativeValue = (godot_array.movable)NativeFuncs.godotsharp_array_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
 
             AddRange<GodotObject>(span);
         }
@@ -151,7 +151,7 @@ namespace Godot.Collections
             NativeValue = (godot_array.movable)(nativeValueToOwn.IsAllocated ?
                 nativeValueToOwn :
                 NativeFuncs.godotsharp_array_new());
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         // Explicit name to make it very clear

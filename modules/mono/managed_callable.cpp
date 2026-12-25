@@ -43,7 +43,7 @@ bool ManagedCallable::compare_equal(const CallableCustom *p_a, const CallableCus
 	const ManagedCallable *a = static_cast<const ManagedCallable *>(p_a);
 	const ManagedCallable *b = static_cast<const ManagedCallable *>(p_b);
 
-	if (a->delegate_handle.value == b->delegate_handle.value) {
+	if (a == b) {
 		return true;
 	}
 	if (!a->delegate_handle.value || !b->delegate_handle.value) {
@@ -63,7 +63,7 @@ bool ManagedCallable::compare_less(const CallableCustom *p_a, const CallableCust
 }
 
 uint32_t ManagedCallable::hash() const {
-	return GDMonoCache::managed_callbacks.DelegateUtils_DelegateHash(delegate_handle);
+	return delegate_handle.value ? GDMonoCache::managed_callbacks.DelegateUtils_DelegateHash(delegate_handle) : 0;
 }
 
 String ManagedCallable::get_as_text() const {
@@ -86,6 +86,10 @@ ObjectID ManagedCallable::get_object() const {
 }
 
 int ManagedCallable::get_argument_count(bool &r_is_valid) const {
+	if (!delegate_handle.value) {
+		r_is_valid = false;
+		return 0;
+	}
 	return GDMonoCache::managed_callbacks.DelegateUtils_GetArgumentCount(delegate_handle, &r_is_valid);
 }
 

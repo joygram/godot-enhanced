@@ -32,6 +32,7 @@
 
 #include "core/object/object.h"
 #include "core/string/ustring.h"
+#include "core/templates/safe_refcount.h"
 
 #include <cstdint>
 
@@ -61,7 +62,7 @@ struct PluginCallbacks {
 class GDMono {
 	bool initialized = false;
 	bool runtime_initialized = false;
-	bool finalizing_scripts_domain = false;
+	SafeFlag finalizing_scripts_domain;
 
 	void *hostfxr_dll_handle = nullptr;
 	void *coreclr_dll_handle = nullptr;
@@ -123,7 +124,7 @@ public:
 		return runtime_initialized;
 	}
 	_FORCE_INLINE_ bool is_finalizing_scripts_domain() {
-		return finalizing_scripts_domain;
+		return finalizing_scripts_domain.is_set();
 	}
 
 	_FORCE_INLINE_ const String &get_project_assembly_path() const {

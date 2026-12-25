@@ -92,18 +92,43 @@ namespace Godot.Bridge
             }
         }
 
+        // Entries are limited to generated engine types. Keep one private name per
+        // constructor so recycling a native StringName address cannot alias another class.
+        private static readonly ConcurrentDictionary<IntPtr, (StringName Name, Func<IntPtr, GodotObject> Create)>
+            NativeConstructors = new();
+
+        private static Func<IntPtr, GodotObject> ResolveNativeConstructor(scoped in godot_string_name name)
+        {
+            if (NativeConstructors.TryGetValue(name.Identity, out var cached) && cached.Name.Equals(name))
+                return cached.Create;
+
+            var owner = StringName.CreateTakingOwnershipOfDisposableValue(
+                NativeFuncs.godotsharp_string_name_new_copy(name));
+            bool retained = false;
+            try
+            {
+                string text = owner.ToString();
+                if (!Constructors.BuiltInMethodConstructors.TryGetValue(text, out var create))
+                    throw new InvalidOperationException($"Wrapper class not found for type: {text}");
+                retained = NativeConstructors.TryAdd(name.Identity, (owner, create));
+                return create;
+            }
+            finally
+            {
+                if (!retained)
+                    owner.Dispose();
+            }
+        }
+
+        internal static void ClearNativeConstructors() => NativeConstructors.Clear();
+
         [UnmanagedCallersOnly]
         internal static unsafe IntPtr CreateManagedForGodotObjectBinding(godot_string_name* nativeTypeName,
             IntPtr godotObject)
         {
             try
             {
-                using var stringName = StringName.CreateTakingOwnershipOfDisposableValue(
-                    NativeFuncs.godotsharp_string_name_new_copy(CustomUnsafe.AsRef(nativeTypeName)));
-                string nativeTypeNameStr = stringName.ToString();
-
-                var instance = Constructors.Invoke(nativeTypeNameStr, godotObject);
-
+                var instance = ResolveNativeConstructor(*nativeTypeName)(godotObject);
                 return GCHandle.ToIntPtr(CustomGCHandle.AllocStrong(instance));
             }
             catch (Exception e)
@@ -137,17 +162,22 @@ namespace Godot.Bridge
 
         // ConstructorInfo retains its declaring type. A weak key lets the editor unload
         // the entire script assembly and its constructor metadata together.
-        private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, ParameterInfo[] Parameters)>>
+        private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, Type[] Parameters)>>
             ScriptConstructors = new();
 
-        private static Dictionary<int, (MethodInvoker, ParameterInfo[])> CollectConstructors(Type type)
+        private static Dictionary<int, (MethodInvoker, Type[])> CollectConstructors(Type type)
         {
-            var result = new Dictionary<int, (MethodInvoker, ParameterInfo[])>();
+            var result = new Dictionary<int, (MethodInvoker, Type[])>();
             foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
             {
                 var parameters = constructor.GetParameters();
                 // Preserve the first match for overloads with the same arity.
-                result.TryAdd(parameters.Length, (MethodInvoker.Create(constructor), parameters));
+                if (result.ContainsKey(parameters.Length))
+                    continue;
+                var types = parameters.Length == 0 ? Type.EmptyTypes : new Type[parameters.Length];
+                for (int i = 0; i < parameters.Length; i++)
+                    types[i] = parameters[i].ParameterType;
+                result.Add(types.Length, (MethodInvoker.Create(constructor), types));
             }
             return result;
         }
@@ -196,7 +226,7 @@ namespace Godot.Bridge
 
                 for (int i = 0; i < paramCount; i++)
                 {
-                    var type = parameters[i].ParameterType;
+                    var type = parameters[i];
                     if (type == typeof(int))
                         invokeParams[i] = ConstructorValues.Box(VariantUtils.ConvertToInt32(*args[i]));
                     else if (type == typeof(bool))
@@ -467,6 +497,7 @@ namespace Godot.Bridge
             }
             catch (Exception e)
             {
+                refCallError->Error = godot_variant_call_error_error.GODOT_CALL_ERROR_CALL_ERROR_INVALID_METHOD;
                 ExceptionUtils.LogException(e);
                 *outOwnerIsNull = godot_bool.False;
             }
@@ -629,8 +660,8 @@ namespace Godot.Bridge
                     throw new ArgumentException("Script path must start with 'res://'.", nameof(scriptPath));
                 }
 
-                scriptPath = scriptPath.Substring("res://".Length);
-                return $"csharp://{scriptPath}:{scriptType}.cs";
+                var relative = scriptPath.AsSpan("res://".Length);
+                return $"csharp://{relative}:{scriptType}.cs";
             }
 
             if (GetPathOtherwiseGetOrCreateScript(scriptType, outScript, out string? scriptPath))
@@ -793,20 +824,13 @@ namespace Godot.Bridge
 
         private static unsafe void GetScriptTypeInfo(Type scriptType, godot_csharp_type_info* outTypeInfo)
         {
-            godot_string className = Marshaling.ConvertStringToNative(ReflectionUtils.ConstructTypeName(scriptType));
-
+            var metadata = GetScriptMetadata(scriptType);
             StringName? nativeBase = GodotObject.InternalGetClassNativeBaseName(scriptType);
-
-            godot_string_name nativeBaseName = nativeBase != null
+            outTypeInfo->ClassName = Marshaling.ConvertStringToNative(ReflectionUtils.ConstructTypeName(scriptType));
+            outTypeInfo->NativeBaseName = nativeBase != null
                 ? NativeFuncs.godotsharp_string_name_new_copy((godot_string_name)nativeBase.NativeValue)
                 : default;
-
-            var metadata = GetScriptMetadata(scriptType);
-            godot_string iconPath = Marshaling.ConvertStringToNative(metadata.Icon?.Path);
-
-            outTypeInfo->ClassName = className;
-            outTypeInfo->NativeBaseName = nativeBaseName;
-            outTypeInfo->IconPath = iconPath;
+            outTypeInfo->IconPath = Marshaling.ConvertStringToNative(metadata.Icon?.Path);
             outTypeInfo->IsTool = metadata.IsTool.ToGodotBool();
             outTypeInfo->IsGlobalClass = metadata.IsGlobal.ToGodotBool();
             outTypeInfo->IsAbstract = scriptType.IsAbstract.ToGodotBool();
@@ -923,19 +947,33 @@ namespace Godot.Bridge
 
         private static Dictionary<string, RpcAttribute> CollectRpcMethods(Type scriptType)
         {
-            var result = new Dictionary<string, RpcAttribute>(StringComparer.Ordinal);
+            // Resolve each declaring type once even when many scripts share a base.
+            // Never mutate an inherited map. The first derived declaration wins.
+            Type? parent = scriptType.BaseType;
             Type native = GodotObject.InternalGetClassNativeBase(scriptType);
-            for (Type? top = scriptType; top != null && top != native; top = top.BaseType)
+            if (scriptType == native)
+                return EmptyRpcMethods;
+            var inherited = parent == null || parent == native
+                ? EmptyRpcMethods
+                : RpcMethods.GetValue(parent, CollectRpcMethods);
+            Dictionary<string, RpcAttribute>? own = null;
+            foreach (var method in scriptType.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance |
+                                                        BindingFlags.NonPublic | BindingFlags.Public))
             {
-                foreach (var method in top.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance |
-                                                     BindingFlags.NonPublic | BindingFlags.Public))
+                if (method.GetCustomAttribute<RpcAttribute>(inherit: false) is { } rpc)
                 {
-                    if (method.GetCustomAttribute<RpcAttribute>(inherit: false) is { } rpc)
-                        result.TryAdd(method.Name, rpc);
+                    own ??= new(StringComparer.Ordinal);
+                    own.TryAdd(method.Name, rpc);
                 }
             }
-            return result;
+            if (own == null)
+                return inherited;
+            foreach (var pair in inherited)
+                own.TryAdd(pair.Key, pair.Value);
+            return own;
         }
+
+        private static readonly Dictionary<string, RpcAttribute> EmptyRpcMethods = new(StringComparer.Ordinal);
 
         // Metadata never escapes to managed user code. Keep native temporaries on the stack
         // and release each owned value after the container takes its own reference.
@@ -993,7 +1031,7 @@ namespace Godot.Bridge
 
                 Type native = GodotObject.InternalGetClassNativeBase(scriptType);
 
-                using var methods = NativeFuncs.godotsharp_array_new();
+                var methods = *outMethodsDest;
                 if (scriptType != native && GetMethodListForType(scriptType) is { } methodList)
                 {
                     foreach (var method in methodList)
@@ -1007,7 +1045,7 @@ namespace Godot.Bridge
                     }
                 }
 
-                using var rpcFunctions = NativeFuncs.godotsharp_dictionary_new();
+                var rpcFunctions = *outRpcFunctionsDest;
                 foreach (var (methodName, rpcAttr) in RpcMethods.GetValue(scriptType, CollectRpcMethods))
                 {
                     using var config = NativeFuncs.godotsharp_dictionary_new();
@@ -1018,7 +1056,7 @@ namespace Godot.Bridge
                     SetMetadata(rpcFunctions, methodName, VariantUtils.CreateFromDictionary(config));
                 }
 
-                using var signals = NativeFuncs.godotsharp_dictionary_new();
+                var signals = *outEventSignalsDest;
                 if (scriptType != native && GetSignalListForType(scriptType) is { } signalList)
                 {
                     var self = signals;
@@ -1043,20 +1081,20 @@ namespace Godot.Bridge
                 {
                     *outBaseScript = default;
                 }
-
-                // Publish only after all managed callbacks succeeded.
-                *outMethodsDest = NativeFuncs.godotsharp_array_new_copy(methods);
-                *outRpcFunctionsDest = NativeFuncs.godotsharp_dictionary_new_copy(rpcFunctions);
-                *outEventSignalsDest = NativeFuncs.godotsharp_dictionary_new_copy(signals);
             }
             catch (Exception e)
             {
-                ExceptionUtils.LogException(e);
+                // Native storage remains initialized. Roll back partial metadata before
+                // reporting the failure, including any script acquired during loading.
+                NativeFuncs.godotsharp_array_resize(ref *outMethodsDest, 0);
+                NativeFuncs.godotsharp_dictionary_clear(ref *outRpcFunctionsDest);
+                NativeFuncs.godotsharp_dictionary_clear(ref *outEventSignalsDest);
+                outBaseScript->Dispose();
+                outTypeInfo->ClassName.Dispose();
+                outTypeInfo->NativeBaseName.Dispose();
+                outTypeInfo->IconPath.Dispose();
                 *outTypeInfo = default;
-                *outMethodsDest = NativeFuncs.godotsharp_array_new();
-                *outRpcFunctionsDest = NativeFuncs.godotsharp_dictionary_new();
-                *outEventSignalsDest = NativeFuncs.godotsharp_dictionary_new();
-                *outBaseScript = default;
+                ExceptionUtils.LogException(e);
             }
         }
 
@@ -1280,6 +1318,7 @@ namespace Godot.Bridge
             }
             catch (Exception e)
             {
+                refCallError->Error = godot_variant_call_error_error.GODOT_CALL_ERROR_CALL_ERROR_INVALID_METHOD;
                 ExceptionUtils.LogException(e);
                 *outRet = default;
                 return godot_bool.False;

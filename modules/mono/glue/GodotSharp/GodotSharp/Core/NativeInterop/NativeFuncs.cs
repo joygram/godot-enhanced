@@ -642,5 +642,8 @@ namespace Godot.NativeInterop
 
         internal static partial godot_bool godotsharp_dictionary_try_assign(scoped ref godot_dictionary p_self,
             scoped in godot_dictionary p_source);
+
+        internal static partial godot_bool godotsharp_dictionary_refill(scoped in godot_dictionary p_self,
+            scoped ref godot_array p_scratch, godot_bool p_values);
     }
 }

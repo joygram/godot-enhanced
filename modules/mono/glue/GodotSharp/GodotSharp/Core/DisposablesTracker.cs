@@ -50,6 +50,7 @@ namespace Godot
 
             GodotObjectInstances.DisposeLive();
             OtherInstances.DisposeLive();
+            Bridge.ScriptManagerBridge.ClearNativeConstructors();
 
             if (isStdoutVerbose)
                 GD.Print("Unloading: Finished disposing tracked instances.");
@@ -63,7 +64,7 @@ namespace Godot
             private readonly HashSet<WeakReference<T>> _live = new();
             private readonly Stack<WeakReference<T>> _spare = new(MaxSpare);
 
-            internal WeakReference<T> Register(T instance)
+            internal void Register(T instance, ref WeakReference<T>? registration)
             {
                 lock (_live)
                 {
@@ -72,7 +73,9 @@ namespace Godot
                     else
                         token = new WeakReference<T>(instance);
                     _live.Add(token);
-                    return token;
+                    // Shutdown takes this lock to snapshot targets. Publish the token before
+                    // it can see the instance, otherwise Dispose may unregister a null token.
+                    registration = token;
                 }
             }
 
@@ -103,7 +106,17 @@ namespace Godot
                             targets.Add(instance);
                 }
                 foreach (var instance in targets)
-                    instance.Dispose();
+                {
+                    try
+                    {
+                        instance.Dispose();
+                    }
+                    catch (Exception e)
+                    {
+                        // A failing user override must not strand the remaining native owners.
+                        ExceptionUtils.LogException(e);
+                    }
+                }
             }
         }
 
@@ -111,11 +124,11 @@ namespace Godot
         private static readonly Registry<IDisposable> OtherInstances = new();
         private static readonly WeakReference<IDisposable> Released = new(null!);
 
-        internal static WeakReference<GodotObject> RegisterGodotObject(GodotObject instance) =>
-            GodotObjectInstances.Register(instance);
+        internal static void RegisterGodotObject(GodotObject instance, ref WeakReference<GodotObject>? registration) =>
+            GodotObjectInstances.Register(instance, ref registration);
 
-        internal static WeakReference<IDisposable> RegisterDisposable(IDisposable instance) =>
-            OtherInstances.Register(instance);
+        internal static void RegisterDisposable(IDisposable instance, ref WeakReference<IDisposable>? registration) =>
+            OtherInstances.Register(instance, ref registration);
 
         internal static void UnregisterGodotObject(WeakReference<GodotObject>? token) =>
             GodotObjectInstances.Release(token);

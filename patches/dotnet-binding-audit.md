@@ -6,6 +6,22 @@ After generating both glue projects and building the editor and local packages i
 
 The static pass checks callback order and arity in both directions, generated method links, dispatch and known allocation regressions. bin/interop-audit/patterns.tsv includes candidates in tooling and tests. Its line-based matches can miss multiline expressions and include comments or strings. The context column is an approximate declaration. bindings.tsv maps call sites to shared stubs. The runtime pass checks ClassDB signatures and exercises representative values, lifetime, collection and call paths. Signature lookup alone does not execute each API.
 
+## Binding changes awaiting integration
+
+The current source adds slot 232 for refilling a private dictionary snapshot. The managed metadata callback now borrows initialized C++ containers. Rebuild the engine, export templates, generated glue, managed libraries and consuming projects together. The earlier Windows and browser measurements do not establish performance for this revision.
+
+| Engine reference | GE use | Invariant to verify |
+| --- | --- | --- |
+| GDScript instance list | Intrusive SelfList for native C# script instances | Constructor failure and replacement unlink exactly once |
+| WorkerThreadPool binding storage | PagedAllocator with 256-entry HashMap pages | Object bindings retain their addresses across growth and reuse |
+| StringName identity | Borrowed dispatch keys and retained wrapper constructor names | Clear keys before unloading their owners |
+| Variant move assignment | Transfer property return values | No extra reference retained on either side |
+| LocalVector | Connected event signals | Disconnect every live connection before reuse |
+
+The callable pools hold at most 256 raw slots per native type. Release runs the destructor before returning storage. Shutdown disables retention and frees idle slots. Dictionary traversal retains up to 1,024 cleared Variant slots per thread. Mutable enumeration still reads current values. CopyTo and frozen traversal use pairs.
+
+The managed signal awaiter now reports failed connections immediately and rejects a second outstanding continuation. Pending synchronous sends receive ObjectDisposedException on shutdown. SplitFloats rejects an empty separator instead of looping without advancing.
+
 ## Integrated Windows check
 
 GE 1.6 candidate after the native dispatch and registry changes. Windows x64, .NET 11, headless editor. Both C# callers used an optimized Debug project. Four alternating processes per version ran three samples each. The table reports medians, with managed bytes on the calling thread. Native allocation and other threads are outside these counters.
@@ -34,7 +50,7 @@ The desktop battle fixture used ten battles and 300 simulation steps per frame w
 
 The last tier had an identical p95 frame interval of 6.9205 ms. These runs show no material frame-rate change. They do not cover browser execution, rendering, or full game memory use.
 
-Rebuild C# consumers of the concrete array and dictionary enumerators. The native runtime now has 231 interop slots. Keep the editor, managed API, templates and NuGet packages together. The earlier browser matrix predates this ABI.
+Rebuild C# consumers of the concrete array and dictionary enumerators. The Windows measurements below used 231 runtime slots at d0cb2e67dc. Keep the editor, managed API, templates and NuGet packages together. The earlier browser matrix predates this ABI.
 
 ## Windows x64 desktop sample
 
@@ -89,3 +105,11 @@ Indent used less memory but took slightly longer in this sample. Each thread cac
 The automated runtime check includes 96 additional exported properties, nested formatting, concurrent formatting and exception cleanup. A separate .NET process enables editor reload behavior and uses eight collectible assembly contexts with 64 parallel registrations each. It checks cross-assembly ownership, collectible reflection metadata, weak tokens surviving unload, late registration and GC collection. Forced collections are confined to tests. This does not simulate every editor reload or native callback race.
 
 The native OS tests cover shrinking and growing aligned buffers, size overflow and ownership on allocation failure. For native runs use a tests-enabled engine with the OS test filter. The earlier browser matrix covers aa58164687 only.
+
+## Deferred CoreCLR work
+
+CoreCLR Web remains outside the 1.6.0 build and release matrix. Retain the historical measurements for follow-up work.
+
+- Compare actual .NET 12 WebAssembly interpreter SIMD execution with scalar results, including boundary cases.
+- Evaluate repeated call and branch overhead using identical DLLs and inputs.
+- Trace SIMD instructions, inlining, call stubs and generic cache hits before enabling acceleration claims.

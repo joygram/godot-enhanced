@@ -32,6 +32,8 @@
 
 #include "csharp_script.h"
 #include "csharp_script_resource_format.h"
+#include "managed_callable.h"
+#include "signal_awaiter_utils.h"
 
 #include "core/io/resource_loader.h"
 #include "core/io/resource_saver.h"
@@ -47,6 +49,10 @@ void initialize_mono_module(ModuleInitializationLevel p_level) {
 	if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
 		return;
 	}
+
+	ManagedCallablePool<ManagedCallable>::start();
+	ManagedCallablePool<SignalAwaiterCallable>::start();
+	ManagedCallablePool<EventSignalCallable>::start();
 
 	GDREGISTER_CLASS(CSharpScript);
 
@@ -81,4 +87,8 @@ void uninitialize_mono_module(ModuleInitializationLevel p_level) {
 	}
 
 	memdelete(_godotsharp);
+
+	ManagedCallablePool<ManagedCallable>::stop();
+	ManagedCallablePool<SignalAwaiterCallable>::stop();
+	ManagedCallablePool<EventSignalCallable>::stop();
 }

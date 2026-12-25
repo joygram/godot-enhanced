@@ -1834,16 +1834,9 @@ Error BindingsGenerator::generate_cs_core_project(const String &p_proj_dir) {
 
 		cs_built_in_ctors_content.append(MEMBER_BEGIN "internal static readonly Dictionary<string, Func<IntPtr, GodotObject>> " BINDINGS_CLASS_CONSTRUCTOR_DICTIONARY ";\n");
 
-		cs_built_in_ctors_content.append(MEMBER_BEGIN "public static GodotObject Invoke(string nativeTypeNameStr, IntPtr nativeObjectPtr)\n");
-		cs_built_in_ctors_content.append(INDENT1 OPEN_BLOCK);
-		cs_built_in_ctors_content.append(INDENT2 "if (!" BINDINGS_CLASS_CONSTRUCTOR_DICTIONARY ".TryGetValue(nativeTypeNameStr, out var constructor))\n");
-		cs_built_in_ctors_content.append(INDENT3 "throw new InvalidOperationException(\"Wrapper class not found for type: \" + nativeTypeNameStr);\n");
-		cs_built_in_ctors_content.append(INDENT2 "return constructor(nativeObjectPtr);\n");
-		cs_built_in_ctors_content.append(INDENT1 CLOSE_BLOCK);
-
 		cs_built_in_ctors_content.append(MEMBER_BEGIN "static " BINDINGS_CLASS_CONSTRUCTOR "()\n");
 		cs_built_in_ctors_content.append(INDENT1 OPEN_BLOCK);
-		cs_built_in_ctors_content.append(INDENT2 BINDINGS_CLASS_CONSTRUCTOR_DICTIONARY " = new();\n");
+		cs_built_in_ctors_content << INDENT2 BINDINGS_CLASS_CONSTRUCTOR_DICTIONARY " = new(" << itos(obj_types.size()) << ", StringComparer.Ordinal);\n";
 
 		for (const KeyValue<StringName, TypeInterface> &E : obj_types) {
 			const TypeInterface &itype = E.value;

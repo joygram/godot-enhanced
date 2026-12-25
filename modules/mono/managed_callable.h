@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "managed_callable_pool.h"
 #include "mono_gc_handle.h"
 
 #include "core/variant/callable.h"
@@ -40,7 +41,9 @@
 #include "core/templates/self_list.h"
 #endif
 
-class ManagedCallable : public CallableCustom {
+class ManagedCallable final : public CallableCustom {
+	void _destroy_callable() override { ManagedCallablePool<ManagedCallable>::release(this); }
+
 	friend class CSharpLanguage;
 	GCHandleIntPtr delegate_handle;
 	void *trampoline = nullptr;

@@ -14,7 +14,24 @@ ROOT = Path(__file__).resolve().parents[2]
 MONO = ROOT / "modules/mono"
 GLUE = MONO / "glue/GodotSharp"
 # Keep the broad inventory informational. Only fail on known regressions in the runtime.
+NATIVE_REGRESSIONS = {
+    "binding_tree": r"RBMap<Object \*, CSharpScriptBinding>",
+    "constructor_roundtrip": r"managed_callbacks\.ScriptManagerBridge_GetScriptNativeName\(",
+    "instance_set": r"HashSet<Object \*> instances;",
+    "manual_metadata_destroy": r"(?:methods_array|signals_dict|rpc_functions_dict)\.~",
+    "unpooled_callback": r"\bmemnew\((?:ManagedCallable|SignalAwaiterCallable|EventSignalCallable)\(",
+    "reload_property_lookup": r"\bproperties\.next\(",
+    "event_name_conversion": r"\bString signal_name = signal\.name;",
+}
 REGRESSIONS = {
+    "per_object_name_conversion": r"\bnativeTypeNameStr = stringName\.ToString\(",
+    "task_queue_nodes": r"LinkedList<Task> _tasks",
+    "blocking_frame_queue": r"BlockingCollection<\(SendOrPostCallback",
+    "callback_buffer_copy": r"\bTryDeserializeSingleDelegate\(element\.AsByteArray\(",
+    "snapshot_discard": r"snapshot\.Keys\.NativeValue\.DangerousSelfRef\.Dispose\(",
+    "count_suffix_copy": r"\bstr = str\.Substring\(idx \+ slen\)",
+    "bigram_string_arrays": r"\b(?:instance|text)\.Bigrams\(\)",
+    "late_token_publication": r"_registration = DisposablesTracker\.Register",
     "handle_owner_from_target": r"GetLoadContext\(target\.GetType\(\)\.Assembly\)",
     "unload_strong_key": r"ConcurrentDictionary<AssemblyLoadContext,",
     "hex_concat": r"\+=\s*(?:ToHex32\(|\w+\.HexEncode\()",
@@ -31,6 +48,7 @@ REGRESSIONS = {
 }
 RULES = {
     **REGRESSIONS,
+    **NATIVE_REGRESSIONS,
     "allocator": r"\b(?:malloc|calloc|realloc|free|(?:re)?alloc_aligned_static|free_aligned_static)\(",
     "pool": r"\b(?:ArrayPool<|NativeCallBuffer<|ThreadStatic|stackalloc|NativeMemory\.Free\()",
     "lifetime": r"\b(?:GCHandleType\.\w+|AssemblyLoadContext\.GetLoadContext|ConditionalWeakTable<|WeakReference<|Unloading\s*\+=|GC\.KeepAlive\()",
@@ -134,8 +152,8 @@ def main():
         ref = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options", args.compare + "^{commit}"],
                                       cwd=ROOT, text=True).strip()
         diff = subprocess.check_output(["git", "diff", "--no-color", "--no-ext-diff", "-U0", ref, "--",
-                                       "modules/mono/glue/GodotSharp/GodotSharp/Core"], cwd=ROOT, encoding="utf-8")
-        for name, expr in REGRESSIONS.items():
+                                       "modules/mono/glue/GodotSharp/GodotSharp/Core", "modules/mono/*.cpp", "modules/mono/csharp_script.h"], cwd=ROOT, encoding="utf-8")
+        for name, expr in (REGRESSIONS | NATIVE_REGRESSIONS).items():
             rule = re.compile(expr)
             hits = Counter(line[0] for line in diff.splitlines() if line.startswith(("+", "-")) and rule.search(line))
             print(f"{name}: {hits['-']} removed, {hits['+']} added")
@@ -153,7 +171,8 @@ def main():
             for row in rows:
                 counts[row[0 if name == "patterns" else 3]] += 1
                 writer.writerow(row)
-                if row[0] in REGRESSIONS and "/GodotSharp/Core/" in row[1]:
+                if ((row[0] in REGRESSIONS and "/GodotSharp/Core/" in row[1]) or
+                        (row[0] in NATIVE_REGRESSIONS and row[1].startswith("modules/mono/") and row[1].endswith((".cpp", "/csharp_script.h")))):
                     failures.append(f"{row[1]}:{row[2]} {row[0]}")
         print(name, dict(counts), flush=True)
     if failures:

@@ -95,8 +95,6 @@ namespace Godot
             }
         }
 
-        // TODO: Check if we should be using BindingFlags.DeclaredOnly (would give better reflection performance).
-
         private enum TargetKind : uint
         {
             Static,
@@ -106,21 +104,36 @@ namespace Godot
 
         internal static bool TrySerializeDelegate(Delegate @delegate, Collections.Array serializedData)
         {
+            try
+            {
+                return WriteDelegate(@delegate, (godot_array)serializedData.NativeValue);
+            }
+            finally
+            {
+                GC.KeepAlive(serializedData);
+            }
+        }
+
+        private static bool WriteDelegate(Delegate @delegate, godot_array serializedData)
+        {
             if (@delegate is null)
             {
                 return false;
             }
 
+            if (serializedData.IsReadOnly)
+                throw new InvalidOperationException("Array instance is read-only.");
+
             if (!@delegate.HasSingleTarget)
             {
-                using var multiCastData = new Collections.Array();
+                using var multiCastData = NativeFuncs.godotsharp_array_new();
                 bool someDelegatesSerialized = false;
                 foreach (Delegate oneDelegate in Delegate.EnumerateInvocationList(@delegate))
-                    someDelegatesSerialized |= TrySerializeDelegate(oneDelegate, multiCastData);
+                    someDelegatesSerialized |= WriteDelegate(oneDelegate, multiCastData);
                 if (!someDelegatesSerialized)
                     return false;
-                using Variant nested = multiCastData;
-                serializedData.Add(nested);
+                using var nested = VariantUtils.CreateFromArray(multiCastData);
+                NativeFuncs.godotsharp_array_add(ref serializedData, nested);
                 return true;
             }
 
@@ -133,8 +146,8 @@ namespace Godot
                 if (!TrySerializeSingleDelegate(@delegate, writer))
                     return false;
                 writer.Flush();
-                using Variant bytes = stream.GetBuffer().AsSpan(0, checked((int)stream.Length));
-                serializedData.Add(bytes);
+                using var bytes = VariantUtils.CreateFromPackedByteArray(stream.GetBuffer().AsSpan(0, checked((int)stream.Length)));
+                NativeFuncs.godotsharp_array_add(ref serializedData, bytes);
                 complete = true;
                 return true;
             }
@@ -154,11 +167,34 @@ namespace Godot
         }
 
         [ThreadStatic] private static BinaryWriter? _spareWriter;
-        private static readonly ConditionalWeakTable<Type, FieldInfo[]> ClosureFields = new();
+        private sealed class ClosureMetadata
+        {
+            internal readonly FieldInfo[] Fields;
+            internal readonly bool CanWrite;
+
+            internal ClosureMetadata(Type type)
+            {
+                if (!type.IsDefined(typeof(CompilerGeneratedAttribute), true))
+                {
+                    Fields = System.Array.Empty<FieldInfo>();
+                    return;
+                }
+                Fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public);
+                foreach (var field in Fields)
+                    if (GD.TypeToVariantType(field.FieldType) == Variant.Type.Nil)
+                        return;
+                CanWrite = true;
+            }
+        }
+
+        private static readonly ConditionalWeakTable<Type, ClosureMetadata> Closures = new();
+
+        private static ClosureMetadata GetClosure(Type type) =>
+            Closures.GetValue(type, static t => new ClosureMetadata(t));
 
         private static unsafe bool TrySerializeSingleDelegate(Delegate @delegate, BinaryWriter writer)
         {
-            Type? closure = null;
+            ClosureMetadata? closure = null;
             switch (@delegate.Target)
             {
                 case null:
@@ -171,11 +207,12 @@ namespace Godot
                     writer.Write(godotObject.GetInstanceId());
                     break;
                 default:
-                    closure = @delegate.Target.GetType();
-                    if (!closure.IsDefined(typeof(CompilerGeneratedAttribute), true))
+                    Type targetType = @delegate.Target.GetType();
+                    closure = GetClosure(targetType);
+                    if (!closure.CanWrite)
                         return false;
                     writer.Write((ulong)TargetKind.CompilerGenerated);
-                    SerializeType(writer, closure);
+                    SerializeType(writer, targetType);
                     break;
             }
 
@@ -185,13 +222,10 @@ namespace Godot
             if (closure == null)
                 return true;
 
-            var fields = ClosureFields.GetValue(closure,
-                static t => t.GetFields(BindingFlags.Instance | BindingFlags.Public));
+            var fields = closure.Fields;
             writer.Write(fields.Length);
             foreach (var field in fields)
             {
-                if (GD.TypeToVariantType(field.FieldType) == Variant.Type.Nil)
-                    return false;
                 writer.Write(field.Name);
                 using var fieldValue = RuntimeTypeConversionHelper.ConvertToVariant(field.GetValue(@delegate.Target));
                 NativeFuncs.godotsharp_var_to_bytes(fieldValue, godot_bool.True, out var bytes);
@@ -284,12 +318,11 @@ namespace Godot
         {
             try
             {
-                using var serializedData = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                    NativeFuncs.godotsharp_array_new_copy(*nSerializedData));
+                using var serializedData = NativeFuncs.godotsharp_array_new_copy(*nSerializedData);
 
                 var @delegate = (Delegate)GCHandle.FromIntPtr(delegateGCHandle).Target!;
 
-                return TrySerializeDelegate(@delegate, serializedData)
+                return WriteDelegate(@delegate, serializedData)
                     .ToGodotBool();
             }
             catch (Exception e)
@@ -305,10 +338,10 @@ namespace Godot
         {
             try
             {
-                using var serializedData = Collections.Array.CreateTakingOwnershipOfDisposableValue(
-                    NativeFuncs.godotsharp_array_new_copy(*nSerializedData));
+                using var serializedData = NativeFuncs.godotsharp_array_new_copy(*nSerializedData);
 
-                if (TryDeserializeDelegate(serializedData, out Delegate? @delegate))
+                Assembly[]? assemblies = null;
+                if (TryRestoreList(serializedData, 0, ref assemblies, out Delegate? @delegate))
                 {
                     *delegateGCHandle = GCHandle.ToIntPtr(CustomGCHandle.AllocStrong(@delegate));
                     return godot_bool.True;
@@ -331,29 +364,39 @@ namespace Godot
             [MaybeNullWhen(false)] out Delegate @delegate)
         {
             Assembly[]? assemblies = null;
-            return TryRestoreList(serializedData, 0, ref assemblies, out @delegate);
+            using var owner = NativeFuncs.godotsharp_array_new_copy((godot_array)serializedData.NativeValue);
+            GC.KeepAlive(serializedData);
+            return TryRestoreList(owner, 0, ref assemblies, out @delegate);
         }
 
-        private static bool TryRestoreElement(in Variant element, int depth, ref Assembly[]? assemblies, [MaybeNullWhen(false)] out Delegate callback)
+        private static unsafe bool TryRestoreElement(scoped in godot_variant element, int depth,
+            ref Assembly[]? assemblies, [MaybeNullWhen(false)] out Delegate callback)
         {
             callback = null;
-            if (element.VariantType == Variant.Type.PackedByteArray)
-                return TryDeserializeSingleDelegate(element.AsByteArray(), assemblies ??= AppDomain.CurrentDomain.GetAssemblies(), out callback);
+            if (element.Type == Variant.Type.PackedByteArray)
+            {
+                // Retain native COW storage across reentrant assembly and object lookups.
+                using var bytes = NativeFuncs.godotsharp_variant_as_packed_byte_array(element);
+                if (bytes.Size < sizeof(ulong))
+                    return false;
+                return TryDeserializeSingleDelegate(bytes.Buffer, bytes.Size,
+                    assemblies ??= AppDomain.CurrentDomain.GetAssemblies(), out callback);
+            }
             // Multicast delegates are flattened by the writer. Bound recursion for cyclic arrays.
-            if (element.VariantType != Variant.Type.Array || depth >= 32)
+            if (element.Type != Variant.Type.Array || depth >= 32)
                 return false;
-            using var nested = element.AsGodotArray();
+            using var nested = NativeFuncs.godotsharp_variant_as_array(element);
             return TryRestoreList(nested, depth + 1, ref assemblies, out callback);
         }
 
-        private static bool TryRestoreList(Collections.Array serializedData, int depth, ref Assembly[]? assemblies,
+        private static unsafe bool TryRestoreList(scoped in godot_array serializedData, int depth, ref Assembly[]? assemblies,
             [MaybeNullWhen(false)] out Delegate @delegate)
         {
             @delegate = null;
-            int length = serializedData.Count;
+            int length = serializedData.Size;
             if (length == 1)
             {
-                using var element = serializedData[0];
+                var element = serializedData.Elements[0];
                 return TryRestoreElement(element, depth, ref assemblies, out @delegate);
             }
 
@@ -362,7 +405,9 @@ namespace Godot
             int count = 0;
             for (int i = 0; i < length; i++)
             {
-                using var element = serializedData[i];
+                if (i >= serializedData.Size)
+                    break;
+                var element = serializedData.Elements[i];
                 if (TryRestoreElement(element, depth, ref assemblies, out var callback))
                     delegates[count++] = callback;
             }
@@ -380,11 +425,11 @@ namespace Godot
             internal readonly Assembly[] Assemblies = assemblies;
         }
 
-        private static bool TryDeserializeSingleDelegate(byte[] buffer, Assembly[] assemblies, [MaybeNullWhen(false)] out Delegate @delegate)
+        private static unsafe bool TryDeserializeSingleDelegate(byte* buffer, int size, Assembly[] assemblies, [MaybeNullWhen(false)] out Delegate @delegate)
         {
             @delegate = null;
 
-            using (var stream = new MemoryStream(buffer, writable: false))
+            using (var stream = new UnmanagedMemoryStream(buffer, size))
             using (var reader = new CallbackReader(stream, assemblies))
             {
                 var targetKind = (TargetKind)reader.ReadUInt64();
@@ -443,20 +488,21 @@ namespace Godot
                             return false;
 
                         int fieldCount = reader.ReadInt32();
+                        if ((uint)fieldCount > (stream.Length - stream.Position) / (1 + sizeof(int)))
+                            return false;
 
                         object recreatedTarget = ClosureConstructors.GetValue(targetType, static type =>
                             ConstructorInvoker.Create(type.GetConstructor(Type.EmptyTypes)
                                 ?? throw new MissingMethodException(type.FullName, ".ctor"))).Invoke();
 
-                        var fields = ClosureFields.GetValue(targetType,
-                            static t => t.GetFields(BindingFlags.Instance | BindingFlags.Public));
+                        var fields = GetClosure(targetType).Fields;
                         for (int i = 0; i < fieldCount; i++)
                         {
                             string name = reader.ReadString();
                             int valueBufferLength = reader.ReadInt32();
                             if ((uint)valueBufferLength > stream.Length - stream.Position)
                                 return false;
-                            var valueBuffer = buffer.AsSpan((int)stream.Position, valueBufferLength);
+                            var valueBuffer = new ReadOnlySpan<byte>(buffer + (int)stream.Position, valueBufferLength);
                             stream.Position += valueBufferLength;
 
                             FieldInfo? fieldInfo = i < fields.Length && fields[i].Name == name
@@ -465,10 +511,14 @@ namespace Godot
 
                             if (fieldInfo != null)
                             {
-                                using var variantValue = GD.BytesToVarWithObjects(valueBuffer);
-                                object? managedValue = RuntimeTypeConversionHelper.ConvertToObjectOfType(
-                                    (godot_variant)variantValue.NativeVar, fieldInfo.FieldType);
-                                fieldInfo.SetValue(recreatedTarget, managedValue);
+                                using var packed = Marshaling.ConvertSystemArrayToNativePackedByteArray(valueBuffer);
+                                NativeFuncs.godotsharp_bytes_to_var(packed, godot_bool.True, out var value);
+                                using (value)
+                                {
+                                    object? managedValue = RuntimeTypeConversionHelper.ConvertToObjectOfType(
+                                        value, fieldInfo.FieldType);
+                                    fieldInfo.SetValue(recreatedTarget, managedValue);
+                                }
                             }
                         }
 
@@ -555,7 +605,7 @@ namespace Godot
 #pragma warning disable REFL045 // These flags are insufficient to match any members
             // TODO: Suppressing invalid warning, remove when issue is fixed
             // https://github.com/DotNetAnalyzers/ReflectionAnalyzers/issues/209
-            methodInfo = declaringType.GetMethod(methodName, flags, null, parameterTypes, null);
+            methodInfo = declaringType.GetMethod(methodName, flags | BindingFlags.DeclaredOnly, null, parameterTypes, null);
 #pragma warning restore REFL045
             if (methodInfo == null || methodInfo.ReturnType != returnType)
                 return false;

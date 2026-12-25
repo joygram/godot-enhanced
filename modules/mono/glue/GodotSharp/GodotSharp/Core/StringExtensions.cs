@@ -16,57 +16,6 @@ namespace Godot
     /// </summary>
     public static class StringExtensions
     {
-        private static int GetSliceCount(this string instance, string splitter)
-        {
-            if (string.IsNullOrEmpty(instance) || string.IsNullOrEmpty(splitter))
-                return 0;
-
-            int pos = 0;
-            int slices = 1;
-
-            while ((pos = instance.Find(splitter, pos, caseSensitive: true)) >= 0)
-            {
-                slices++;
-                pos += splitter.Length;
-            }
-
-            return slices;
-        }
-
-        private static string GetSliceCharacter(this string instance, char splitter, int slice)
-        {
-            if (!string.IsNullOrEmpty(instance) && slice >= 0)
-            {
-                int i = 0;
-                int prev = 0;
-                int count = 0;
-
-                while (true)
-                {
-                    bool end = instance.Length <= i;
-
-                    if (end || instance[i] == splitter)
-                    {
-                        if (slice == count)
-                        {
-                            return instance.Substring(prev, i - prev);
-                        }
-                        else if (end)
-                        {
-                            return string.Empty;
-                        }
-
-                        count++;
-                        prev = i + 1;
-                    }
-
-                    i++;
-                }
-            }
-
-            return string.Empty;
-        }
-
         /// <summary>
         /// Returns the bigrams (pairs of consecutive letters) of this string.
         /// </summary>
@@ -74,6 +23,8 @@ namespace Godot
         /// <returns>The bigrams of this string.</returns>
         public static string[] Bigrams(this string instance)
         {
+            if (instance.Length < 2)
+                return System.Array.Empty<string>();
             string[] b = new string[instance.Length - 1];
 
             for (int i = 0; i < b.Length; i++)
@@ -138,46 +89,18 @@ namespace Godot
                 return 0;
             }
 
-            string str;
-
-            if (from >= 0 && to >= 0)
-            {
-                if (to == 0)
-                {
-                    to = len;
-                }
-                else if (from >= to)
-                {
-                    return 0;
-                }
-
-                if (from == 0 && to == len)
-                {
-                    str = instance;
-                }
-                else
-                {
-                    str = instance.Substring(from, to - from);
-                }
-            }
-            else
-            {
+            if (from < 0 || to < 0 || (to != 0 && from >= to))
                 return 0;
-            }
 
+            ReadOnlySpan<char> remaining = instance.AsSpan(from, (to == 0 ? len : to) - from);
+            var comparison = caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
             int c = 0;
-            int idx;
-
-            do
+            int index;
+            while ((index = remaining.IndexOf(what.AsSpan(), comparison)) >= 0)
             {
-                idx = str.IndexOf(what, caseSensitive ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
-                if (idx != -1)
-                {
-                    str = str.Substring(idx + slen);
-                    ++c;
-                }
-            } while (idx != -1);
-
+                remaining = remaining[(index + slen)..];
+                c++;
+            }
             return c;
         }
 
@@ -207,7 +130,7 @@ namespace Godot
         {
             using var lease = new StringBuilderLease();
             var sb = lease.Builder;
-            string indent = "";
+            ReadOnlySpan<char> indent = default;
             bool hasIndent = false;
             bool hasText = false;
             int lineStart = 0;
@@ -235,7 +158,7 @@ namespace Godot
                         if (!hasIndent)
                         {
                             hasIndent = true;
-                            indent = instance.Substring(lineStart, i - lineStart);
+                            indent = instance.AsSpan(lineStart, i - lineStart);
                             indentStop = i;
                         }
                     }
@@ -265,22 +188,43 @@ namespace Godot
         /// <returns>The escaped string.</returns>
         public static string CEscape(this string instance)
         {
-            using var lease = new StringBuilderLease();
-            var sb = lease.Builder;
-            sb.Append(instance);
+            return EscapeText(instance, cStyle: true);
+        }
 
-            sb.Replace("\\", "\\\\");
-            sb.Replace("\a", "\\a");
-            sb.Replace("\b", "\\b");
-            sb.Replace("\f", "\\f");
-            sb.Replace("\n", "\\n");
-            sb.Replace("\r", "\\r");
-            sb.Replace("\t", "\\t");
-            sb.Replace("\v", "\\v");
-            sb.Replace("\'", "\\'");
-            sb.Replace("\"", "\\\"");
+        private static string EscapeText(string input, bool cStyle)
+        {
+            static char Code(char ch, bool c) => ch switch
+            {
+                '\\' or '"' => ch,
+                '\'' when c => ch,
+                '\a' when c => 'a',
+                '\b' => 'b',
+                '\f' => 'f',
+                '\n' => 'n',
+                '\r' => 'r',
+                '\t' => 't',
+                '\v' => 'v',
+                _ => '\0'
+            };
 
-            return sb.ToString();
+            int extra = 0;
+            foreach (char ch in input)
+                if (Code(ch, cStyle) != '\0')
+                    extra++;
+            if (extra == 0)
+                return input;
+
+            return string.Create(checked(input.Length + extra), (input, cStyle), static (dest, state) =>
+            {
+                int i = 0;
+                foreach (char ch in state.input)
+                {
+                    char code = Code(ch, state.cStyle);
+                    if (code != '\0')
+                        dest[i++] = '\\';
+                    dest[i++] = code == '\0' ? ch : code;
+                }
+            });
         }
 
         /// <summary>
@@ -1072,20 +1016,7 @@ namespace Godot
         /// <returns>The escaped string.</returns>
         public static string JSONEscape(this string instance)
         {
-            using var lease = new StringBuilderLease();
-            var sb = lease.Builder;
-            sb.Append(instance);
-
-            sb.Replace("\\", "\\\\");
-            sb.Replace("\b", "\\b");
-            sb.Replace("\f", "\\f");
-            sb.Replace("\n", "\\n");
-            sb.Replace("\r", "\\r");
-            sb.Replace("\t", "\\t");
-            sb.Replace("\v", "\\v");
-            sb.Replace("\"", "\\\"");
-
-            return sb.ToString();
+            return EscapeText(instance, cStyle: false);
         }
 
         /// <summary>
@@ -1441,25 +1372,27 @@ namespace Godot
                 return 0.0f;
             }
 
-            string[] sourceBigrams = instance.Bigrams();
-            string[] targetBigrams = text.Bigrams();
-
-            int sourceSize = sourceBigrams.Length;
-            int targetSize = targetBigrams.Length;
-
+            int sourceSize = instance.Length - 1;
+            int targetSize = text.Length - 1;
             float sum = sourceSize + targetSize;
             float inter = 0;
 
-            for (int i = 0; i < sourceSize; i++)
+            // Match ordinal UTF-16 pairs. A repeated source pair may reuse the same target.
+            if (targetSize <= 32 || sourceSize <= 4)
             {
-                for (int j = 0; j < targetSize; j++)
-                {
-                    if (sourceBigrams[i] == targetBigrams[j])
-                    {
+                for (int i = 0; i < sourceSize; i++)
+                    if (text.AsSpan().Contains(instance.AsSpan(i, 2), StringComparison.Ordinal))
                         inter++;
-                        break;
-                    }
-                }
+            }
+            else
+            {
+                static uint Pair(string value, int index) => ((uint)value[index] << 16) | value[index + 1];
+                var targets = new HashSet<uint>(Math.Min(targetSize, 1024));
+                for (int i = 0; i < targetSize; i++)
+                    targets.Add(Pair(text, i));
+                for (int i = 0; i < sourceSize; i++)
+                    if (targets.Contains(Pair(instance, i)))
+                        inter++;
             }
 
             return 2.0f * inter / sum;
@@ -1506,24 +1439,24 @@ namespace Godot
         /// <returns>The array of floats split from the string.</returns>
         public static float[] SplitFloats(this string instance, string divisor, bool allowEmpty = true)
         {
-            var ret = new List<float>();
-            int from = 0;
-            int len = instance.Length;
+            ArgumentException.ThrowIfNullOrEmpty(divisor);
+            ReadOnlySpan<char> input = instance.AsSpan();
+            int count = 0;
+            foreach (var range in input.Split(divisor.AsSpan()))
+                if (allowEmpty || !input[range].IsEmpty)
+                    count++;
 
-            while (true)
+            if (count == 0)
+                return System.Array.Empty<float>();
+            var result = new float[count];
+            int i = 0;
+            foreach (var range in input.Split(divisor.AsSpan()))
             {
-                int end = instance.Find(divisor, from, caseSensitive: true);
-                if (end < 0)
-                    end = len;
-                if (allowEmpty || end > from)
-                    ret.Add(float.Parse(instance.AsSpan(from, end - from), CultureInfo.InvariantCulture));
-                if (end == len)
-                    break;
-
-                from = end + divisor.Length;
+                var part = input[range];
+                if (allowEmpty || !part.IsEmpty)
+                    result[i++] = float.Parse(part, CultureInfo.InvariantCulture);
             }
-
-            return ret.ToArray();
+            return result;
         }
 
         private static readonly char[] _nonPrintable =
@@ -1569,18 +1502,19 @@ namespace Godot
         /// <returns>The string stripped of any escape characters.</returns>
         public static string StripEscapes(this string instance)
         {
-            using var lease = new StringBuilderLease();
-            var sb = lease.Builder;
-            for (int i = 0; i < instance.Length; i++)
+            int count = 0;
+            foreach (char ch in instance)
+                if (ch >= ' ')
+                    count++;
+            if (count == instance.Length)
+                return instance;
+            return string.Create(count, instance, static (dest, source) =>
             {
-                // Escape characters on first page of the ASCII table, before 32 (Space).
-                if (instance[i] < 32)
-                    continue;
-
-                sb.Append(instance[i]);
-            }
-
-            return sb.ToString();
+                int i = 0;
+                foreach (char ch in source)
+                    if (ch >= ' ')
+                        dest[i++] = ch;
+            });
         }
 
         /// <summary>
@@ -1733,7 +1667,7 @@ namespace Godot
         }
 
         private const string UniqueNodePrefix = "%";
-        private static readonly string[] _invalidNodeNameCharacters = { ".", ":", "@", "/", "\"", UniqueNodePrefix };
+        private const string InvalidNodeNameCharacters = ".:@/\"" + UniqueNodePrefix;
 
         /// <summary>
         /// Removes any characters from the string that are prohibited in
@@ -1743,12 +1677,19 @@ namespace Godot
         /// <returns>The string sanitized as a valid node name.</returns>
         public static string ValidateNodeName(this string instance)
         {
-            string name = instance.Replace(_invalidNodeNameCharacters[0], "", StringComparison.Ordinal);
-            for (int i = 1; i < _invalidNodeNameCharacters.Length; i++)
+            int count = 0;
+            foreach (char ch in instance)
+                if (!InvalidNodeNameCharacters.Contains(ch))
+                    count++;
+            if (count == instance.Length)
+                return instance;
+            return string.Create(count, instance, static (dest, source) =>
             {
-                name = name.Replace(_invalidNodeNameCharacters[i], "", StringComparison.Ordinal);
-            }
-            return name;
+                int i = 0;
+                foreach (char ch in source)
+                    if (!InvalidNodeNameCharacters.Contains(ch))
+                        dest[i++] = ch;
+            });
         }
 
         /// <summary>

@@ -155,7 +155,7 @@ void CSharpLanguage::finalize() {
 
 		if (!script_binding.gchandle.is_released()) {
 			script_binding.gchandle.release();
-			script_binding.inited = false;
+			script_binding.inited.clear();
 		}
 
 		// Make sure we clear all the instance binding callbacks so they don't get called
@@ -646,11 +646,9 @@ void CSharpLanguage::reload_assemblies() {
 
 		for (CSharpScript &script : script_list) {
 			// Do not reload scripts with only non-collectible instances to avoid disrupting event subscriptions and such.
-			bool is_reloadable = script.instances.is_empty();
-			for (Object *obj : script.instances) {
-				ERR_CONTINUE(!obj->get_script_instance());
-				CSharpInstance *csi = static_cast<CSharpInstance *>(obj->get_script_instance());
-				if (GDMonoCache::managed_callbacks.GCHandleBridge_GCHandleIsTargetCollectible(csi->get_gchandle_intptr())) {
+			bool is_reloadable = script.instances.first() == nullptr;
+			for (CSharpInstance &instance : script.instances) {
+				if (!instance.gchandle.is_released() && GDMonoCache::managed_callbacks.GCHandleBridge_GCHandleIsTargetCollectible(instance.get_gchandle_intptr())) {
 					is_reloadable = true;
 					break;
 				}
@@ -722,15 +720,27 @@ void CSharpLanguage::reload_assemblies() {
 		// Script::instances are deleted during managed object disposal, which happens on domain finalize.
 		// Only placeholders are kept. Therefore we need to keep a copy before that happens.
 
-		for (Object *obj : scr->instances) {
-			scr->pending_reload_instances.insert(obj->get_instance_id());
+		// Take a stable ID snapshot. Serialization can detach or replace instances.
+		LocalVector<ObjectID> owners;
+		{
+			MutexLock lock(script_instances_mutex);
+			for (CSharpInstance &instance : scr->instances) {
+				owners.push_back(instance.owner->get_instance_id());
+			}
+		}
+		for (ObjectID id : owners) {
+			Object *obj = ObjectDB::get_instance(id);
+			if (!obj) {
+				continue;
+			}
+			scr->pending_reload_instances.insert(id);
 
 			// Since this script instance wasn't a placeholder, add it to the list of placeholders
 			// that will have to be eventually replaced with a script instance in case it turns into one.
 			// This list is not cleared after the reload and the collected instances only leave
 			// the list if the script is instantiated or if it was a tool script but becomes a
 			// non-tool script in a rebuild.
-			scr->pending_replace_placeholders.insert(obj->get_instance_id());
+			scr->pending_replace_placeholders.insert(id);
 
 			RefCounted *rc = Object::cast_to<RefCounted>(obj);
 			if (rc) {
@@ -753,35 +763,32 @@ void CSharpLanguage::reload_assemblies() {
 		// Save state and remove script from instances
 		RBMap<ObjectID, CSharpScript::StateBackup> &owners_map = scr->pending_reload_state;
 
-		for (Object *obj : scr->instances) {
-			ERR_CONTINUE(!obj->get_script_instance());
-
-			CSharpInstance *csi = static_cast<CSharpInstance *>(obj->get_script_instance());
-
-			// Call OnBeforeSerialize and save instance info
-
-			CSharpScript::StateBackup state;
-
-			Dictionary properties;
-
-			GDMonoCache::managed_callbacks.CSharpInstanceBridge_SerializeState(
-					csi->get_gchandle_intptr(), &properties, &state.event_signals);
-
-			for (const Variant *s = properties.next(nullptr); s != nullptr; s = properties.next(s)) {
-				StringName name = *s;
-				Variant value = properties[*s];
-				state.properties.push_back(Pair<StringName, Variant>(name, value));
+		for (ObjectID id : owners) {
+			Object *obj = ObjectDB::get_instance(id);
+			CSharpInstance *csi = obj ? CAST_CSHARP_INSTANCE(obj->get_script_instance()) : nullptr;
+			if (!csi || csi->script.ptr() != scr.ptr() || csi->gchandle.is_released()) {
+				continue;
 			}
-
-			owners_map[obj->get_instance_id()] = state;
+			CSharpScript::StateBackup &state = owners_map[id];
+			GDMonoCache::managed_callbacks.CSharpInstanceBridge_SerializeState(
+					csi->get_gchandle_intptr(), &state.properties, &state.event_signals);
 		}
 	}
 
 	// After the state of all instances is saved, clear scripts and script instances
 	for (Ref<CSharpScript> &scr : scripts) {
-		while (scr->instances.begin()) {
-			Object *obj = *scr->instances.begin();
-			obj->set_script(Ref<RefCounted>()); // Remove script and existing script instances (placeholder are not removed before domain reload)
+		while (true) {
+			Object *obj;
+			{
+				MutexLock lock(script_instances_mutex);
+				auto *first = scr->instances.first();
+				if (!first) {
+					break;
+				}
+				obj = first->self()->owner;
+			}
+			// Detachment calls back into the registry. Never hold the lock here.
+			obj->set_script(Ref<RefCounted>());
 		}
 
 		scr->was_tool_before_reload = scr->type_info.is_tool;
@@ -823,8 +830,8 @@ void CSharpLanguage::reload_assemblies() {
 #endif
 
 				// Restore Variant properties state, it will be kept by the placeholder until the next script reloading
-				for (const Pair<StringName, Variant> &G : scr->pending_reload_state[obj_id].properties) {
-					placeholder->property_set_fallback(G.first, G.second, nullptr);
+				for (const KeyValue<Variant, Variant> &entry : scr->pending_reload_state[obj_id].properties) {
+					placeholder->property_set_fallback(entry.key, entry.value, nullptr);
 				}
 
 				scr->pending_reload_state.erase(obj_id);
@@ -922,7 +929,11 @@ void CSharpLanguage::reload_assemblies() {
 						CSharpScript::StateBackup &state_backup = scr->pending_reload_state[obj_id];
 
 						// Backup placeholder script instance state before replacing it with a script instance.
-						si->get_property_state(state_backup.properties);
+						List<Pair<StringName, Variant>> placeholder_properties;
+						si->get_property_state(placeholder_properties);
+						for (const Pair<StringName, Variant> &property : placeholder_properties) {
+							state_backup.properties[property.first] = property.second;
+						}
 
 						ScriptInstance *instance = scr->instance_create(obj);
 
@@ -1003,15 +1014,9 @@ void CSharpLanguage::reload_assemblies() {
 			CSharpInstance *csi = CAST_CSHARP_INSTANCE(obj->get_script_instance());
 
 			if (csi) {
-				Dictionary properties;
-
-				for (const Pair<StringName, Variant> &G : state_backup.properties) {
-					properties[G.first] = G.second;
-				}
-
 				// Restore serialized state and call OnAfterDeserialize.
 				GDMonoCache::managed_callbacks.CSharpInstanceBridge_DeserializeState(
-						csi->get_gchandle_intptr(), &properties, &state_backup.event_signals);
+						csi->get_gchandle_intptr(), &state_backup.properties, &state_backup.event_signals);
 			}
 		}
 
@@ -1113,7 +1118,7 @@ void CSharpLanguage::release_binding_gchandle_thread_safe(GCHandleIntPtr p_gchan
 	MutexLock lock(get_singleton()->script_gchandle_release_mutex);
 	if (!gchandle.is_released() && gchandle.get_intptr() == p_gchandle_to_free) {
 		gchandle.release();
-		r_script_binding.inited = false;
+		r_script_binding.inited.clear();
 	}
 }
 
@@ -1165,9 +1170,7 @@ bool CSharpLanguage::setup_csharp_script_binding(CSharpScriptBinding &r_script_b
 	}
 #endif // DEBUG_ENABLED
 
-	StringName type_name = p_object->get_class_name();
-
-	const ClassDB::ClassInfo *classinfo = ClassDB::classes.getptr(type_name);
+	const ClassDB::ClassInfo *classinfo = ClassDB::classes.getptr(p_object->get_class_name());
 
 	// This skipping of GDExtension classes, as well as whatever classes are in this list of ignored types, is a
 	// workaround to allow GDExtension classes to be used from C# so long as they're only used through base classes that
@@ -1178,7 +1181,7 @@ bool CSharpLanguage::setup_csharp_script_binding(CSharpScriptBinding &r_script_b
 	}
 
 	ERR_FAIL_NULL_V(classinfo, false);
-	type_name = classinfo->gdtype->get_name();
+	const StringName &type_name = classinfo->gdtype->get_name();
 
 	bool parent_is_object_class = p_object->is_class(type_name);
 	ERR_FAIL_COND_V_MSG(!parent_is_object_class, false,
@@ -1194,10 +1197,9 @@ bool CSharpLanguage::setup_csharp_script_binding(CSharpScriptBinding &r_script_b
 
 	ERR_FAIL_NULL_V(strong_gchandle.value, false);
 
-	r_script_binding.type_name = type_name;
 	r_script_binding.gchandle = MonoGCHandleData(strong_gchandle, gdmono::GCHandleType::STRONG_HANDLE);
 	r_script_binding.owner = p_object;
-	r_script_binding.inited = true;
+	r_script_binding.inited.set();
 
 	// Tie managed to unmanaged
 	RefCounted *rc = Object::cast_to<RefCounted>(p_object);
@@ -1215,26 +1217,16 @@ bool CSharpLanguage::setup_csharp_script_binding(CSharpScriptBinding &r_script_b
 	return true;
 }
 
-RBMap<Object *, CSharpScriptBinding>::Element *CSharpLanguage::insert_script_binding(Object *p_object, const CSharpScriptBinding &p_script_binding) {
-	return script_bindings.insert(p_object, p_script_binding);
-}
-
 void *CSharpLanguage::_instance_binding_create_callback(void *, void *p_instance) {
-	CSharpLanguage *csharp_lang = CSharpLanguage::get_singleton();
-
-	MutexLock lock(csharp_lang->language_bind_mutex);
-
-	RBMap<Object *, CSharpScriptBinding>::Element *match = csharp_lang->script_bindings.find((Object *)p_instance);
-	if (match) {
-		return (void *)match;
-	}
-
-	CSharpScriptBinding script_binding;
-
-	return (void *)csharp_lang->insert_script_binding((Object *)p_instance, script_binding);
+	CSharpLanguage *language = CSharpLanguage::get_singleton();
+	MutexLock lock(language->language_bind_mutex);
+	Object *owner = static_cast<Object *>(p_instance);
+	CSharpScriptBinding &binding = language->script_bindings[owner];
+	binding.owner = owner;
+	return &binding;
 }
 
-void CSharpLanguage::_instance_binding_free_callback(void *, void *, void *p_binding) {
+void CSharpLanguage::_instance_binding_free_callback(void *, void *p_instance, void *p_binding) {
 	CSharpLanguage *csharp_lang = CSharpLanguage::get_singleton();
 
 	if (GDMono::get_singleton() == nullptr) {
@@ -1252,21 +1244,20 @@ void CSharpLanguage::_instance_binding_free_callback(void *, void *, void *p_bin
 	{
 		MutexLock lock(csharp_lang->language_bind_mutex);
 
-		RBMap<Object *, CSharpScriptBinding>::Element *data = (RBMap<Object *, CSharpScriptBinding>::Element *)p_binding;
+		CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(p_binding);
+		DEV_ASSERT(script_binding.owner == p_instance);
 
-		CSharpScriptBinding &script_binding = data->value();
-
-		if (script_binding.inited) {
+		if (script_binding.inited.is_set()) {
 			// Set the native instance field to IntPtr.Zero, if not yet garbage collected.
 			// This is done to avoid trying to dispose the native instance from Dispose(bool).
 			GDMonoCache::managed_callbacks.ScriptManagerBridge_SetGodotObjectPtr(
 					script_binding.gchandle.get_intptr(), nullptr);
 
 			script_binding.gchandle.release();
-			script_binding.inited = false;
+			script_binding.inited.clear();
 		}
 
-		csharp_lang->script_bindings.erase(data);
+		csharp_lang->script_bindings.erase(static_cast<Object *>(p_instance));
 	}
 }
 
@@ -1278,7 +1269,7 @@ GDExtensionBool CSharpLanguage::_instance_binding_reference_callback(void *p_tok
 
 	CRASH_COND(!p_binding);
 
-	CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)p_binding)->get();
+	CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(p_binding);
 
 	RefCounted *rc_owner = Object::cast_to<RefCounted>(script_binding.owner);
 
@@ -1290,7 +1281,7 @@ GDExtensionBool CSharpLanguage::_instance_binding_reference_callback(void *p_tok
 
 	int refcount = rc_owner->get_reference_count();
 
-	if (!script_binding.inited) {
+	if (!script_binding.inited.is_set()) {
 		return refcount == 0;
 	}
 
@@ -1323,12 +1314,12 @@ void *CSharpLanguage::get_instance_binding_with_setup(Object *p_object) {
 	// `setup_csharp_script_binding` may call `reference()`. It was moved here outside to fix that.
 
 	if (binding) {
-		CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)binding)->value();
+		CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(binding);
 
-		if (!script_binding.inited) {
+		if (!script_binding.inited.is_set()) {
 			MutexLock lock(CSharpLanguage::get_singleton()->get_language_bind_mutex());
 
-			if (!script_binding.inited) { // Another thread may have set it up
+			if (!script_binding.inited.is_set()) { // Another thread may have set it up
 				CSharpLanguage::get_singleton()->setup_csharp_script_binding(script_binding, p_object);
 			}
 		}
@@ -1342,9 +1333,6 @@ void *CSharpLanguage::get_existing_instance_binding(Object *p_object) {
 	return p_object->get_instance_binding(get_singleton(), nullptr);
 }
 
-bool CSharpLanguage::has_instance_binding(Object *p_object) {
-	return p_object->has_instance_binding(get_singleton());
-}
 void CSharpLanguage::tie_native_managed_to_unmanaged(GCHandleIntPtr p_gchandle_intptr, Object *p_unmanaged, const StringName *p_native_name, bool p_ref_counted) {
 	// This method should not fail
 
@@ -1378,16 +1366,15 @@ void CSharpLanguage::tie_native_managed_to_unmanaged(GCHandleIntPtr p_gchandle_i
 		}
 	}
 
-	// The object was just created, no script instance binding should have been attached
-	CRASH_COND(CSharpLanguage::has_instance_binding(p_unmanaged));
-
-	void *binding = CSharpLanguage::get_singleton()->get_instance_binding(p_unmanaged);
-
-	CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)binding)->value();
-	script_binding.type_name = *p_native_name;
+	// The object was just created. Validate the returned slot without a second
+	// lock and search on the owner's instance binding table.
+	DEV_ASSERT(p_native_name);
+	void *binding = CSharpLanguage::get_instance_binding(p_unmanaged);
+	CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(binding);
+	CRASH_COND(script_binding.inited.is_set() || !script_binding.gchandle.is_released());
 	script_binding.gchandle = gchandle;
 	script_binding.owner = p_unmanaged;
-	script_binding.inited = true;
+	script_binding.inited.set();
 }
 
 void CSharpLanguage::tie_user_managed_to_unmanaged(GCHandleIntPtr p_gchandle_intptr, Object *p_unmanaged, Ref<CSharpScript> *p_script, bool p_ref_counted) {
@@ -1426,7 +1413,8 @@ void CSharpLanguage::tie_managed_to_unmanaged_with_pre_setup(GCHandleIntPtr p_gc
 	CSharpInstance *instance = CAST_CSHARP_INSTANCE(p_unmanaged->get_script_instance());
 
 	if (!instance) {
-		// Native bindings don't need post-setup
+		// No script instance took ownership of the strong handle.
+		MonoGCHandleData::free_gchandle(p_gchandle_intptr);
 		return;
 	}
 
@@ -1441,8 +1429,10 @@ void CSharpLanguage::tie_managed_to_unmanaged_with_pre_setup(GCHandleIntPtr p_gc
 
 	{
 		MutexLock lock(CSharpLanguage::get_singleton()->get_script_instances_mutex());
-		// instances is a set, so it's safe to insert multiple times (e.g.: from _internal_new_managed)
-		instance->script->instances.insert(instance->owner);
+		// A replacement managed peer reuses the same native script instance.
+		if (!instance->script_instance_list.in_list()) {
+			instance->script->instances.add(&instance->script_instance_list);
+		}
 	}
 
 	instance->connect_event_signals();
@@ -1451,9 +1441,7 @@ void CSharpLanguage::tie_managed_to_unmanaged_with_pre_setup(GCHandleIntPtr p_gc
 CSharpInstance *CSharpInstance::create_for_managed_type(Object *p_owner, CSharpScript *p_script, const MonoGCHandleData &p_gchandle) {
 	CSharpInstance *instance = memnew(CSharpInstance(Ref<CSharpScript>(p_script)));
 
-	RefCounted *rc = Object::cast_to<RefCounted>(p_owner);
-
-	instance->base_ref_counted = rc != nullptr;
+	instance->base_ref_counted = p_owner->is_ref_counted();
 	instance->owner = p_owner;
 	instance->gchandle = p_gchandle;
 
@@ -1463,7 +1451,7 @@ CSharpInstance *CSharpInstance::create_for_managed_type(Object *p_owner, CSharpS
 
 	{
 		MutexLock lock(CSharpLanguage::get_singleton()->get_script_instances_mutex());
-		p_script->instances.insert(p_owner);
+		p_script->instances.add(&instance->script_instance_list);
 	}
 
 	return instance;
@@ -1492,11 +1480,11 @@ bool CSharpInstance::set(const StringName &p_name, const Variant &p_value) {
 				gchandle.get_intptr(), &p_name, &p_value);
 	}
 
-	if (has_method(SNAME("_set"))) {
+	if (script->hooks.set.function_pointer) {
 		Callable::CallError call_error;
 		const Variant name_arg = p_name;
 		const Variant *args[2]{ &name_arg, &p_value };
-		const Variant ret = _callp(SNAME("_set"), args, 2, call_error);
+		const Variant ret = _call_hook(script->hooks.set, SNAME("_set"), args, 2, call_error);
 
 		if (call_error.error != Callable::CallError::CALL_OK || !ret.booleanize()) {
 			return false;
@@ -1520,7 +1508,7 @@ bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
 		Variant ret_value;
 		if (likely(GDMonoCache::managed_callbacks.CSharpInstanceBridge_GetViaTrampoline(
 					trampolines->getter, gchandle.get_intptr(), &ret_value))) {
-			r_ret = ret_value;
+			r_ret = std::move(ret_value);
 			return true;
 		}
 
@@ -1533,7 +1521,7 @@ bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
 
 		Variant ret_value;
 		if (GDMonoCache::managed_callbacks.CSharpInstanceBridge_Get(gchandle.get_intptr(), &p_name, &ret_value)) {
-			r_ret = ret_value;
+			r_ret = std::move(ret_value);
 			return true;
 		}
 
@@ -1551,18 +1539,18 @@ bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
 		}
 	}
 
-	if (has_method(SNAME("_get"))) {
+	if (script->hooks.get.function_pointer) {
 		Callable::CallError call_error;
 		const Variant name_arg = p_name;
 		const Variant *args[1]{ &name_arg };
-		const Variant ret = _callp(SNAME("_get"), args, 1, call_error);
+		Variant ret = _call_hook(script->hooks.get, SNAME("_get"), args, 1, call_error);
 
 		if (ret.get_type() == Variant::NIL || call_error.error != Callable::CallError::CALL_OK) {
 			r_ret = Variant();
 			return false;
 		}
 
-		r_ret = ret;
+		r_ret = std::move(ret);
 		return true;
 	}
 
@@ -1570,29 +1558,40 @@ bool CSharpInstance::get(const StringName &p_name, Variant &r_ret) const {
 }
 
 void CSharpInstance::get_property_list(List<PropertyInfo> *r_properties) const {
-	List<PropertyInfo> props;
 	ERR_FAIL_COND(script.is_null());
+	// Copy each level once before running validation. User callbacks can change
+	// script metadata, so never iterate the source across those calls.
+	auto append_properties = [&](const CSharpScript *p_level) {
+		List<PropertyInfo>::Element *first = nullptr;
+		auto append = [&](const PropertyInfo &p_prop) {
+			auto *added = r_properties->push_back(p_prop);
+			if (!first) {
+				first = added;
+			}
+		};
 #ifdef TOOLS_ENABLED
-	for (const PropertyInfo &prop : script->exported_members_cache) {
-		props.push_back(prop);
-	}
+		for (const PropertyInfo &prop : p_level->exported_members_cache) {
+			append(prop);
+		}
 #else
-	for (const KeyValue<StringName, PropertyInfo> &E : script->member_info) {
-		props.push_front(E.value);
-	}
+		for (auto it = p_level->member_info.last(); it; --it) {
+			append(it->value);
+		}
 #endif
-
-	for (PropertyInfo &prop : props) {
-		validate_property(prop);
-		r_properties->push_back(prop);
-	}
+		if (script->hooks.validate.function_pointer || script->should_fallback_to_legacy_trampolines) {
+			for (auto *item = first; item; item = item->next()) {
+				validate_property(item->get());
+			}
+		}
+	};
+	append_properties(script.ptr());
 
 	// Call _get_property_list
 
-	StringName method = SNAME("_get_property_list");
+	const StringName &method = SNAME("_get_property_list");
 
 	Callable::CallError call_error;
-	Variant ret = _callp(method, nullptr, 0, call_error);
+	Variant ret = _call_hook(script->hooks.property_list, method, nullptr, 0, call_error);
 
 	// CALL_ERROR_INVALID_METHOD would simply mean it was not overridden
 	if (call_error.error != Callable::CallError::CALL_ERROR_INVALID_METHOD) {
@@ -1608,32 +1607,17 @@ void CSharpInstance::get_property_list(List<PropertyInfo> *r_properties) const {
 
 	CSharpScript *top = script.ptr()->base_script.ptr();
 	while (top != nullptr) {
-		props.clear();
-#ifdef TOOLS_ENABLED
-		for (const PropertyInfo &prop : top->exported_members_cache) {
-			props.push_back(prop);
-		}
-#else
-		for (const KeyValue<StringName, PropertyInfo> &E : top->member_info) {
-			props.push_front(E.value);
-		}
-#endif
-
-		for (PropertyInfo &prop : props) {
-			validate_property(prop);
-			r_properties->push_back(prop);
-		}
-
+		append_properties(top);
 		top = top->base_script.ptr();
 	}
 }
 
 Variant::Type CSharpInstance::get_property_type(const StringName &p_name, bool *r_is_valid) const {
-	if (script->member_info.has(p_name)) {
+	if (const PropertyInfo *info = script->member_info.getptr(p_name)) {
 		if (r_is_valid) {
 			*r_is_valid = true;
 		}
-		return script->member_info[p_name].type;
+		return info->type;
 	}
 
 	if (r_is_valid) {
@@ -1645,12 +1629,15 @@ Variant::Type CSharpInstance::get_property_type(const StringName &p_name, bool *
 
 bool CSharpInstance::property_can_revert(const StringName &p_name) const {
 	ERR_FAIL_COND_V(script.is_null(), false);
+	if (!script->hooks.can_revert.function_pointer && !script->should_fallback_to_legacy_trampolines) {
+		return false;
+	}
 
 	Variant name_arg = p_name;
 	const Variant *args[1] = { &name_arg };
 
 	Callable::CallError call_error;
-	Variant ret = _callp(SNAME("_property_can_revert"), args, 1, call_error);
+	Variant ret = _call_hook(script->hooks.can_revert, SNAME("_property_can_revert"), args, 1, call_error);
 
 	if (call_error.error != Callable::CallError::CALL_OK) {
 		return false;
@@ -1661,12 +1648,15 @@ bool CSharpInstance::property_can_revert(const StringName &p_name) const {
 
 void CSharpInstance::validate_property(PropertyInfo &p_property) const {
 	ERR_FAIL_COND(script.is_null());
+	if (!script->hooks.validate.function_pointer && !script->should_fallback_to_legacy_trampolines) {
+		return;
+	}
 
 	Variant property_arg = (Dictionary)p_property;
 	const Variant *args[1] = { &property_arg };
 
 	Callable::CallError call_error;
-	_callp(SNAME("_validate_property"), args, 1, call_error);
+	_call_hook(script->hooks.validate, SNAME("_validate_property"), args, 1, call_error);
 
 	if (call_error.error != Callable::CallError::CALL_OK) {
 		return;
@@ -1677,18 +1667,21 @@ void CSharpInstance::validate_property(PropertyInfo &p_property) const {
 
 bool CSharpInstance::property_get_revert(const StringName &p_name, Variant &r_ret) const {
 	ERR_FAIL_COND_V(script.is_null(), false);
+	if (!script->hooks.revert.function_pointer && !script->should_fallback_to_legacy_trampolines) {
+		return false;
+	}
 
 	Variant name_arg = p_name;
 	const Variant *args[1] = { &name_arg };
 
 	Callable::CallError call_error;
-	Variant ret = _callp(SNAME("_property_get_revert"), args, 1, call_error);
+	Variant ret = _call_hook(script->hooks.revert, SNAME("_property_get_revert"), args, 1, call_error);
 
 	if (call_error.error != Callable::CallError::CALL_OK) {
 		return false;
 	}
 
-	r_ret = ret;
+	r_ret = std::move(ret);
 	return true;
 }
 
@@ -1748,6 +1741,24 @@ int CSharpInstance::get_method_argument_count(const StringName &p_method, bool *
 	return 0;
 }
 
+Variant CSharpInstance::_call_hook(godotsharp::MethodTrampoline p_hook, const StringName &p_name, const Variant **p_args, int p_count, Callable::CallError &r_error) const {
+	if (!p_hook.function_pointer) {
+		if (script->should_fallback_to_legacy_trampolines) {
+			return _callp(p_name, p_args, p_count, r_error);
+		}
+		r_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD;
+		return Variant();
+	}
+	Variant result;
+	r_error.error = Callable::CallError::CALL_OK;
+	GDMonoCache::managed_callbacks.CSharpInstanceBridge_CallViaTrampoline(
+			p_hook, gchandle.get_intptr(), p_args, p_count, &r_error, &result);
+	if (unlikely(r_error.error != Callable::CallError::CALL_OK)) {
+		return Variant();
+	}
+	return result;
+}
+
 Variant CSharpInstance::_callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) const {
 	ERR_FAIL_COND_V(script.is_null(), Variant());
 
@@ -1786,19 +1797,11 @@ void CSharpInstance::raise_event_signal(const StringName &p_event_signal_name, c
 	const godotsharp::RaiseSignalTrampoline *trampoline = script->raise_signal_trampolines.getptr(
 			CSharpScript::SignalKey{ p_event_signal_name, p_argcount });
 	if (trampoline) {
-		Callable::CallError call_error;
+		r_error.error = Callable::CallError::CALL_OK;
 		GDMonoCache::managed_callbacks.ScriptManagerBridge_RaiseEventSignalViaTrampoline(
-				*trampoline, gchandle.get_intptr(), p_args, p_argcount, &call_error, &owner_is_null);
-
-		if (call_error.error != Callable::CallError::CALL_OK) {
-			// TODO: This is ignored for now, just in case. It's unlikely to cause regressions, so consider returning it.
-			(void)call_error;
-		}
-
+				*trampoline, gchandle.get_intptr(), p_args, p_argcount, &r_error, &owner_is_null);
 		if (unlikely(owner_is_null)) {
 			r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
-		} else {
-			r_error.error = Callable::CallError::CALL_OK;
 		}
 
 		return;
@@ -1874,10 +1877,7 @@ bool CSharpInstance::_internal_new_managed() {
 			script.ptr(), owner, nullptr, 0);
 
 	if (!ok) {
-		// Important to clear this before destroying the script instance here
-		script = Ref<CSharpScript>();
-		owner = nullptr;
-
+		// The caller detaches the instance. Its destructor still needs the owner.
 		return false;
 	}
 
@@ -1919,8 +1919,7 @@ void CSharpInstance::mono_object_disposed_baseref(GCHandleIntPtr p_gchandle_to_f
 			// If the native instance is still alive and Dispose() was called
 			// (instead of the finalizer), then we remove the script instance.
 			r_remove_script_instance = true;
-			// TODO: Last usage of 'is_finalizing_scripts_domain'. It should be replaced with a check to determine if the load context is being unloaded.
-		} else if (!GDMono::get_singleton()->is_finalizing_scripts_domain()) {
+		} else if (GDMono::get_singleton() && !GDMono::get_singleton()->is_finalizing_scripts_domain()) {
 			// If the native instance is still alive and this is called from the finalizer,
 			// then it was referenced from another thread before the finalizer could
 			// unreference and delete it, so we want to keep it.
@@ -1937,10 +1936,9 @@ void CSharpInstance::connect_event_signals() {
 	const CSharpScript *top = script.ptr();
 	while (top != nullptr && top->valid) {
 		for (const CSharpScript::EventSignalInfo &signal : top->event_signals) {
-			String signal_name = signal.name;
+			const StringName &signal_name = signal.name;
 
-			// TODO: Use pooling for ManagedCallable instances.
-			EventSignalCallable *event_signal_callable = memnew(EventSignalCallable(owner, signal_name));
+			EventSignalCallable *event_signal_callable = ManagedCallablePool<EventSignalCallable>::create(owner, signal_name);
 
 			Callable callable(event_signal_callable);
 			connected_event_signals.push_back(callable);
@@ -2035,7 +2033,7 @@ void CSharpInstance::notification(int p_notification, bool p_reversed) {
 
 void CSharpInstance::_call_notification(int p_notification, bool p_reversed) const {
 	ERR_FAIL_COND(script.is_null());
-	const godotsharp::MethodTrampoline trampoline = script->notification_trampoline;
+	const godotsharp::MethodTrampoline trampoline = script->hooks.notification;
 	if (!trampoline.function_pointer && !script->should_fallback_to_legacy_trampolines) {
 		return;
 	}
@@ -2081,6 +2079,10 @@ CSharpInstance::CSharpInstance(const Ref<CSharpScript> &p_script) :
 
 CSharpInstance::~CSharpInstance() {
 	destructing_script_instance = true;
+	{
+		MutexLock lock(CSharpLanguage::get_singleton()->script_instances_mutex);
+		script_instance_list.remove_from_list();
+	}
 
 	// Must make sure event signals are not left dangling
 	disconnect_event_signals();
@@ -2119,25 +2121,12 @@ CSharpInstance::~CSharpInstance() {
 
 		void *data = CSharpLanguage::get_instance_binding_with_setup(owner);
 		CRASH_COND(data == nullptr);
-		CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->get();
-		CRASH_COND(!script_binding.inited);
+		CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(data);
+		CRASH_COND(!script_binding.inited.is_set());
 
 #ifdef DEBUG_ENABLED
 		// The "instance binding" holds a reference so the refcount should be at least 2 before `scope_keep_owner_alive` goes out of scope
 		CRASH_COND(rc_owner->get_reference_count() <= 1);
-#endif // DEBUG_ENABLED
-	}
-
-	if (script.is_valid() && owner) {
-		MutexLock lock(CSharpLanguage::get_singleton()->script_instances_mutex);
-
-#ifdef DEBUG_ENABLED
-		// CSharpInstance must not be created unless it's going to be added to the list for sure
-		HashSet<Object *>::Iterator match = script->instances.find(owner);
-		CRASH_COND(!match);
-		script->instances.remove(match);
-#else
-		script->instances.erase(owner);
 #endif // DEBUG_ENABLED
 	}
 }
@@ -2408,32 +2397,43 @@ void GD_CLR_STDCALL CSharpScript::_try_add_raise_signal_tramp(CSharpScript *p_sc
 	}
 }
 
-// Extract information about the script using the mono class.
+void CSharpScript::_clear_dispatch() {
+	hooks = {};
+	static_method_trampolines.clear();
+	method_trampolines.clear();
+	property_trampolines.clear();
+	raise_signal_trampolines.clear();
+	// Release interned names only after all keys borrowing their identity are gone.
+	member_lookup.clear();
+}
+
 void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
-	p_script->member_lookup.clear();
-	p_script->static_method_trampolines.clear();
-	p_script->method_trampolines.clear();
-	p_script->notification_trampoline = {};
-	p_script->property_trampolines.clear();
-	p_script->raise_signal_trampolines.clear();
+	p_script->_clear_dispatch();
 
 	GDMonoCache::managed_callbacks.ScriptManagerBridge_UpdateScriptTrampolines(
 			p_script.ptr(), &p_script->should_fallback_to_legacy_trampolines,
 			&_try_add_method_tramp, &_try_add_property_tramp, &_try_add_raise_signal_tramp);
 
-	if (const godotsharp::MethodTrampoline *notification = p_script->method_trampolines.getptr(MethodKey{ SNAME("_notification"), 1 })) {
-		p_script->notification_trampoline = *notification;
-	}
+	auto lookup = [&](const StringName &p_name, int p_arity) {
+		const auto *entry = p_script->method_trampolines.getptr(MethodKey{ p_name, p_arity });
+		return entry ? *entry : godotsharp::MethodTrampoline{};
+	};
+	Hooks &hooks = p_script->hooks;
+	hooks.notification = lookup(SNAME("_notification"), 1);
+	hooks.get = lookup(SNAME("_get"), 1);
+	hooks.set = lookup(SNAME("_set"), 2);
+	hooks.property_list = lookup(SNAME("_get_property_list"), 0);
+	hooks.validate = lookup(SNAME("_validate_property"), 1);
+	hooks.can_revert = lookup(SNAME("_property_can_revert"), 1);
+	hooks.revert = lookup(SNAME("_property_get_revert"), 1);
 
 	TypeInfo type_info;
 
-	// TODO: Use GDExtension godot_dictionary
+	// The bridge borrows these initialized containers. Their native owners
+	// release them on all exits, including a failed metadata callback.
 	Array methods_array;
-	methods_array.~Array();
 	Dictionary rpc_functions_dict;
-	rpc_functions_dict.~Dictionary();
 	Dictionary signals_dict;
-	signals_dict.~Dictionary();
 
 	Ref<CSharpScript> base_script;
 	GDMonoCache::managed_callbacks.ScriptManagerBridge_UpdateScriptClassInfo(
@@ -2442,83 +2442,57 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 
 	p_script->type_info = type_info;
 
-	p_script->rpc_config.clear();
 	p_script->rpc_config = rpc_functions_dict;
 
-	// Methods
+	// Both metadata paths use the same argument schema. Size once and fill
+	// the final vector directly, without repeated growth or MethodInfo copies.
+	auto read_arguments = [](const Array &p_params, MethodInfo &r_method) {
+		ERR_FAIL_COND(r_method.arguments.resize(p_params.size()) != OK);
+		PropertyInfo *args = r_method.arguments.ptrw();
+		for (int i = 0; i < p_params.size(); i++) {
+			const Dictionary param = p_params[i];
+			PropertyInfo &arg = args[i];
+			arg.type = (Variant::Type)(int)param["type"];
+			arg.name = (String)param["name"];
+			arg.usage = (uint32_t)param["usage"];
+			if (const Variant *class_name = param.getptr("class_name")) {
+				arg.class_name = (StringName)*class_name;
+			}
+		}
+	};
 
 	p_script->methods.clear();
-
-	p_script->methods.resize(methods_array.size());
-	int push_index = 0;
-
+	ERR_FAIL_COND(p_script->methods.resize(methods_array.size()) != OK);
+	CSharpMethodInfo *methods = p_script->methods.ptrw();
 	for (int i = 0; i < methods_array.size(); i++) {
-		Dictionary method_info_dict = methods_array[i];
-
-		StringName name = method_info_dict["name"];
-
-		MethodInfo mi;
+		const Dictionary info = methods_array[i];
+		const StringName name = info["name"];
+		methods[i].name = name;
+		MethodInfo &mi = methods[i].method_info;
 		mi.name = name;
-
-		mi.return_val = PropertyInfo::from_dict(method_info_dict["return_val"]);
-
-		Array params = method_info_dict["params"];
-
-		for (int j = 0; j < params.size(); j++) {
-			Dictionary param = params[j];
-
-			Variant::Type param_type = (Variant::Type)(int)param["type"];
-			PropertyInfo arg_info = PropertyInfo(param_type, (String)param["name"]);
-			arg_info.usage = (uint32_t)param["usage"];
-			if (param.has("class_name")) {
-				arg_info.class_name = (StringName)param["class_name"];
-			}
-			mi.arguments.push_back(arg_info);
-		}
-
-		mi.flags = (uint32_t)method_info_dict["flags"];
+		mi.return_val = PropertyInfo::from_dict(info["return_val"]);
+		read_arguments(info["params"], mi);
+		mi.flags = (uint32_t)info["flags"];
 
 		MemberLookup &member = p_script->member_lookup[name];
 		if (member.method_index < 0) {
-			member.method_index = push_index;
+			member.method_index = i;
 		} else {
 			member.overloaded = true;
 		}
-		p_script->methods.set(push_index++, CSharpMethodInfo{ name, mi });
 	}
 
-	// Event signals
-
-	// Performance is not critical here as this will be replaced with source generators.
-
 	p_script->event_signals.clear();
-
-	// Sigh... can't we just have capacity?
-	p_script->event_signals.resize(signals_dict.size());
-	push_index = 0;
-
+	ERR_FAIL_COND(p_script->event_signals.resize(signals_dict.size()) != OK);
+	EventSignalInfo *signals = p_script->event_signals.ptrw();
+	int signal_index = 0;
 	for (const KeyValue<Variant, Variant> &entry : signals_dict) {
-		StringName name = entry.key;
-
-		MethodInfo mi;
-		mi.name = name;
-
-		Array params = entry.value;
-
-		for (int i = 0; i < params.size(); i++) {
-			Dictionary param = params[i];
-
-			Variant::Type param_type = (Variant::Type)(int)param["type"];
-			PropertyInfo arg_info = PropertyInfo(param_type, (String)param["name"]);
-			arg_info.usage = (uint32_t)param["usage"];
-			if (param.has("class_name")) {
-				arg_info.class_name = (StringName)param["class_name"];
-			}
-			mi.arguments.push_back(arg_info);
-		}
-
+		const StringName name = entry.key;
+		EventSignalInfo &event = signals[signal_index++];
+		event.name = name;
+		event.method_info.name = name;
+		read_arguments(entry.value, event.method_info);
 		p_script->member_lookup[name].declared_signal = true;
-		p_script->event_signals.set(push_index++, EventSignalInfo{ name, mi });
 	}
 
 	p_script->base_script = base_script;
@@ -2557,17 +2531,14 @@ CSharpInstance *CSharpScript::_create_instance(const Variant **p_args, int p_arg
 	}
 
 	// If the object had a script instance binding, dispose it before adding the CSharpInstance
-	if (CSharpLanguage::has_instance_binding(p_owner)) {
-		void *data = CSharpLanguage::get_existing_instance_binding(p_owner);
-		CRASH_COND(data == nullptr);
-
-		CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->get();
-		if (script_binding.inited && !script_binding.gchandle.is_released()) {
+	if (void *data = CSharpLanguage::get_existing_instance_binding(p_owner)) {
+		CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(data);
+		if (script_binding.inited.is_set() && !script_binding.gchandle.is_released()) {
 			GDMonoCache::managed_callbacks.CSharpInstanceBridge_CallDispose(
 					script_binding.gchandle.get_intptr(), /* okIfNull */ true);
 
 			script_binding.gchandle.release(); // Just in case
-			script_binding.inited = false;
+			script_binding.inited.clear();
 		}
 	}
 
@@ -2578,23 +2549,24 @@ CSharpInstance *CSharpScript::_create_instance(const Variant **p_args, int p_arg
 
 	/* STEP 2, INITIALIZE AND CONSTRUCT */
 
+	const ObjectID owner_id = p_is_ref_counted ? ObjectID() : p_owner->get_instance_id();
 	bool ok = GDMonoCache::managed_callbacks.ScriptManagerBridge_CreateManagedForGodotObjectScriptInstance(
 			this, p_owner, p_args, p_argcount);
 
-	if (!ok) {
-		// Important to clear this before destroying the script instance here
-		instance->script = Ref<CSharpScript>();
-		p_owner->set_script_instance(nullptr);
-		instance->owner = nullptr;
-
+	// A reentrant constructor can detach or replace the script. Do not touch
+	// the old instance or clear a replacement installed by the callback.
+	if ((!p_is_ref_counted && ObjectDB::get_instance(owner_id) != p_owner) || p_owner->get_script_instance() != instance) {
+		r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
+		return nullptr;
+	}
+	if (!ok || instance->gchandle.is_released()) {
+		// The managed constructor reported its exception. Return Nil without
+		// telling Object::callp to retry the existing new() as an unknown method.
+		r_error.error = Callable::CallError::CALL_OK;
+		p_owner->set_script_instance(nullptr); // Deletes instance and unlinks its list node.
 		return nullptr;
 	}
 
-	CRASH_COND(instance->gchandle.is_released());
-
-	/* STEP 3, PARTY */
-
-	//@TODO make thread safe
 	return instance;
 }
 
@@ -2606,12 +2578,15 @@ Variant CSharpScript::_new(const Variant **p_args, int p_argcount, Callable::Cal
 
 	r_error.error = Callable::CallError::CALL_OK;
 
-	StringName native_name;
-	GDMonoCache::managed_callbacks.ScriptManagerBridge_GetScriptNativeName(this, &native_name);
+	const StringName &native_name = type_info.native_base_name;
 
 	ERR_FAIL_COND_V(native_name == StringName(), Variant());
 
 	Object *owner = ClassDB::instantiate(native_name);
+	if (!owner) {
+		r_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
+		return Variant();
+	}
 
 	Ref<RefCounted> ref;
 	RefCounted *r = Object::cast_to<RefCounted>(owner);
@@ -2619,10 +2594,11 @@ Variant CSharpScript::_new(const Variant **p_args, int p_argcount, Callable::Cal
 		ref = Ref<RefCounted>(r);
 	}
 
+	const ObjectID owner_id = r ? ObjectID() : owner->get_instance_id();
 	CSharpInstance *instance = _create_instance(p_args, p_argcount, owner, r != nullptr, r_error);
 	if (!instance) {
-		if (ref.is_null()) {
-			memdelete(owner); // no owner, sorry
+		if (!r && ObjectDB::get_instance(owner_id) == owner && !owner->get_script_instance()) {
+			memdelete(owner);
 		}
 		return Variant();
 	}
@@ -2639,8 +2615,7 @@ ScriptInstance *CSharpScript::instance_create(Object *p_this) {
 	CRASH_COND(!valid);
 #endif // DEBUG_ENABLED
 
-	StringName native_name;
-	GDMonoCache::managed_callbacks.ScriptManagerBridge_GetScriptNativeName(this, &native_name);
+	const StringName &native_name = type_info.native_base_name;
 
 	ERR_FAIL_COND_V(native_name == StringName(), nullptr);
 
@@ -2654,7 +2629,7 @@ ScriptInstance *CSharpScript::instance_create(Object *p_this) {
 	}
 
 	Callable::CallError unchecked_error;
-	return _create_instance(nullptr, 0, p_this, Object::cast_to<RefCounted>(p_this) != nullptr, unchecked_error);
+	return _create_instance(nullptr, 0, p_this, p_this->is_ref_counted(), unchecked_error);
 }
 
 PlaceHolderScriptInstance *CSharpScript::placeholder_instance_create(Object *p_this) {
@@ -2948,6 +2923,7 @@ Error CSharpScript::load_source_code(const String &p_path) {
 }
 
 void CSharpScript::_clear() {
+	_clear_dispatch();
 	type_info = TypeInfo();
 	valid = false;
 	reload_invalidated = true;

@@ -957,15 +957,16 @@ void GDMono::reload_failure() {
 Error GDMono::reload_project_assemblies() {
 	ERR_FAIL_COND_V(!runtime_initialized, ERR_BUG);
 
-	finalizing_scripts_domain = true;
+	finalizing_scripts_domain.set();
 
 	if (!get_plugin_callbacks().UnloadProjectPluginCallback()) {
+		finalizing_scripts_domain.clear();
 		ERR_PRINT_ED(".NET: Failed to unload assemblies. Please check https://github.com/godotengine/godot/issues/78513 for more information.");
 		reload_failure();
 		return FAILED;
 	}
 
-	finalizing_scripts_domain = false;
+	finalizing_scripts_domain.clear();
 
 	// Load the project's main assembly. Here, during hot-reloading, we do
 	// consider failing to load the project's main assembly to be an error.
@@ -989,7 +990,7 @@ GDMono::GDMono() {
 }
 
 GDMono::~GDMono() {
-	finalizing_scripts_domain = true;
+	finalizing_scripts_domain.set();
 
 	if (hostfxr_dll_handle) {
 		OS::get_singleton()->close_dynamic_library(hostfxr_dll_handle);
@@ -998,7 +999,6 @@ GDMono::~GDMono() {
 		OS::get_singleton()->close_dynamic_library(coreclr_dll_handle);
 	}
 
-	finalizing_scripts_domain = false;
 	runtime_initialized = false;
 
 	singleton = nullptr;

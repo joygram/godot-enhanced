@@ -167,6 +167,11 @@ public:
 
 	CallableCustom();
 	virtual ~CallableCustom() {}
+
+private:
+	// Only Callable may release the last reference. Allocator-specific subclasses
+	// must still run their complete destructor before recycling raw storage.
+	virtual void _destroy_callable();
 };
 
 // This is just a proxy object to object signals, its only

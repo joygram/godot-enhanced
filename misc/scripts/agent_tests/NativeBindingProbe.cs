@@ -24,6 +24,90 @@ public partial class NativeBindingProbe : SceneTree
         catch (ArgumentException) { }
     }
 
+    private static void CheckBindingPages()
+    {
+        // Hold wrappers across several allocator pages and hash-table resizes.
+        var owners = new RefCounted[785];
+        try
+        {
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < owners.Length; i++)
+                    owners[i] ??= new RefCounted();
+                for (int i = 0; i < owners.Length; i++)
+                    if (!ReferenceEquals(owners[i], GodotObject.InstanceFromId(owners[i].GetInstanceId())))
+                        throw new Exception("Binding identity after registry growth");
+                for (int i = 0; i < owners.Length; i += 2)
+                {
+                    owners[i].Dispose();
+                    owners[i] = null;
+                }
+            }
+        }
+        finally
+        {
+            foreach (var owner in owners) owner?.Dispose();
+        }
+    }
+
+    private static void CheckScheduler()
+    {
+        var previous = System.Threading.SynchronizationContext.Current;
+        try
+        {
+            using var scheduler = new GodotTaskScheduler();
+            var queue = System.Threading.SynchronizationContext.Current!;
+            int step = 0;
+            var factory = new System.Threading.Tasks.TaskFactory(scheduler);
+            var first = factory.StartNew(() => ++step);
+            var second = factory.StartNew(() => ++step);
+            queue.Post(_ => {
+                ++step;
+                queue.Send(_ => ++step, null);
+                queue.Post(_ => ++step, null);
+            }, null);
+            scheduler.Activate();
+            if (!first.IsCompletedSuccessfully || !second.IsCompletedSuccessfully ||
+                first.Result != 1 || second.Result != 2 || step != 5)
+                throw new Exception("Scheduler FIFO / reentrant post");
+
+            using var closing = new GodotSynchronizationContext();
+            var sender = System.Threading.Tasks.Task.Run(() => {
+                try { closing.Send(_ => { }, null); }
+                catch (ObjectDisposedException) { return true; }
+                return false;
+            });
+            closing.Dispose();
+            if (!sender.Wait(5000) || !sender.Result) throw new Exception("Send blocked on shutdown");
+        }
+        finally
+        {
+            System.Threading.SynchronizationContext.SetSynchronizationContext(previous);
+        }
+    }
+
+    private static void CheckStringPaths()
+    {
+        if ("aaaaa".Count("aa") != 2 || "xAaAax".Count("aa", 1, 5, false) != 2 ||
+            "A".Count("") != 0 || "".Bigrams().Length != 0)
+            throw new Exception("String ranges");
+        if ("aaaa".Similarity("aa") != 1.5f ||
+            "ababab".Similarity(new string('a', 33) + "b") != 6f / 38f)
+            throw new Exception("Duplicate bigrams");
+        const string clean = "한글🍀";
+        if (!ReferenceEquals(clean, clean.CEscape()) || !ReferenceEquals(clean, clean.StripEscapes()) ||
+            !ReferenceEquals(clean, clean.ValidateNodeName()) ||
+            ".한:@글/\"%🍀".ValidateNodeName() != clean || "\t한글\n🍀".StripEscapes() != clean ||
+            "\a'\n\\\"".CEscape() != "\\a\\'\\n\\\\\\\"" ||
+            "\a'\n\\\"".JSONEscape() != "\a'\\n\\\\\\\"")
+            throw new Exception("String escaping");
+        var parts = "::1.25::::-2::".SplitFloats("::", false);
+        if (parts.Length != 2 || parts[0] != 1.25f || parts[1] != -2)
+            throw new Exception("Float split");
+        try { "1".SplitFloats(""); throw new Exception("Empty separator"); }
+        catch (ArgumentException) { }
+    }
+
     private static void CheckSnapshots()
     {
         CheckBatch(new[] { int.MinValue, 0, int.MaxValue });
@@ -52,6 +136,28 @@ public partial class NativeBindingProbe : SceneTree
         disposed.Dispose();
         refs.Add(live);
         int before = live.GetReferenceCount();
+        var keyed = new G.Dictionary<RefCounted, int> { [live] = 7 };
+        using var keyedOwner = (G.Dictionary)keyed;
+        for (int i = 0; i < 4; i++)
+        {
+            using var cursor = keyed.GetEnumerator();
+            if (!cursor.MoveNext() || cursor.Current.Key != live) throw new Exception("Snapshot key");
+        }
+        keyed.Clear();
+        if (live.GetReferenceCount() != before) throw new Exception("Pooled dictionary retained a key");
+        var large = new G.Dictionary<int, int>();
+        using var largeOwner = (G.Dictionary)large;
+        foreach (int size in new[] { 1024, 1025, 1, 0, 512, 513, 4 })
+        {
+            large.Clear();
+            for (int i = 0; i < size; i++) large.Add(i, i + 3);
+            int seen = 0;
+            foreach (var kv in large)
+                if (kv.Key != seen++ || kv.Value != kv.Key + 3) throw new Exception("Scratch reuse");
+            var copy = new KeyValuePair<int, int>[size];
+            if (seen != size || large.CopyTo(copy.AsSpan()) != size ||
+                (size > 0 && copy[^1].Value != size + 2)) throw new Exception("Snapshot capacity");
+        }
         try { refs.AddRange(new[] { live, disposed }); throw new Exception("Invalid reference accepted"); }
         catch (ObjectDisposedException) { }
         if (refs.Count != 1 || refs[0] != live || live.GetReferenceCount() != before)
@@ -151,6 +257,40 @@ public partial class NativeBindingProbe : SceneTree
         if (resource.GetReferenceCount() != initial) throw new Exception("Array retained a resource");
     }
 
+    private static void CheckSignalAndCallableLifetime(BindingTarget target, StringName signal)
+    {
+        int completed = 0;
+        Action resume = () => completed++;
+        for (int i = 0; i < 512; i++)
+        {
+            var pending = target.ToSignal(target, signal);
+            if ((i & 1) == 0) pending.OnCompleted(resume);
+            if (target.EmitSignal(signal, i) != Error.Ok) throw new Exception("Signal emission");
+            if ((i & 1) != 0) pending.OnCompleted(resume);
+            if (!pending.IsCompleted || completed != i + 1 || pending.GetResult()[0].AsInt32() != i)
+                throw new Exception("Signal completion order");
+        }
+
+        // Hold more simultaneous native callables than the pool retains. Aliases
+        // in the array must keep their original target until the last release.
+        using var values = new G.Array();
+        for (int pass = 0; pass < 2; pass++)
+        {
+            for (int i = 0; i < 300; i++)
+            {
+                using var value = Variant.From(Callable.From<int, int>(Offset(i + pass)));
+                values.Add(value);
+            }
+            for (int i = 0; i < values.Count; i++)
+            {
+                using var value = values[i];
+                using var result = value.AsCallable().Call(7);
+                if (result.AsInt32() != i + pass + 7) throw new Exception("Recycled delegate target");
+            }
+            values.Clear();
+        }
+    }
+
     private static void CheckCallbacks(BindingTarget target)
     {
         var type = typeof(GodotObject).Assembly.GetType("Godot.DelegateUtils", true)!;
@@ -163,6 +303,9 @@ public partial class NativeBindingProbe : SceneTree
             throw new Exception("Unsupported callback");
         rejected.Add(42);
         if (restore(rejected, out _)) throw new Exception("Invalid callback data");
+        rejected.Clear();
+        rejected.Add(new byte[7]);
+        if (restore(rejected, out _)) throw new Exception("Truncated callback header");
         rejected.Clear();
         rejected.Add(rejected);
         bool cyclic = restore(rejected, out _);
@@ -334,6 +477,9 @@ public partial class NativeBindingProbe : SceneTree
                     emptyPaths.As<NodePath[]>().Length != 0 || nullPaths.VariantType != Variant.Type.Nil)
                     throw new Exception("Native reference array conversion");
             }
+            CheckBindingPages();
+            CheckScheduler();
+            CheckStringPaths();
             CheckSnapshots();
             CheckArgumentBuffers();
             CheckRepeatedDispose();
@@ -410,6 +556,7 @@ public partial class NativeBindingProbe : SceneTree
                     throw new Exception("Dictionary snapshot ownership");
                 ((ICollection<KeyValuePair<Variant, Variant>>)sourceDictionary).CopyTo(pairs, pairs.Length);
             }
+            CheckSignalAndCallableLifetime(target, probeSignal);
             CheckCallbacks(target);
 #endif
             if (target.Number != 42) throw new Exception("constructor");

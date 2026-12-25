@@ -12,6 +12,16 @@
 
 `python misc/scripts/audit_dotnet_bindings.py` 실행 후 `bin/interop-audit/bindings.tsv`에서 생성 호출 위치를, `patterns.tsv`에서 추가 검토 후보를 확인한다. 성능과 관리 할당은 [Windows 측정 기록](patches/dotnet-binding-audit.md#integrated-windows-check)에서 확인한다.
 
+### 이번 소스 변경 · 실행 검증 전
+
+- 인스턴스 추적은 GDScript의 SelfList, 바인딩 보관은 WorkerThreadPool의 페이지 할당 HashMap을 적용했다. 생성 실패 시 삭제된 인스턴스에 접근하지 않고 재진입으로 교체된 인스턴스를 보존한다.
+- 네이티브 클래스 이름과 생성자를 재사용한다. 메서드·신호 키는 소유 테이블의 StringName 식별자를 빌려 쓰며, 재로드할 때 호출 테이블을 먼저 비운다. 자주 쓰는 훅 7개를 등록할 때 찾는다.
+- 메타데이터는 C++ 소유 컨테이너에 직접 기록한다. 재로드 중 속성 사전을 유지하며, 프로퍼티 검증이 없으면 사전 변환을 생략한다.
+- 네이티브 콜백 3종, 사전 순회·복사 버퍼, 작업 큐의 저장소를 재사용한다. 신호 완료와 대기 등록이 겹치거나 종료 중 Send가 대기하는 경로를 수정했다.
+- 클로저 필드·생성자 타입·상속 RPC 정보를 재사용한다. 콜백 바이트 배열 복사와 문자열 검색·이스케이프·유사도 계산의 중간 문자열을 제거했다.
+
+아래 완료 표시는 이전 소스에 대한 기록이다. 현재 변경의 검증 상태는 하단 배포 조건을 따른다.
+
 ### 수명과 메모리
 
 - [x] Array, Dictionary, StringName, NodePath, Variant 중복 해제 예외를 재현하고 한 번만 등록을 해제하도록 수정했다.
@@ -30,7 +40,7 @@
 - [x] C++에서 프로퍼티 조회 실패 후 메서드·신호 이름을 선형 탐색하던 경로를 인덱스로 교체했다. 동적 _Set 인수는 게임 코드가 저장할 수 있어 소유 복사본을 유지한다.
 - [x] 메서드·시그널·RPC 등록은 네이티브 임시 컨테이너를 직접 사용한다. 레거시 기본값은 중간 사전을 만들지 않고 변환한 값만 해제한다.
 
-기능 검사 명령은 `python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mono.console.exe --correctness-only`이다. 네이티브 테이블 231개와 일치하는 에디터 및 C# 어셈블리가 필요하다. 이전 템플릿과의 혼용을 피한다.
+기능 검사 명령은 `python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mono.console.exe --correctness-only`이다. 네이티브 테이블 232개와 일치하는 에디터 및 C# 어셈블리가 필요하다. 이전 템플릿과의 혼용을 피한다.
 
 <!-- release-optimizations:start -->
 ## C# 웹 런타임 성능
@@ -46,17 +56,13 @@
 - [x] 독립 호스트와 GE의 전투 결과를 대조하고 GC 정지 시간을 기록했다. StringName과 NodePath 반복 변환의 관리 할당을 제거했다.
 
 
-### GE 4.8.0-1.6.0 Mono 웹 검증
+### GE 4.8.0-1.6.0 통합 검증
+
+- [ ] 전체 소스 반영 후 에디터와 글루, SDK를 다시 만들고 바인딩·생성기·핸들·생성 실패·재로드·신호·큐·메모리 회귀 검증을 통과한다.
 
 - [x] Windows 헤드리스 전투에서 위치 쓰기, 콜백, 사전 순회를 차례로 추가했다. 최종 단계에서 프레임당 관리 할당은 760바이트 감소했고 프레임 간격은 약 6.90ms로 유지됐다.
-- [ ] 변경된 231개 슬롯에 맞춘 Mono 웹 템플릿으로 브라우저 전투 프레임과 메모리를 다시 확인한다.
+- [ ] 변경된 232개 슬롯에 맞춘 Mono 웹 템플릿으로 브라우저 전투 프레임과 메모리를 다시 확인한다.
 - [x] [aa58164687 웹 8개 구성 검증](patches/dotnet-binding-audit.md#browser-matrix)에서 시작 시간, 전투 시간, 유휴 프레임 간격, 메모리와 GC를 기록했다. 전투 중 프레임 검증은 별도 항목이다.
 <!-- release-optimizations:end -->
 
-### CoreCLR 웹 연구 보류
-
-GE 1.6.0 웹 빌드, 내보내기, 배포 및 필수 검증에서 제외한다. 과거 비교 자료는 유지한다.
-
-- [ ] .NET 12 WebAssembly 인터프리터에서 벡터 연산을 실제 SIMD 경로로 최적화한다. 스칼라 대조군과 결과 및 경계값을 검증한다. 지원하지 않는 연산의 가속 플래그를 켜지 않는다.
-- [ ] 인터프리터의 반복 호출과 분기 비용을 줄이고, 동일 DLL과 입력에서 변경 전후 명령 수와 실행 시간을 비교한다.
-- [ ] CoreCLR 인터프리터를 계측해 실제 SIMD 명령, 인라이닝과 호출 스텁의 명령 수, 제네릭 캐시 적중을 확인한다. 가속 구현 변경 시 스칼라 경로와 대조한다.
+[보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.6.0의 빌드·배포 범위에서 제외한다.

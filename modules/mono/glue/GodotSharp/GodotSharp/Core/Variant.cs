@@ -27,7 +27,7 @@ public partial struct Variant : IDisposable
         public Disposer(in godot_variant.movable nativeVar)
         {
             _native = nativeVar;
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         ~Disposer()

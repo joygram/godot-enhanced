@@ -1,14 +1,12 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace Godot
 {
     /// <summary>
-    /// GodotTaskScheduler contains a linked list of tasks to perform as a queue. Methods
-    /// within the class are used to control the queue and perform the contained tasks.
+    /// Executes queued tasks on the Godot synchronization context in FIFO order.
     /// </summary>
     public sealed class GodotTaskScheduler : TaskScheduler, IDisposable
     {
@@ -20,7 +18,8 @@ namespace Godot
         /// <summary>
         /// The queue of tasks for the task scheduler.
         /// </summary>
-        private readonly LinkedList<Task> _tasks = new LinkedList<Task>();
+        private readonly Queue<Task> _tasks = new();
+        private volatile bool _hasTasks;
 
         /// <summary>
         /// Constructs a new GodotTaskScheduler instance.
@@ -35,7 +34,8 @@ namespace Godot
         {
             lock (_tasks)
             {
-                _tasks.AddLast(task);
+                _tasks.Enqueue(task);
+                _hasTasks = true;
             }
         }
 
@@ -44,8 +44,8 @@ namespace Godot
             if (SynchronizationContext.Current != Context)
                 return false;
 
-            if (taskWasPreviouslyQueued)
-                TryDequeue(task);
+            if (taskWasPreviouslyQueued && !TryDequeue(task))
+                return false;
 
             return TryExecuteTask(task);
         }
@@ -54,7 +54,19 @@ namespace Godot
         {
             lock (_tasks)
             {
-                return _tasks.Remove(task);
+                // Arbitrary removal is rare. Rotate once, preserving FIFO order,
+                // instead of allocating a linked-list node for every scheduled task.
+                bool removed = false;
+                for (int remaining = _tasks.Count; remaining > 0; remaining--)
+                {
+                    var current = _tasks.Dequeue();
+                    if (!removed && ReferenceEquals(current, task))
+                        removed = true;
+                    else
+                        _tasks.Enqueue(current);
+                }
+                _hasTasks = _tasks.Count != 0;
+                return removed;
             }
         }
 
@@ -62,8 +74,8 @@ namespace Godot
         {
             lock (_tasks)
             {
-                foreach (Task task in _tasks)
-                    yield return task;
+                // The debugger may enumerate this after the scheduler resumes.
+                return _tasks.ToArray();
             }
         }
 
@@ -82,30 +94,17 @@ namespace Godot
         /// <exception cref="InvalidOperationException"></exception>
         private void ExecuteQueuedTasks()
         {
-            while (true)
+            while (_hasTasks)
             {
                 Task task;
-
                 lock (_tasks)
                 {
-                    if (_tasks.Count > 0)
-                    {
-                        task = _tasks.First.Value;
-                        _tasks.RemoveFirst();
-                    }
-                    else
-                    {
-                        break;
-                    }
+                    if (!_tasks.TryDequeue(out task))
+                        return;
+                    _hasTasks = _tasks.Count != 0;
                 }
-
-                if (task != null)
-                {
-                    if (!TryExecuteTask(task))
-                    {
-                        throw new InvalidOperationException();
-                    }
-                }
+                if (!TryExecuteTask(task))
+                    throw new InvalidOperationException();
             }
         }
 

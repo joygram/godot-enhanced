@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot.NativeInterop;
@@ -8,64 +8,72 @@ namespace Godot
 {
     public sealed class GodotSynchronizationContext : SynchronizationContext, IDisposable
     {
-        private readonly BlockingCollection<(SendOrPostCallback Callback, object State)> _queue = new();
+        private readonly Queue<(SendOrPostCallback Callback, object State, TaskCompletionSource Reply)> _queue = new();
+        private volatile bool _pending;
+        private bool _disposed;
+
+        private void Enqueue(SendOrPostCallback callback, object state, TaskCompletionSource reply)
+        {
+            lock (_queue)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                _queue.Enqueue((callback, state, reply));
+                _pending = true;
+            }
+        }
 
         public override void Send(SendOrPostCallback d, object state)
         {
-            // Shortcut if we're already on this context
-            // Also necessary to avoid a deadlock, since Send is blocking
             if (Current == this)
             {
                 d(state);
                 return;
             }
 
-            var source = new TaskCompletionSource();
-
-            _queue.Add((st =>
-            {
-                try
-                {
-                    d(st);
-                    source.SetResult();
-                }
-                catch (Exception e)
-                {
-                    source.SetException(e);
-                }
-            }, state));
-
-            // Rethrows on the calling thread, which would otherwise continue as if the call had succeeded.
-            source.Task.GetAwaiter().GetResult();
+            var reply = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Enqueue(d, state, reply);
+            reply.Task.GetAwaiter().GetResult();
         }
 
-        public override void Post(SendOrPostCallback d, object state)
-        {
-            _queue.Add((d, state));
-        }
+        public override void Post(SendOrPostCallback d, object state) => Enqueue(d, state, null);
 
-        /// <summary>
-        /// Calls the Key method on each workItem object in the _queue to activate their callbacks.
-        /// </summary>
+        /// <summary>Run queued continuations without holding the queue lock during callbacks.</summary>
         public void ExecutePendingContinuations()
         {
-            while (_queue.TryTake(out var workItem))
+            while (_pending)
             {
-                // One failing continuation (such as an 'async void' method) must not hold back the others.
+                (SendOrPostCallback Callback, object State, TaskCompletionSource Reply) item;
+                lock (_queue)
+                {
+                    if (!_queue.TryDequeue(out item))
+                        return;
+                    _pending = _queue.Count != 0;
+                }
                 try
                 {
-                    workItem.Callback(workItem.State);
+                    item.Callback(item.State);
+                    item.Reply?.SetResult();
                 }
                 catch (Exception e)
                 {
-                    ExceptionUtils.LogException(e);
+                    if (item.Reply != null)
+                        item.Reply.SetException(e);
+                    else
+                        ExceptionUtils.LogException(e);
                 }
             }
         }
 
         public void Dispose()
         {
-            _queue.Dispose();
+            lock (_queue)
+            {
+                _disposed = true;
+                _pending = false;
+                // Send waits synchronously. Wake every unstarted sender during shutdown.
+                while (_queue.TryDequeue(out var item))
+                    item.Reply?.TrySetException(new ObjectDisposedException(nameof(GodotSynchronizationContext)));
+            }
         }
     }
 }

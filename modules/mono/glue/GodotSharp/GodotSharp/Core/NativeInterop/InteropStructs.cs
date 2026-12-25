@@ -560,6 +560,9 @@ namespace Godot.NativeInterop
             => (godot_string_name*)Unsafe.AsPointer(ref Unsafe.AsRef(in _data));
 
         private IntPtr _data;
+        // An identity key is valid only while the corresponding interned name is retained.
+        internal readonly IntPtr Identity => _data;
+
 
         public void Dispose()
         {

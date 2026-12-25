@@ -35,7 +35,10 @@
 
 #include "core/doc_data.h"
 #include "core/object/script_language.h"
+#include "core/templates/local_vector.h"
+#include "core/templates/paged_allocator.h"
 #include "core/templates/rb_map.h"
+#include "core/templates/safe_refcount.h"
 #include "core/templates/self_list.h"
 
 #ifdef TOOLS_ENABLED
@@ -163,14 +166,12 @@ private:
 	 */
 	Ref<CSharpScript> base_script;
 
-	HashSet<Object *> instances;
+	SelfList<CSharpInstance>::List instances;
 
 #ifdef GD_MONO_HOT_RELOAD
 	struct StateBackup {
-		// TODO
-		// Replace with buffer containing the serialized state of managed scripts.
-		// Keep variant state backup to use only with script instance placeholders.
-		List<Pair<StringName, Variant>> properties;
+		// Keep the bridge's StringName-keyed dictionary through the entire reload.
+		Dictionary properties;
 		Dictionary event_signals;
 	};
 
@@ -210,17 +211,22 @@ private:
 		godotsharp::PropertySetterTrampoline setter;
 	};
 
+	// member_lookup owns each interned name until every trampoline table is
+	// cleared. Borrow its identity so dispatch never increments a StringName refcount.
 	struct MethodKey {
-		StringName name;
+		const void *identity;
 		int32_t arg_count;
+		uint32_t name_hash;
+
+		MethodKey(const StringName &p_name, int32_t p_arg_count) :
+				identity(p_name.data_unique_pointer()), arg_count(p_arg_count), name_hash(p_name.hash()) {}
 
 		bool operator==(const MethodKey &p_other) const {
-			return name == p_other.name && arg_count == p_other.arg_count;
+			return identity == p_other.identity && arg_count == p_other.arg_count;
 		}
 
 		uint32_t hash() const {
-			const uint32_t hash = name.hash();
-			return hash_murmur3_one_32(arg_count, hash);
+			return hash_murmur3_one_32(arg_count, name_hash);
 		}
 	};
 
@@ -248,7 +254,17 @@ private:
 	AHashMap<SignalKey, godotsharp::RaiseSignalTrampoline> raise_signal_trampolines;
 	bool should_fallback_to_legacy_trampolines = true;
 	// Owned copy, never a pointer into the map. Refreshed on every script reload.
-	godotsharp::MethodTrampoline notification_trampoline{};
+	struct Hooks {
+		godotsharp::MethodTrampoline notification{};
+		godotsharp::MethodTrampoline get{};
+		godotsharp::MethodTrampoline set{};
+		godotsharp::MethodTrampoline property_list{};
+		godotsharp::MethodTrampoline validate{};
+		godotsharp::MethodTrampoline can_revert{};
+		godotsharp::MethodTrampoline revert{};
+	} hooks;
+
+	void _clear_dispatch();
 
 	bool _has_method_mapping_to_proxy_include_base(const StringName &p_name) const;
 
@@ -382,6 +398,7 @@ class CSharpInstance : public ScriptInstance {
 	friend class CSharpLanguage;
 
 	Object *owner = nullptr;
+	SelfList<CSharpInstance> script_instance_list = this;
 	bool base_ref_counted = false;
 	bool ref_dying = false;
 	bool unsafe_referenced = false;
@@ -391,7 +408,7 @@ class CSharpInstance : public ScriptInstance {
 	Ref<CSharpScript> script;
 	MonoGCHandleData gchandle;
 
-	List<Callable> connected_event_signals;
+	LocalVector<Callable> connected_event_signals;
 
 	bool _reference_owner_unsafe();
 
@@ -408,6 +425,7 @@ class CSharpInstance : public ScriptInstance {
 	// Do not use unless you know what you are doing
 	static CSharpInstance *create_for_managed_type(Object *p_owner, CSharpScript *p_script, const MonoGCHandleData &p_gchandle);
 
+	Variant _call_hook(godotsharp::MethodTrampoline p_hook, const StringName &p_name, const Variant **p_args, int p_count, Callable::CallError &r_error) const;
 	Variant _callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) const;
 
 	void _call_notification(int p_notification, bool p_reversed = false) const;
@@ -464,12 +482,17 @@ public:
 };
 
 struct CSharpScriptBinding {
-	bool inited = false;
-	StringName type_name;
+	SafeFlag inited;
 	MonoGCHandleData gchandle;
 	Object *owner = nullptr;
 
-	CSharpScriptBinding() {}
+	CSharpScriptBinding() = default;
+	// HashMap copies the empty value into a stable node on insertion.
+	// Live handles must never be copied or assigned to another owner.
+	CSharpScriptBinding(const CSharpScriptBinding &p_empty) {
+		CRASH_COND(p_empty.owner || !p_empty.gchandle.is_released());
+	}
+	CSharpScriptBinding &operator=(const CSharpScriptBinding &) = delete;
 };
 
 class ManagedCallableMiddleman : public Object {
@@ -492,7 +515,10 @@ class CSharpLanguage : public ScriptLanguage {
 	Mutex script_gchandle_release_mutex;
 	Mutex language_bind_mutex;
 
-	RBMap<Object *, CSharpScriptBinding> script_bindings;
+	// As in WorkerThreadPool, page-allocate stable nodes. Object stores a pointer
+	// to the value across insertions, so a compacting map cannot be used here.
+	using BindingPage = PagedAllocator<HashMapElement<Object *, CSharpScriptBinding>, false, 256>;
+	HashMap<Object *, CSharpScriptBinding, HashMapHasherDefault, HashMapComparatorDefault<Object *>, BindingPage> script_bindings;
 
 #ifdef DEBUG_ENABLED
 	// List of unsafe object references
@@ -530,7 +556,6 @@ public:
 	static void *get_instance_binding(Object *p_object);
 	static void *get_existing_instance_binding(Object *p_object);
 	static void *get_instance_binding_with_setup(Object *p_object);
-	static bool has_instance_binding(Object *p_object);
 
 	const Mutex &get_language_bind_mutex() {
 		return language_bind_mutex;
@@ -645,7 +670,6 @@ public:
 	bool overrides_external_editor() override;
 #endif
 
-	RBMap<Object *, CSharpScriptBinding>::Element *insert_script_binding(Object *p_object, const CSharpScriptBinding &p_script_binding);
 	bool setup_csharp_script_binding(CSharpScriptBinding &r_script_binding, Object *p_object);
 
 	static void tie_native_managed_to_unmanaged(GCHandleIntPtr p_gchandle_intptr, Object *p_unmanaged, const StringName *p_native_name, bool p_ref_counted);

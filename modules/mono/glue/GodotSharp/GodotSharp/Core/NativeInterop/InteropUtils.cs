@@ -37,25 +37,32 @@ namespace Godot.NativeInterop
                 CustomGCHandle.AllocWeak(managed) :
                 CustomGCHandle.AllocStrong(managed, type);
 
-            if (type == nativeType)
+            godot_ref script = default;
+            try
             {
-                var nativeNameSelf = (godot_string_name)nativeName.NativeValue;
-                NativeFuncs.godotsharp_internal_tie_native_managed_to_unmanaged(
-                    GCHandle.ToIntPtr(gcHandle), unmanaged, nativeNameSelf, refCounted.ToGodotBool());
-            }
-            else
-            {
-                unsafe
+                if (type == nativeType)
                 {
-                    // We don't dispose `script` ourselves here.
-                    // `tie_user_managed_to_unmanaged` does it for us to avoid another P/Invoke call.
-                    godot_ref script;
-                    ScriptManagerBridge.GetOrLoadOrCreateScriptForType(type, &script);
-
-                    // IMPORTANT: This must be called after GetOrCreateScriptBridgeForType
-                    NativeFuncs.godotsharp_internal_tie_user_managed_to_unmanaged(
-                        GCHandle.ToIntPtr(gcHandle), unmanaged, &script, refCounted.ToGodotBool());
+                    var nativeNameSelf = (godot_string_name)nativeName.NativeValue;
+                    NativeFuncs.godotsharp_internal_tie_native_managed_to_unmanaged(
+                        GCHandle.ToIntPtr(gcHandle), unmanaged, nativeNameSelf, refCounted.ToGodotBool());
+                    GC.KeepAlive(nativeName);
                 }
+                else
+                {
+                    unsafe
+                    {
+                        ScriptManagerBridge.GetOrLoadOrCreateScriptForType(type, &script);
+                        // On successful transfer the native bridge consumes both resources.
+                        NativeFuncs.godotsharp_internal_tie_user_managed_to_unmanaged(
+                            GCHandle.ToIntPtr(gcHandle), unmanaged, &script, refCounted.ToGodotBool());
+                    }
+                }
+            }
+            catch
+            {
+                CustomGCHandle.Free(gcHandle);
+                script.Dispose();
+                throw;
             }
         }
 
@@ -66,8 +73,16 @@ namespace Godot.NativeInterop
                 return;
 
             var strongGCHandle = CustomGCHandle.AllocStrong(managed);
-            NativeFuncs.godotsharp_internal_tie_managed_to_unmanaged_with_pre_setup(
-                GCHandle.ToIntPtr(strongGCHandle), unmanaged);
+            try
+            {
+                NativeFuncs.godotsharp_internal_tie_managed_to_unmanaged_with_pre_setup(
+                    GCHandle.ToIntPtr(strongGCHandle), unmanaged);
+            }
+            catch
+            {
+                CustomGCHandle.Free(strongGCHandle);
+                throw;
+            }
         }
 
         public static GodotObject EngineGetSingleton(string name)

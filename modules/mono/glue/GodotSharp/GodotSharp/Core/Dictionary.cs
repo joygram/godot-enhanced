@@ -32,7 +32,7 @@ namespace Godot.Collections
         public Dictionary()
         {
             NativeValue = (godot_dictionary.movable)NativeFuncs.godotsharp_dictionary_new();
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         private Dictionary(godot_dictionary nativeValueToOwn)
@@ -40,7 +40,7 @@ namespace Godot.Collections
             NativeValue = (godot_dictionary.movable)(nativeValueToOwn.IsAllocated ?
                 nativeValueToOwn :
                 NativeFuncs.godotsharp_dictionary_new());
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         // Explicit name to make it very clear
@@ -178,18 +178,23 @@ namespace Godot.Collections
                 var snapshot = _spare;
                 _spare = null;
                 var self = (godot_dictionary)source.NativeValue;
-                godot_array keys;
-                if (includeValues)
-                    keys = source.SnapshotPairs();
-                else
-                    NativeFuncs.godotsharp_dictionary_keys(ref self, out keys);
-                GC.KeepAlive(source);
-
                 if (snapshot == null || !snapshot.Keys.NativeValue.DangerousSelfRef.IsAllocated)
-                    return new KeySnapshot(Array.CreateTakingOwnershipOfDisposableValue(keys));
+                {
+                    // Dictionary.keys() preserves the key type. Scratch must always be
+                    // untyped to hold arbitrary key/value pairs and clear them to Nil.
+                    if (includeValues)
+                        return new KeySnapshot(Array.CreateTakingOwnershipOfDisposableValue(source.SnapshotPairs()));
+                    snapshot = new KeySnapshot(new Array());
+                }
 
-                snapshot.Keys.NativeValue.DangerousSelfRef.Dispose();
-                snapshot.Keys.NativeValue = (godot_array.movable)keys;
+                bool ok = NativeFuncs.godotsharp_dictionary_refill(self,
+                    ref snapshot.Keys.NativeValue.DangerousSelfRef, includeValues.ToGodotBool()).ToBool();
+                GC.KeepAlive(source);
+                if (!ok)
+                {
+                    snapshot.Keys.Dispose();
+                    throw new InvalidOperationException("Unable to refill dictionary snapshot.");
+                }
                 return snapshot;
             }
 
@@ -197,12 +202,14 @@ namespace Godot.Collections
             {
                 if (System.Threading.Interlocked.CompareExchange(ref Generation, generation + 1, generation) != generation)
                     return;
-                if (_spare != null || !Keys.NativeValue.DangerousSelfRef.IsAllocated)
+                if (_spare != null || !Keys.NativeValue.DangerousSelfRef.IsAllocated || Keys.Count > 1024)
                 {
                     Keys.Dispose();
                     return;
                 }
-                Keys.Clear();
+                // Drop every native reference, but keep bounded storage for the next traversal.
+                var scratch = (godot_array)Keys.NativeValue;
+                NativeFuncs.godotsharp_array_fill(ref scratch, default);
                 _spare = this;
             }
         }
@@ -514,14 +521,23 @@ namespace Godot.Collections
             if (count == 0)
                 return;
 
-            using var pairs = SnapshotPairs();
-            if (pairs.Size != checked(count * 2))
-                throw new InvalidOperationException("Dictionary changed while copying.");
+            var snapshot = KeySnapshot.Rent(this, true);
+            long generation = snapshot.Generation;
+            try
+            {
+                var pairs = (godot_array)snapshot.Keys.NativeValue;
+                if (pairs.Size != checked(count * 2))
+                    throw new InvalidOperationException("Dictionary changed while copying.");
 
-            var data = pairs.Elements;
-            for (int i = 0; i < count; i++)
-                destination[i] = new(VariantUtils.ConvertTo<TKey>(data[2 * i]),
-                    VariantUtils.ConvertTo<TValue>(data[2 * i + 1]));
+                var data = pairs.Elements;
+                for (int i = 0; i < count; i++)
+                    destination[i] = new(VariantUtils.ConvertTo<TKey>(data[2 * i]),
+                        VariantUtils.ConvertTo<TValue>(data[2 * i + 1]));
+            }
+            finally
+            {
+                snapshot.Release(generation);
+            }
         }
 
         // IEnumerable

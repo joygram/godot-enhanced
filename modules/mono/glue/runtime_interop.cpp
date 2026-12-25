@@ -147,8 +147,8 @@ GCHandleIntPtr godotsharp_internal_object_get_associated_gchandle(Object *p_ptr)
 	void *data = CSharpLanguage::get_existing_instance_binding(p_ptr);
 
 	if (data) {
-		CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->get();
-		if (script_binding.inited) {
+		CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(data);
+		if (script_binding.inited.is_set()) {
 			MonoGCHandleData &gchandle = script_binding.gchandle;
 			return !gchandle.is_released() ? gchandle.get_intptr() : GCHandleIntPtr{ nullptr };
 		}
@@ -176,8 +176,8 @@ void godotsharp_internal_object_disposed(Object *p_ptr, GCHandleIntPtr p_gchandl
 	void *data = CSharpLanguage::get_existing_instance_binding(p_ptr);
 
 	if (data) {
-		CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->get();
-		if (script_binding.inited) {
+		CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(data);
+		if (script_binding.inited.is_set()) {
 			if (!script_binding.gchandle.is_released()) {
 				CSharpLanguage::release_binding_gchandle_thread_safe(p_gchandle_to_free, script_binding);
 			}
@@ -223,8 +223,8 @@ void godotsharp_internal_refcounted_disposed(Object *p_ptr, GCHandleIntPtr p_gch
 		void *data = CSharpLanguage::get_existing_instance_binding(rc);
 
 		if (data) {
-			CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->get();
-			if (script_binding.inited) {
+			CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(data);
+			if (script_binding.inited.is_set()) {
 				if (!script_binding.gchandle.is_released()) {
 					if (rc->get_reference_count() == 1 && script_binding.gchandle.is_weak()) {
 						// The GCHandle is just swapped, so get the swapped handle to release
@@ -240,8 +240,10 @@ void godotsharp_internal_refcounted_disposed(Object *p_ptr, GCHandleIntPtr p_gch
 
 // Returns Error as int64_t (Godot.Error is a long enum on the C# side, see godotsharp_stack_info_vector_resize).
 int64_t godotsharp_internal_signal_awaiter_connect(Object *p_source, StringName *p_signal, Object *p_target, GCHandleIntPtr p_awaiter_handle_ptr) {
-	StringName signal = p_signal ? *p_signal : StringName();
-	return (int64_t)gd_mono_connect_signal_awaiter(p_source, signal, p_target, p_awaiter_handle_ptr);
+	if (p_signal) {
+		return (int64_t)gd_mono_connect_signal_awaiter(p_source, *p_signal, p_target, p_awaiter_handle_ptr);
+	}
+	return (int64_t)gd_mono_connect_signal_awaiter(p_source, StringName(), p_target, p_awaiter_handle_ptr);
 }
 
 GCHandleIntPtr godotsharp_internal_unmanaged_get_script_instance_managed(Object *p_unmanaged, bool *r_has_cs_script_instance) {
@@ -270,8 +272,8 @@ GCHandleIntPtr godotsharp_internal_unmanaged_get_instance_binding_managed(Object
 
 	void *data = CSharpLanguage::get_instance_binding_with_setup(p_unmanaged);
 	ERR_FAIL_NULL_V(data, { nullptr });
-	CSharpScriptBinding &script_binding = ((RBMap<Object *, CSharpScriptBinding>::Element *)data)->value();
-	ERR_FAIL_COND_V(!script_binding.inited, { nullptr });
+	CSharpScriptBinding &script_binding = *static_cast<CSharpScriptBinding *>(data);
+	ERR_FAIL_COND_V(!script_binding.inited.is_set(), { nullptr });
 
 	return script_binding.gchandle.get_intptr();
 }
@@ -288,7 +290,7 @@ GCHandleIntPtr godotsharp_internal_unmanaged_instance_binding_create_managed(Obj
 
 	void *data = CSharpLanguage::get_instance_binding(p_unmanaged);
 	ERR_FAIL_NULL_V(data, { nullptr });
-	CSharpScriptBinding &binding = static_cast<RBMap<Object *, CSharpScriptBinding>::Element *>(data)->value();
+	CSharpScriptBinding &binding = *static_cast<CSharpScriptBinding *>(data);
 
 	// A finalizer or another lookup can replace the old handle between calls.
 	// Release only the observed handle, then use the normal synchronized setup path.
@@ -438,9 +440,8 @@ void godotsharp_packed_string_array_add(PackedStringArray *r_dest, const String 
 
 void godotsharp_callable_new_with_delegate(GCHandleIntPtr p_delegate_handle, void *p_trampoline,
 		const Object *p_object, Callable *r_callable) {
-	// TODO: Use pooling for ManagedCallable instances.
 	ObjectID objid = p_object ? p_object->get_instance_id() : ObjectID();
-	CallableCustom *managed_callable = memnew(ManagedCallable(p_delegate_handle, p_trampoline, objid));
+	CallableCustom *managed_callable = ManagedCallablePool<ManagedCallable>::create(p_delegate_handle, p_trampoline, objid);
 	memnew_placement(r_callable, Callable(managed_callable));
 }
 
@@ -453,10 +454,10 @@ bool godotsharp_callable_get_data_for_marshalling(const Callable *p_callable,
 		if (compare_equal_func == ManagedCallable::compare_equal_func_ptr) {
 			ManagedCallable *managed_callable = static_cast<ManagedCallable *>(custom);
 			*r_delegate_handle = managed_callable->get_delegate();
-			*r_trampoline = managed_callable->get_trampoline();
+			*r_trampoline = r_delegate_handle->value ? managed_callable->get_trampoline() : nullptr;
 			*r_object = nullptr;
 			memnew_placement(r_name, StringName());
-			return true;
+			return r_delegate_handle->value != nullptr;
 		} else if (compare_equal_func == SignalAwaiterCallable::compare_equal_func_ptr) {
 			SignalAwaiterCallable *signal_awaiter_callable = static_cast<SignalAwaiterCallable *>(custom);
 			*r_delegate_handle = { nullptr };
@@ -1197,18 +1198,33 @@ void godotsharp_dictionary_key_value_pair_at(const Dictionary *p_self, int32_t p
 
 // Follow Dictionary::keys() sizing and ConstIterator order, keeping each pair together.
 // No iterator or borrowed map entry escapes into managed code.
-bool godotsharp_dictionary_snapshot(const Dictionary *p_self, Array *r_pairs) {
-	memnew_placement(r_pairs, Array);
+bool godotsharp_dictionary_refill(const Dictionary *p_self, Array *p_scratch, bool p_values) {
 	const int count = p_self->size();
-	ERR_FAIL_COND_V(count > INT32_MAX / 2, false);
-	ERR_FAIL_COND_V(r_pairs->resize(count * 2) != OK, false);
+	const int stride = p_values ? 2 : 1;
+	ERR_FAIL_COND_V(count > INT32_MAX / stride, false);
+	ERR_FAIL_COND_V(p_scratch->is_read_only() || p_scratch->is_typed(), false);
+	const int size = count * stride;
+	if (size != p_scratch->size()) {
+		ERR_FAIL_COND_V(p_scratch->resize(size) != OK, false);
+	}
+	if (size == 0) {
+		return true;
+	}
 
-	int index = 0;
+	// Private contiguous storage. Detach once before writing the entire snapshot.
+	Variant *dest = &(*p_scratch)[0];
 	for (const KeyValue<Variant, Variant> &entry : *p_self) {
-		(*r_pairs)[index++] = entry.key;
-		(*r_pairs)[index++] = entry.value;
+		*dest++ = entry.key;
+		if (p_values) {
+			*dest++ = entry.value;
+		}
 	}
 	return true;
+}
+
+bool godotsharp_dictionary_snapshot(const Dictionary *p_self, Array *r_pairs) {
+	memnew_placement(r_pairs, Array);
+	return godotsharp_dictionary_refill(p_self, r_pairs, true);
 }
 
 bool godotsharp_dictionary_try_assign(Dictionary *p_self, const Dictionary *p_source) {
@@ -1791,6 +1807,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_array_concat,
 	(void *)godotsharp_dictionary_snapshot,
 	(void *)godotsharp_dictionary_try_assign,
+	(void *)godotsharp_dictionary_refill,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

@@ -49,7 +49,7 @@ namespace Godot
         private StringName(godot_string_name nativeValueToOwn)
         {
             NativeValue = (godot_string_name.movable)nativeValueToOwn;
-            _registration = DisposablesTracker.RegisterDisposable(this);
+            DisposablesTracker.RegisterDisposable(this, ref _registration);
         }
 
         // Explicit name to make it very clear
@@ -72,7 +72,7 @@ namespace Godot
             if (!string.IsNullOrEmpty(name))
             {
                 NativeValue = (godot_string_name.movable)NativeFuncs.godotsharp_string_name_new_from_string(name);
-                _registration = DisposablesTracker.RegisterDisposable(this);
+                DisposablesTracker.RegisterDisposable(this, ref _registration);
             }
         }
 

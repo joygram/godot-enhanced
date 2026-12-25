@@ -34,12 +34,12 @@
 #include "mono_gd/gd_mono_cache.h"
 
 Error gd_mono_connect_signal_awaiter(Object *p_source, const StringName &p_signal, Object *p_target, GCHandleIntPtr p_awaiter_handle_ptr) {
-	ERR_FAIL_NULL_V(p_source, ERR_INVALID_DATA);
-	ERR_FAIL_NULL_V(p_target, ERR_INVALID_DATA);
-
-	// TODO: Use pooling for ManagedCallable instances.
 	MonoGCHandleData awaiter_handle(p_awaiter_handle_ptr, gdmono::GCHandleType::STRONG_HANDLE);
-	SignalAwaiterCallable *awaiter_callable = memnew(SignalAwaiterCallable(p_target, awaiter_handle, p_signal));
+	if (!p_source || !p_target) {
+		awaiter_handle.release();
+		return ERR_INVALID_DATA;
+	}
+	SignalAwaiterCallable *awaiter_callable = ManagedCallablePool<SignalAwaiterCallable>::create(p_target, awaiter_handle, p_signal);
 	Callable callable = Callable(awaiter_callable);
 
 	return p_source->connect(p_signal, callable, Object::CONNECT_ONE_SHOT);

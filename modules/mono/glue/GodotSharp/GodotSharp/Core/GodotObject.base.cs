@@ -74,7 +74,7 @@ namespace Godot
                     GetType(), cachedType);
             }
 
-            _registration = DisposablesTracker.RegisterGodotObject(this);
+            DisposablesTracker.RegisterGodotObject(this, ref _registration);
         }
 
         internal GodotObject(bool memoryOwn)
@@ -124,34 +124,39 @@ namespace Godot
             if (System.Threading.Interlocked.Exchange(ref _disposed, 1) != 0)
                 return;
 
-            if (NativePtr != IntPtr.Zero)
+            try
             {
-                IntPtr gcHandleToFree = NativeFuncs.godotsharp_internal_object_get_associated_gchandle(NativePtr);
-
-                if (gcHandleToFree != IntPtr.Zero)
+                if (NativePtr != IntPtr.Zero)
                 {
-                    object? target = GCHandle.FromIntPtr(gcHandleToFree).Target;
-                    // The GC handle may have been replaced in another thread. Release it only if
-                    // it's associated to this managed instance, or if the target is no longer alive.
-                    if (target != this && target != null)
-                        gcHandleToFree = IntPtr.Zero;
-                }
+                    IntPtr gcHandleToFree = NativeFuncs.godotsharp_internal_object_get_associated_gchandle(NativePtr);
 
-                if (_memoryOwn)
-                {
-                    NativeFuncs.godotsharp_internal_refcounted_disposed(NativePtr, gcHandleToFree,
-                        (!disposing).ToGodotBool());
-                }
-                else
-                {
-                    NativeFuncs.godotsharp_internal_object_disposed(NativePtr, gcHandleToFree);
-                }
+                    if (gcHandleToFree != IntPtr.Zero)
+                    {
+                        object? target = GCHandle.FromIntPtr(gcHandleToFree).Target;
+                        // The GC handle may have been replaced in another thread. Release it only if
+                        // it's associated to this managed instance, or if the target is no longer alive.
+                        if (target != this && target != null)
+                            gcHandleToFree = IntPtr.Zero;
+                    }
 
-                NativePtr = IntPtr.Zero;
+                    if (_memoryOwn)
+                    {
+                        NativeFuncs.godotsharp_internal_refcounted_disposed(NativePtr, gcHandleToFree,
+                            (!disposing).ToGodotBool());
+                    }
+                    else
+                    {
+                        NativeFuncs.godotsharp_internal_object_disposed(NativePtr, gcHandleToFree);
+                    }
+
+                    NativePtr = IntPtr.Zero;
+                }
             }
-
-            DisposablesTracker.UnregisterGodotObject(_registration);
-            _registration = null;
+            finally
+            {
+                DisposablesTracker.UnregisterGodotObject(_registration);
+                _registration = null;
+            }
         }
 
         /// <summary>

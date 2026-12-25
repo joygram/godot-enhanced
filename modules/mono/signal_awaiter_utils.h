@@ -30,6 +30,7 @@
 
 #pragma once
 
+#include "managed_callable_pool.h"
 #include "mono_gc_handle.h"
 
 #include "core/object/object_id.h"
@@ -44,7 +45,9 @@ public:
 	virtual StringName get_signal() const = 0;
 };
 
-class SignalAwaiterCallable : public BaseSignalCallable {
+class SignalAwaiterCallable final : public BaseSignalCallable {
+	void _destroy_callable() override { ManagedCallablePool<SignalAwaiterCallable>::release(this); }
+
 	ObjectID target_id;
 	MonoGCHandleData awaiter_handle;
 	StringName signal;
@@ -73,7 +76,9 @@ public:
 	~SignalAwaiterCallable();
 };
 
-class EventSignalCallable : public BaseSignalCallable {
+class EventSignalCallable final : public BaseSignalCallable {
+	void _destroy_callable() override { ManagedCallablePool<EventSignalCallable>::release(this); }
+
 	Object *owner = nullptr;
 	StringName event_signal_name;
 

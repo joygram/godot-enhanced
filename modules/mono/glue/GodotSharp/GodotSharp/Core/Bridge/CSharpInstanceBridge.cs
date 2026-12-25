@@ -163,6 +163,7 @@ namespace Godot.Bridge
             }
             catch (Exception e)
             {
+                refCallError->Error = godot_variant_call_error_error.GODOT_CALL_ERROR_CALL_ERROR_INVALID_METHOD;
                 ExceptionUtils.LogException(e);
                 *outRet = default;
                 return godot_bool.False;
