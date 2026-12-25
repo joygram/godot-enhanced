@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TESTS = ROOT / "misc/scripts/agent_tests"
 
 
-def run(editor, *, correctness_only=False):
+def run(editor, *, correctness_only=False, vulkan=False):
     # A separate process enables editor reload semantics without changing the running game's GC policy.
     with TemporaryDirectory(dir=ROOT / "bin", prefix="handle-check-") as work:
         project = Path(work)
@@ -54,6 +54,9 @@ def run(editor, *, correctness_only=False):
         if correctness_only:
             checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK"}
             env["GE_CHECK_CORRECTNESS_ONLY"] = "1"
+        checks.update({"ObjectFilterProbe.cs": "OBJECT_FILTER_OK", "engine_dispatch_probe.gd": "ENGINE_DISPATCH_OK"})
+        if vulkan:
+            checks["material_uniform_probe.gd"] = "MATERIAL_UNIFORMS_OK"
         for name in ["BindingTarget.cs", "FrameReceiver.cs", "RemovingReceiver.cs", *checks]:
             shutil.copy(TESTS / name, project)
         # Exercise both metadata callbacks above the 2 KiB stack limit.
@@ -69,8 +72,11 @@ def run(editor, *, correctness_only=False):
         )
         subprocess.run(["dotnet", "build", "-clp:ErrorsOnly"], cwd=project, env=env, check=True)
         for name, marker in checks.items():
+            display = ["--headless"]
+            if name == "material_uniform_probe.gd":
+                display = ["--rendering-method", "forward_plus", "--rendering-driver", "vulkan", "--resolution", "160x120"]
             result = subprocess.run(
-                [editor, "--headless", "--path", project, "--script", "res://" + name, "--quit-after", "90"],
+                [editor, *display, "--path", project, "--script", "res://" + name, "--quit-after", "90"],
                 cwd=project, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120,
             )
             output = result.stdout.decode(errors="replace")
@@ -83,4 +89,5 @@ def run(editor, *, correctness_only=False):
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]).resolve(strict=True), correctness_only="--correctness-only" in sys.argv[2:])
+    run(Path(sys.argv[1]).resolve(strict=True), correctness_only="--correctness-only" in sys.argv[2:],
+        vulkan="--vulkan" in sys.argv[2:])

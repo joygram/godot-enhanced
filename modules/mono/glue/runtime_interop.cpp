@@ -73,6 +73,17 @@ static godot_packed_array make_packed_array_copy(const T *p_src, int32_t p_lengt
 }
 
 #ifdef __cplusplus
+template <typename Predicate>
+static void filter_object_array(const Array &p_input, Array *r_output, Predicate p_matches) {
+	memnew_placement(r_output, Array);
+	for (const Variant &entry : p_input) {
+		Object *object = entry.get_validated_object();
+		if (object && p_matches(object)) {
+			r_output->push_back(entry);
+		}
+	}
+}
+
 extern "C" {
 #endif
 
@@ -345,25 +356,15 @@ void godotsharp_internal_reload_registered_script(CSharpScript *p_script) {
 }
 
 void godotsharp_array_filter_godot_objects_by_native(StringName *p_native_name, const Array *p_input, Array *r_output) {
-	memnew_placement(r_output, Array);
-
-	for (int i = 0; i < p_input->size(); ++i) {
-		if (((Object *)(*p_input)[i])->is_class(*p_native_name)) {
-			r_output->push_back(p_input[i]);
-		}
-	}
+	filter_object_array(*p_input, r_output, [p_native_name](Object *p_object) {
+		return p_object->is_class(*p_native_name);
+	});
 }
 
 void godotsharp_array_filter_godot_objects_by_non_native(const Array *p_input, Array *r_output) {
-	memnew_placement(r_output, Array);
-
-	for (int i = 0; i < p_input->size(); ++i) {
-		CSharpInstance *si = CAST_CSHARP_INSTANCE(((Object *)(*p_input)[i])->get_script_instance());
-
-		if (si != nullptr) {
-			r_output->push_back(p_input[i]);
-		}
-	}
+	filter_object_array(*p_input, r_output, [](Object *p_object) {
+		return CAST_CSHARP_INSTANCE(p_object->get_script_instance()) != nullptr;
+	});
 }
 
 void godotsharp_ref_new_from_ref_counted_ptr(Ref<RefCounted> *r_dest, RefCounted *p_ref_counted_ptr) {
@@ -1176,7 +1177,7 @@ bool godotsharp_dictionary_try_get_value(const Dictionary *p_self, const Variant
 }
 
 void godotsharp_dictionary_set_value(Dictionary *p_self, const Variant *p_key, const Variant *p_value) {
-	p_self->operator[](*p_key) = *p_value;
+	p_self->set(*p_key, *p_value);
 }
 
 void godotsharp_dictionary_keys(const Dictionary *p_self, Array *r_dest) {
@@ -1239,8 +1240,7 @@ bool godotsharp_dictionary_try_add(Dictionary *p_self, const Variant *p_key, con
 	if (p_self->has(*p_key)) {
 		return false;
 	}
-	p_self->operator[](*p_key) = *p_value;
-	return true;
+	return p_self->set(*p_key, *p_value);
 }
 
 void godotsharp_dictionary_clear(Dictionary *p_self) {

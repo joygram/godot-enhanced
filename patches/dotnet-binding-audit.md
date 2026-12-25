@@ -1,5 +1,7 @@
 # GE 1.6.0 candidate C# binding checks
 
+[Shared engine dispatch review and Vulkan correctness checks](engine-dispatch-review.md)
+
 After generating both glue projects and building the editor and local packages in bin/nuget, run from the repository root:
 
     python misc/scripts/audit_dotnet_bindings.py --compare c40d2ee218 --run bin/godot.windows.editor.x86_64.mono.console.exe

@@ -1203,7 +1203,7 @@ bool MaterialStorage::MaterialData::update_parameters_uniform_set(const HashMap<
 	//check whether buffer changed
 	if (p_uniform_dirty && ubo_data[p_use_linear_color].size()) {
 		update_uniform_buffer(p_uniforms, p_uniform_offsets, p_parameters, ubo_data[p_use_linear_color].ptrw(), ubo_data[p_use_linear_color].size(), p_use_linear_color);
-		RD::get_singleton()->buffer_update(uniform_buffer[p_use_linear_color], 0, ubo_data[p_use_linear_color].size(), ubo_data[p_use_linear_color].ptrw());
+		RD::get_singleton()->buffer_update(uniform_buffer[p_use_linear_color], 0, ubo_data[p_use_linear_color].size(), ubo_data[p_use_linear_color].ptr());
 	}
 
 	uint32_t tex_uniform_count = 0U;
@@ -1241,19 +1241,21 @@ bool MaterialStorage::MaterialData::update_parameters_uniform_set(const HashMap<
 	Vector<RD::Uniform> uniforms;
 
 	{
+		const int texture_offset = p_ubo_size ? 1 : 0;
+		uniforms.resize(texture_offset + p_texture_uniforms.size());
+		RD::Uniform *entries = uniforms.ptrw();
 		if (p_ubo_size) {
-			RD::Uniform u;
+			RD::Uniform &u = entries[0];
 			u.uniform_type = RD::UNIFORM_TYPE_UNIFORM_BUFFER;
 			u.binding = 0;
 			u.append_id(uniform_buffer[p_use_linear_color]);
-			uniforms.push_back(u);
 		}
 
-		const RID *textures = texture_cache.ptrw();
+		const RID *textures = texture_cache.ptr();
 		for (int i = 0, k = 0; i < p_texture_uniforms.size(); i++) {
 			const int array_size = p_texture_uniforms[i].array_size;
 
-			RD::Uniform u;
+			RD::Uniform &u = entries[texture_offset + i];
 			u.uniform_type = RD::UNIFORM_TYPE_TEXTURE;
 			u.binding = 1 + k;
 			if (array_size > 0) {
@@ -1263,7 +1265,6 @@ bool MaterialStorage::MaterialData::update_parameters_uniform_set(const HashMap<
 			} else {
 				u.append_id(textures[k++]);
 			}
-			uniforms.push_back(u);
 		}
 	}
 

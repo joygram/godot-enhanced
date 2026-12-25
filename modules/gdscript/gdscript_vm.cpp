@@ -3323,7 +3323,7 @@ Variant GDScriptFunction::call(GDScriptInstance *p_instance, const Variant **p_a
 				Dictionary *dict = VariantInternal::get_dictionary(container);
 				const Variant *next = dict->next(nullptr);
 
-				if (!dict->is_empty()) {
+				if (next) {
 					GET_VARIANT_PTR(iterator, 2);
 					*counter = *next;
 					*iterator = *next;

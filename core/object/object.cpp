@@ -1266,6 +1266,7 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 	Callable *slot_callables = (Callable *)slot_callable_stack;
 	uint32_t *slot_flags = slot_flags_stack;
 	uint32_t slot_count = 0;
+	uint32_t combined_flags = 0;
 
 	{
 		ObjectSignalLock signal_lock(this);
@@ -1283,8 +1284,14 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 		}
 
 		if (s->slot_map.size() > MAX_SLOTS_ON_STACK) {
-			slot_callables = (Callable *)memalloc(sizeof(Callable) * s->slot_map.size());
-			slot_flags = (uint32_t *)memalloc(sizeof(uint32_t) * s->slot_map.size());
+			// Keep both snapshot arrays in one allocation without per-slot padding.
+			static_assert(alignof(Callable) % alignof(uint32_t) == 0);
+			constexpr size_t bytes_per_slot = sizeof(Callable) + sizeof(uint32_t);
+			const size_t count = s->slot_map.size();
+			ERR_FAIL_COND_V(count > SIZE_MAX / bytes_per_slot, ERR_OUT_OF_MEMORY);
+			slot_callables = (Callable *)memalloc(bytes_per_slot * count);
+			ERR_FAIL_NULL_V(slot_callables, ERR_OUT_OF_MEMORY);
+			slot_flags = reinterpret_cast<uint32_t *>(slot_callables + count);
 		}
 
 		// Ensure that disconnecting the signal or even deleting the object
@@ -1292,6 +1299,7 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 		for (const KeyValue<Callable, SignalData::Slot> &slot_kv : s->slot_map) {
 			memnew_placement(&slot_callables[slot_count], Callable(slot_kv.value.conn.callable));
 			slot_flags[slot_count] = slot_kv.value.conn.flags;
+			combined_flags |= slot_flags[slot_count];
 			++slot_count;
 		}
 
@@ -1299,16 +1307,18 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 	}
 
 	// Disconnect all one-shot connections before emitting to prevent recursion.
-	for (uint32_t i = 0; i < slot_count; ++i) {
-		bool disconnect = slot_flags[i] & CONNECT_ONE_SHOT;
+	if (combined_flags & CONNECT_ONE_SHOT) {
+		for (uint32_t i = 0; i < slot_count; ++i) {
+			bool disconnect = slot_flags[i] & CONNECT_ONE_SHOT;
 #ifdef TOOLS_ENABLED
-		if (disconnect && (slot_flags[i] & CONNECT_PERSIST) && Engine::get_singleton()->is_editor_hint()) {
-			// This signal was connected from the editor, and is being edited. Just don't disconnect for now.
-			disconnect = false;
-		}
+			if (disconnect && (slot_flags[i] & CONNECT_PERSIST) && Engine::get_singleton()->is_editor_hint()) {
+				// This signal was connected from the editor, and is being edited. Just don't disconnect for now.
+				disconnect = false;
+			}
 #endif
-		if (disconnect) {
-			_disconnect(p_name, slot_callables[i]);
+			if (disconnect) {
+				_disconnect(p_name, slot_callables[i]);
+			}
 		}
 	}
 
@@ -1316,7 +1326,10 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 
 	Error err = OK;
 
-	LocalVector<const Variant *> append_source_mem;
+	const Variant *inline_args[8];
+	LocalVector<const Variant *> overflow_args;
+	const Variant **args_mem = inline_args;
+	int previous_source_index = -1;
 	// If this is a ref-counted object, `source` also prevents it from being destroyed during
 	// signal emission, which is needed in certain edge cases; e.g., GH-73889 and GH-109471.
 	Variant source = this;
@@ -1338,15 +1351,20 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 			// Implemented by inserting before the first to-be-unbinded arg.
 			int source_index = p_argcount - callable.get_unbound_arguments_count();
 			if (source_index >= 0) {
-				append_source_mem.resize(p_argcount + 1);
-				const Variant **args_mem = append_source_mem.ptr();
-
-				for (int j = 0; j < source_index; j++) {
-					args_mem[j] = p_args[j];
-				}
-				args_mem[source_index] = &source;
-				for (int j = source_index; j < p_argcount; j++) {
-					args_mem[j + 1] = p_args[j];
+				// Connections with the same unbind count share the argument layout.
+				if (previous_source_index != source_index) {
+					if (previous_source_index < 0 && p_argcount >= int(std::size(inline_args))) {
+						overflow_args.resize(uint32_t(p_argcount) + 1);
+						args_mem = overflow_args.ptr();
+					}
+					for (int j = 0; j < source_index; j++) {
+						args_mem[j] = p_args[j];
+					}
+					args_mem[source_index] = &source;
+					for (int j = source_index; j < p_argcount; j++) {
+						args_mem[j + 1] = p_args[j];
+					}
+					previous_source_index = source_index;
 				}
 
 				args = args_mem;
@@ -1362,10 +1380,11 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 			MessageQueue::get_singleton()->push_callablep(callable, args, argc, true);
 		} else {
 			Callable::CallError ce;
+			const bool was_emitting = _emitting;
 			_emitting = true;
 			Variant ret;
 			callable.callp(args, argc, ret, ce);
-			_emitting = false;
+			_emitting = was_emitting;
 
 			if (ce.error != Callable::CallError::CALL_OK) {
 				Object *target = callable.get_object();
@@ -1394,7 +1413,6 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 
 	if (slot_callables != (Callable *)slot_callable_stack) {
 		memfree(slot_callables);
-		memfree(slot_flags);
 	}
 
 	(void)source; // Ensure it's scoped to the function so it lives up to the end.
