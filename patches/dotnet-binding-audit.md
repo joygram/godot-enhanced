@@ -80,6 +80,17 @@ Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran
 | MT Debug | 22.997 | 29.965 | 449848 | 191.750 | 653.871 |
 | ST Debug | 22.375 | 29.335 | 449848 | 191.750 | 567.449 |
 
+## Frame callbacks and signal fan-out
+
+[Callback samples](ge-callbacks.csv) compare Windows GE 1.6 development builds with their matching managed APIs, before and after the callback work. Four processes per build ran three passes each after warm-up, alternating order. The comparison includes scheduling changes between builds. Timings measure synchronous operations inside a frame.
+
+| Work | Earlier median ms | Updated median ms | Calling-thread bytes |
+|---|---:|---:|---:|
+| 10,000 integer signal emissions paired with 10,000 managed calls | 3.6910 | 3.2523 | 1,280,000 → 0 |
+| Connect and complete 512 waits on one signal | 1.40905 | 0.26955 | Unmeasured |
+
+The params span overloads avoid temporary arrays on recompilation with a supporting C# compiler. Existing array signatures remain available. Awaiter hashing uses the handle identity used by equality. Event callables retain an ObjectID and resolve it at dispatch. Delegate hash and arity caches reset on handle release. Script registration caches process and physics trampolines. The regression probe exercises real callbacks, disabling processing, disconnect, fan-out and result values. Hot reload preserved 73 across revisions and returned 75 from the updated method. One-shot waits still own their result arrays.
+
 ## Binding integration
 
 The Windows checks resolved 16,773 signatures and passed the value, lifetime, scheduler and callback probes. All 43 generator tests passed. A throwing constructor followed by successful recreation recovered four times. An editor assembly reload changed a live script's revision from 1 to 2 and retained its exported value of 73.

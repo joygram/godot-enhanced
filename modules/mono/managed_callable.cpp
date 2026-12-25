@@ -63,7 +63,16 @@ bool ManagedCallable::compare_less(const CallableCustom *p_a, const CallableCust
 }
 
 uint32_t ManagedCallable::hash() const {
-	return delegate_handle.value ? GDMonoCache::managed_callbacks.DelegateUtils_DelegateHash(delegate_handle) : 0;
+	const uint64_t cached = cached_hash.get();
+	if (cached != 0) {
+		return uint32_t(cached);
+	}
+	if (!delegate_handle.value) {
+		return 0;
+	}
+	const uint32_t result = GDMonoCache::managed_callbacks.DelegateUtils_DelegateHash(delegate_handle);
+	cached_hash.set((uint64_t(1) << 32) | result);
+	return result;
 }
 
 String ManagedCallable::get_as_text() const {
@@ -90,7 +99,16 @@ int ManagedCallable::get_argument_count(bool &r_is_valid) const {
 		r_is_valid = false;
 		return 0;
 	}
-	return GDMonoCache::managed_callbacks.DelegateUtils_GetArgumentCount(delegate_handle, &r_is_valid);
+	const int cached = cached_argument_count.get();
+	if (cached >= 0) {
+		r_is_valid = true;
+		return cached;
+	}
+	const int count = GDMonoCache::managed_callbacks.DelegateUtils_GetArgumentCount(delegate_handle, &r_is_valid);
+	if (r_is_valid) {
+		cached_argument_count.set(count);
+	}
+	return count;
 }
 
 void ManagedCallable::call(const Variant **p_arguments, int p_argcount, Variant &r_return_value, Callable::CallError &r_call_error) const {
@@ -109,6 +127,8 @@ void ManagedCallable::release_delegate_handle() {
 	if (delegate_handle.value) {
 		GDMonoCache::managed_callbacks.GCHandleBridge_FreeGCHandle(delegate_handle);
 		delegate_handle = { nullptr };
+		cached_hash.set(0);
+		cached_argument_count.set(-1);
 	}
 }
 

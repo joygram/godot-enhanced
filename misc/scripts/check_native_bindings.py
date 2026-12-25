@@ -49,12 +49,12 @@ def run(editor, *, correctness_only=False):
             subprocess.run([sys.executable, audit / "manifest.py", manifest, "--generated", generated], check=True)
             signatures.update(manifest.read_text(encoding="utf-8").splitlines())
         manifest.write_text("\n".join(sorted(signatures)), encoding="utf-8")
-        checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK", "NativeTextProbe.cs": "NATIVE_TEXT_OK",
+        checks = {"FrameSignalProbe.cs": "FRAME_SIGNALS_OK", "NativeBindingProbe.cs": "NATIVE_BINDINGS_OK", "NativeTextProbe.cs": "NATIVE_TEXT_OK",
                   "native_binding_probe.gd": "GD_BINDINGS_OK"}
         if correctness_only:
             checks = {"NativeBindingProbe.cs": "NATIVE_BINDINGS_OK"}
             env["GE_CHECK_CORRECTNESS_ONLY"] = "1"
-        for name in ["BindingTarget.cs", *checks]:
+        for name in ["BindingTarget.cs", "FrameReceiver.cs", *checks]:
             shutil.copy(TESTS / name, project)
         # Exercise both metadata callbacks above the 2 KiB stack limit.
         (project / "ExtraExports.cs").write_text(

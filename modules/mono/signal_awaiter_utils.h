@@ -79,7 +79,7 @@ public:
 class EventSignalCallable final : public BaseSignalCallable {
 	void _destroy_callable() override { ManagedCallablePool<EventSignalCallable>::release(this); }
 
-	Object *owner = nullptr;
+	ObjectID owner_id;
 	StringName event_signal_name;
 
 public:

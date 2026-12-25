@@ -1762,6 +1762,17 @@ Variant CSharpInstance::_call_hook(godotsharp::MethodTrampoline p_hook, const St
 Variant CSharpInstance::_callp(const StringName &p_method, const Variant **p_args, int p_argcount, Callable::CallError &r_error) const {
 	ERR_FAIL_COND_V(script.is_null(), Variant());
 
+	// Resolve the two frame callbacks once per script load. Keep legacy
+	// lookup for older generators and nonstandard overloads.
+	if (p_argcount == 1 && !script->should_fallback_to_legacy_trampolines) {
+		if (p_method == SNAME("_process")) {
+			return _call_hook(script->hooks.process, p_method, p_args, 1, r_error);
+		}
+		if (p_method == SNAME("_physics_process")) {
+			return _call_hook(script->hooks.physics_process, p_method, p_args, 1, r_error);
+		}
+	}
+
 	const CSharpScript::MethodKey method_key{ p_method, p_argcount };
 
 	const godotsharp::MethodTrampoline *trampoline = script->method_trampolines.getptr(method_key);
@@ -2419,6 +2430,8 @@ void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 		return entry ? *entry : godotsharp::MethodTrampoline{};
 	};
 	Hooks &hooks = p_script->hooks;
+	hooks.process = lookup(SNAME("_process"), 1);
+	hooks.physics_process = lookup(SNAME("_physics_process"), 1);
 	hooks.notification = lookup(SNAME("_notification"), 1);
 	hooks.get = lookup(SNAME("_get"), 1);
 	hooks.set = lookup(SNAME("_set"), 2);

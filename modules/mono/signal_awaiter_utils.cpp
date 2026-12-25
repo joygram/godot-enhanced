@@ -60,8 +60,8 @@ bool SignalAwaiterCallable::compare_less(const CallableCustom *p_a, const Callab
 }
 
 uint32_t SignalAwaiterCallable::hash() const {
-	uint32_t hash = signal.hash();
-	return hash_murmur3_one_64(target_id, hash);
+	// Many awaiters can share both signal and target. Match compare_equal.
+	return hash_murmur3_one_64(reinterpret_cast<uintptr_t>(awaiter_handle.handle.value));
 }
 
 String SignalAwaiterCallable::get_as_text() const {
@@ -128,7 +128,7 @@ bool EventSignalCallable::compare_equal(const CallableCustom *p_a, const Callabl
 	const EventSignalCallable *a = static_cast<const EventSignalCallable *>(p_a);
 	const EventSignalCallable *b = static_cast<const EventSignalCallable *>(p_b);
 
-	if (a->owner != b->owner) {
+	if (a->owner_id != b->owner_id) {
 		return false;
 	}
 
@@ -148,10 +148,14 @@ bool EventSignalCallable::compare_less(const CallableCustom *p_a, const Callable
 
 uint32_t EventSignalCallable::hash() const {
 	uint32_t hash = event_signal_name.hash();
-	return hash_murmur3_one_64(owner->get_instance_id(), hash);
+	return hash_murmur3_one_64(owner_id, hash);
 }
 
 String EventSignalCallable::get_as_text() const {
+	Object *owner = ObjectDB::get_instance(owner_id);
+	if (!owner) {
+		return "<Freed Object>::EventSignalMiddleman::" + String(event_signal_name);
+	}
 	String class_name = owner->get_class();
 	Ref<Script> script = owner->get_script();
 	if (script.is_valid() && script->get_path().is_resource_file()) {
@@ -169,7 +173,7 @@ CallableCustom::CompareLessFunc EventSignalCallable::get_compare_less_func() con
 }
 
 ObjectID EventSignalCallable::get_object() const {
-	return owner->get_instance_id();
+	return owner_id;
 }
 
 StringName EventSignalCallable::get_signal() const {
@@ -180,13 +184,20 @@ void EventSignalCallable::call(const Variant **p_arguments, int p_argcount, Vari
 	r_call_error.error = Callable::CallError::CALL_ERROR_INVALID_METHOD; // Can't find anything better
 	r_return_value = Variant();
 
+	Object *owner = ObjectDB::get_instance(owner_id);
+	if (unlikely(!owner)) {
+		r_call_error.error = Callable::CallError::CALL_ERROR_INSTANCE_IS_NULL;
+		return;
+	}
 	CSharpInstance *csharp_instance = CAST_CSHARP_INSTANCE(owner->get_script_instance());
-	ERR_FAIL_NULL(csharp_instance);
+	if (unlikely(!csharp_instance)) {
+		return;
+	}
 
 	csharp_instance->raise_event_signal(event_signal_name, p_arguments, p_argcount, r_call_error);
 }
 
 EventSignalCallable::EventSignalCallable(Object *p_owner, const StringName &p_event_signal_name) :
-		owner(p_owner),
+		owner_id(p_owner->get_instance_id()),
 		event_signal_name(p_event_signal_name) {
 }

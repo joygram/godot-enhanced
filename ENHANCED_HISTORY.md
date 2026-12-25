@@ -8,6 +8,7 @@ Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stab
 - Use Variant.CopyPackedArrayTo with a reusable span or ReadPackedArray for synchronous reads. Both paths recorded zero managed allocation in the packed integer probe.
 - Check constructor rollback, callback lifetime, script reload and generated method signatures. [Game frame logs](patches/ge-combat-frames.csv) separate work time from interval timing.
 
+- [C# callbacks](patches/dotnet-binding-audit.md#frame-callbacks-and-signal-fan-out) avoid temporary argument arrays, resolve frame hooks at script load and distinguish concurrent signal waiters.
 - [Frame scheduling](patches/dotnet-binding-audit.md#native-frame-scheduling-and-allocation-attribution) uses measured Windows wake error, resynchronizes after missed periods and fixes event-wait delay units.
 - Build and package only Mono Web templates for both thread modes in Debug and Release. CoreCLR Web is on hold.
 - Reuse temporary C# binding buffers, fix collectible context and aligned allocation lifetimes, and automate [binding validation](patches/dotnet-binding-audit.md).

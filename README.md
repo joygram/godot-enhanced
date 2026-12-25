@@ -79,6 +79,8 @@ Existing C# `foreach` loops and array joins benefit from the updated engine bind
 
 Times are medians in milliseconds on Windows x64 headless with optimized .NET 11 callers. Each version and language ran in four processes with three timed passes each after warm-up. These speedups apply to the listed operations. See [combat frame logs and Mono Web results](patches/dotnet-binding-audit.md) for game workloads.
 
+**Signals and callbacks.** In a separate [GE 1.6 comparison](patches/ge-callbacks.csv), 10,000 integer signal emissions paired with managed calls went from 1.28 MB of managed allocations to zero after recompilation. Connecting and completing 512 simultaneous waits on one signal went from 1.409 to 0.270 ms. GE caches frame callbacks at script load and refreshes them on reload.
+
 For repeated copies of a `PackedInt32Array`, allocate a large enough `int[]` once and call `variant.CopyPackedArrayTo(buffer.AsSpan())`. Reusing the buffer reduced managed allocations from 41.2 MB to zero across 10,000 copies of 1,024 integers. [Raw data](patches/ge-packed-check.csv) · [Export C# to Web](patches/dotnet-web-export.md)
 
 ### C# games in the browser
@@ -276,6 +278,8 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 | 좌표 갱신·호출·사전 순회 | 10.8095 | 7.195 | 7.4785 | 1.50× |
 
 Windows x64 헤드리스에서 최적화한 .NET 11 코드로 측정한 중앙값(ms)이에요. 각 언어와 버전마다 4개 프로세스에서 예열 후 3회씩 측정했어요. 이 수치는 개별 작업의 속도예요. 실제 전투 프레임과 Mono 웹은 [별도 측정 기록](patches/dotnet-binding-audit.md)에서 확인하세요.
+
+**시그널과 콜백**도 개선했어요. [GE 1.6 내부 비교](patches/ge-callbacks.csv)에서 정수 시그널과 관리 콜백을 각각 1만 번 호출했을 때 다시 컴파일한 코드의 관리 할당이 1.28MB에서 0으로 줄었어요. 같은 시그널을 동시에 기다리는 512개 요청의 연결과 완료는 1.409ms에서 0.270ms로 단축됐어요. 프레임 콜백은 스크립트 로드 시 한 번 찾고 핫 리로드 시 갱신해요.
 
 `PackedInt32Array`를 반복해서 복사할 때는 충분히 큰 `int[]`를 한 번 준비하고 `variant.CopyPackedArrayTo(buffer.AsSpan())`를 호출하세요. 1,024개 정수를 10,000번 복사한 실험에서 관리 할당이 41.2MB에서 0으로 줄었어요. [측정 원본](patches/ge-packed-check.csv) · [C# 웹 내보내기](patches/dotnet-web-export.md)
 

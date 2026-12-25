@@ -255,6 +255,8 @@ private:
 	bool should_fallback_to_legacy_trampolines = true;
 	// Owned copy, never a pointer into the map. Refreshed on every script reload.
 	struct Hooks {
+		godotsharp::MethodTrampoline process{};
+		godotsharp::MethodTrampoline physics_process{};
 		godotsharp::MethodTrampoline notification{};
 		godotsharp::MethodTrampoline get{};
 		godotsharp::MethodTrampoline set{};

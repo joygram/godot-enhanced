@@ -33,6 +33,7 @@
 #include "managed_callable_pool.h"
 #include "mono_gc_handle.h"
 
+#include "core/templates/safe_refcount.h"
 #include "core/variant/callable.h"
 
 #ifdef GD_MONO_HOT_RELOAD
@@ -48,6 +49,9 @@ class ManagedCallable final : public CallableCustom {
 	GCHandleIntPtr delegate_handle;
 	void *trampoline = nullptr;
 	ObjectID object_id;
+	// Read lazily. Callables used only for dispatch never pay for reflection.
+	mutable SafeNumeric<uint64_t> cached_hash;
+	mutable SafeNumeric<int> cached_argument_count{ -1 };
 
 #ifdef GD_MONO_HOT_RELOAD
 	SelfList<ManagedCallable> self_instance = this;

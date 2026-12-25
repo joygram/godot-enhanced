@@ -2945,6 +2945,9 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 			}
 
 			if (use_span_for_arg) {
+				if (iarg.type.cname == name_cache.type_VarArg && p_imethod.proxy_name == "EmitSignal") {
+					arguments_sig += "params ";
+				}
 				arguments_sig += arg_type->c_type_in;
 			} else {
 				arguments_sig += arg_cs_type;
