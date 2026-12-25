@@ -37,6 +37,10 @@ class Dumper {
 			case Variant::NODE_PATH:
 				out["value"] = String(p_value);
 				break;
+			case Variant::FLOAT:
+				// VariantWriter shortens values that fit a 32-bit float (4294967296.0 -> 4.2949673e+09).
+				out["value"] = String::num_scientific(double(p_value));
+				break;
 			default: {
 				String text;
 				VariantWriter::write_to_string(p_value, text, false);
