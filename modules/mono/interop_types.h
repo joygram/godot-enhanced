@@ -56,16 +56,20 @@ typedef struct {
 	uint8_t _dont_touch_that[GODOT_DICTIONARY_SIZE];
 } godot_dictionary;
 
+// Types that C# declares as a struct with one field must have one field here too.
+// WebAssembly returns such structs by value, but structs with an array through memory,
+// so a mismatch traps with "function signature mismatch" on the first call.
+
 #define GODOT_STRING_SIZE sizeof(void *)
 
 typedef struct {
-	uint8_t _dont_touch_that[GODOT_STRING_SIZE];
+	void *_dont_touch_that;
 } godot_string;
 
 #define GODOT_STRING_NAME_SIZE sizeof(void *)
 
 typedef struct {
-	uint8_t _dont_touch_that[GODOT_STRING_NAME_SIZE];
+	void *_dont_touch_that;
 } godot_string_name;
 
 #define GODOT_PACKED_ARRAY_SIZE (2 * sizeof(void *))
@@ -174,13 +178,13 @@ typedef struct {
 #define GODOT_NODE_PATH_SIZE sizeof(void *)
 
 typedef struct {
-	uint8_t _dont_touch_that[GODOT_NODE_PATH_SIZE];
+	void *_dont_touch_that; // Single field, see godot_string.
 } godot_node_path;
 
 #define GODOT_RID_SIZE sizeof(uint64_t)
 
 typedef struct {
-	uint8_t _dont_touch_that[GODOT_RID_SIZE];
+	uint64_t _dont_touch_that; // Single field, see godot_string.
 } godot_rid;
 
 // Alignment hardcoded in `core/variant/callable.h`.

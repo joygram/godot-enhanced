@@ -180,11 +180,20 @@ jobs:
           pip install scons zstandard
           python modules/mono/build_scripts/build_assemblies.py --godot-output-dir=./bin --push-nupkgs-local ./bin/nuget
       - name: Build web template
-        run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags="-sMALLOC=mimalloc"
+        run: scons platform=web target=${{ matrix.target }} module_mono_enabled=yes module_sqlite_enabled=yes ${{ matrix.flags }} ccflags="-DNDEBUG" linkflags="-sMALLOC=mimalloc ${{ matrix.target == 'template_debug' && '--profiling-funcs' || '--emit-symbol-map' }}"
+      # Crash stacks: debug templates carry function names, release templates get a separate name table
+      - name: Function name table
+        if: matrix.target == 'template_release'
+        run: |
+          file=$(ls bin/*.symbols bin/*/*.symbols 2>/dev/null | head -1)
+          test -s "$file"
+          gzip -9 -c "$file" > "bin/godot.web.${{ matrix.target }}.wasm32${{ matrix.suffix }}.mono.symbols.gz"
       - uses: actions/upload-artifact@v4
         with:
           name: web-${{ matrix.target }}${{ matrix.suffix }}
-          path: bin/godot.web.${{ matrix.target }}.wasm32${{ matrix.suffix }}.mono.zip
+          path: |
+            bin/godot.web.${{ matrix.target }}.wasm32${{ matrix.suffix }}.mono.zip
+            bin/godot.web.${{ matrix.target }}.wasm32${{ matrix.suffix }}.mono.symbols.gz
       - uses: actions/upload-artifact@v4
         if: matrix.target == 'template_release' && matrix.suffix == ''
         with:
@@ -244,7 +253,7 @@ jobs:
             --title "$(node misc/scripts/release_name.mjs dotnet-web title)" \
             --notes "$(node misc/scripts/release_name.mjs dotnet-web notes)"
           assets=()
-          for file in godot-*.zip art/web-template_*/godot.web.*.mono.zip; do
+          for file in godot-*.zip art/web-template_*/godot.web.*.mono.zip art/web-template_*/godot.web.*.symbols.gz; do
             assets+=("$(node misc/scripts/release_name.mjs dotnet-web asset "$file")")
           done
           gh release upload "$tag" -R "$GITHUB_REPOSITORY" "${assets[@]}" --clobber

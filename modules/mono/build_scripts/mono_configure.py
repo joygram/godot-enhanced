@@ -41,6 +41,34 @@ def check_web_managed_callbacks(module_dir, get_runtime_pack_project_path):
         )
 
 
+def check_web_struct_returns(module_dir):
+    """
+    WebAssembly returns a struct with one scalar field by value and any other struct through memory. When C# and C++
+    disagree on the shape, the first call stops the whole game with "function signature mismatch".
+    """
+    core = os.path.join(module_dir, "glue", "GodotSharp", "GodotSharp", "Core")
+    with open(os.path.join(core, "NativeInterop", "InteropStructs.cs"), encoding="utf-8") as f:
+        managed = f.read()
+    with open(os.path.join(core, "Rid.cs"), encoding="utf-8") as f:
+        managed += f.read().replace("struct Rid ", "struct godot_rid ")
+    with open(os.path.join(module_dir, "interop_types.h"), encoding="utf-8") as f:
+        native = {name: "[" not in body for body, name in re.findall(r"struct[^{;]*\{([^}]*)\}\s*(godot_\w+);", f.read())}
+    wrong = []
+    for part in re.split(r"^    public (?:readonly )?(?:ref )?(?:partial )?struct ", managed, flags=re.M)[1:]:
+        name = re.match(r"\w+", part).group()
+        if name not in native:
+            continue
+        # Fields of the struct itself, not of nested types.
+        fields = re.findall(r"^        (?:\[FieldOffset\(\d+\)\] )?(?:private|internal|public) (?:readonly )?(?:unsafe )?[\w*]+ \w+;", part, flags=re.M)
+        if (len(fields) == 1) != native[name]:
+            wrong.append(name)
+    if not native or wrong:
+        raise RuntimeError(
+            "Web: interop_types.h and InteropStructs.cs must agree on which structs have a single field: "
+            + (", ".join(wrong) or "(could not read interop_types.h)")
+        )
+
+
 def configure(env, env_mono):
     if env.editor_build:
         if not module_supports_tools_on(env["platform"]):
@@ -55,6 +83,7 @@ def configure(env, env_mono):
         get_runtime_pack_project_path = os.path.join(module_dir, "runtime", "GetRuntimePack")
 
         check_web_managed_callbacks(module_dir, get_runtime_pack_project_path)
+        check_web_struct_returns(module_dir)
 
         mono_runtime_copy_path = os.path.join(get_runtime_pack_project_path, "bin", "mono_runtime")
         try:

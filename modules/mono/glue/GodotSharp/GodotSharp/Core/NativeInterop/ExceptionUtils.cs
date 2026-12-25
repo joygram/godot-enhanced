@@ -268,5 +268,17 @@ namespace Godot.NativeInterop
                 throw new ArgumentNullException(paramName);
             }
         }
+
+        /// <summary>
+        /// Engine builds can leave out methods, such as RenderingDevice access on the web.
+        /// Only calling such a method fails, not the class that declares it.
+        /// </summary>
+        internal static void ThrowIfMethodUnavailable(IntPtr method)
+        {
+            if (method == IntPtr.Zero)
+            {
+                throw new PlatformNotSupportedException("The engine method is not available in this engine build.");
+            }
+        }
     }
 }

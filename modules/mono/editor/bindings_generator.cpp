@@ -3464,6 +3464,8 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 		r_output << INDENT2 "ExceptionUtils.ThrowIfNullPtr(" CS_PARAM_INSTANCE ");\n";
 	}
 
+	r_output << INDENT2 "ExceptionUtils.ThrowIfMethodUnavailable(" CS_PARAM_METHODBIND ");\n";
+
 	if (!ret_void && (!p_icall.is_vararg || return_type->cname != name_cache.type_Variant)) {
 		String ptrcall_return_type;
 		String initialization;
