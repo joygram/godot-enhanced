@@ -39,6 +39,11 @@ namespace Godot
             if (isStdoutVerbose)
                 GD.Print("Unloading: Disposing tracked instances...");
 
+            // Unreachable instances are no longer returned by the weak references below, but their finalizers
+            // still release the native objects. Let them finish while the native side is available.
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+
             // Dispose Godot Objects first, and only then dispose other disposables
             // like StringName, NodePath, Godot.Collections.Array/Dictionary, etc.
             // The Godot Object Dispose() method may need any of the later instances.
