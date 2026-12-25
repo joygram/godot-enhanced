@@ -312,6 +312,8 @@ Windows Chromium 159, GE 웹 Release MT에서 각 구성마다 브라우저를 �
 
 72회 모두 회당 15,000스텝과 500승을 확인했다. 기존 문자열 키로 첫 회와 마지막 회의 중앙값은 CoreCLR 1962→1882ms, Mono 448→381ms였다. 튜플 키로 할당량은 감소했지만 시간 차이는 실행 간 변동 범위에 있다. 이 실험으로 제네릭 전반의 비용이나 GC 정지 시간을 추정할 수 없다. 실제 전투 장면의 프레임 시간과도 별개다.
 
+<a id="runtime-isolation"></a>
+
 ## 엔진을 제외한 브라우저 런타임 비교
 
 Windows Chromium 159에서 각 팩의 dotnet.js와 dotnet.native.wasm으로 같은 Probe.dll을 직접 실행했다. GE, 게임, 렌더링, DB는 포함하지 않았다. SDK 11.0.100의 Roslyn으로 net11.0 참조 어셈블리를 사용해 최적화를 켰다. DLL의 SHA-256은 `0aa7087f602aad1d71dc391ef90448f7f3de8130d8fc0e61c8b9f661a1b555c3`이다.
@@ -338,3 +340,11 @@ Windows Chromium 159에서 각 팩의 dotnet.js와 dotnet.native.wasm으로 같�
 입력은 i & 255로 순환했다. 문자열은 battle_enemy_000부터 battle_enemy_255까지 16자이며 비교와 조회에는 내용이 같은 별도 객체를 썼다. 조회는 모두 성공한다. 반환 메서드와 호출 비교 대상에는 NoInlining을 지정했다. 배열 생성 외 측정 구간의 현재 스레드 관리 할당량은 모두 0이었다. 문자열 해시 단독 측정과 Dictionary 내부 해시 경로는 다를 수 있다.
 
 두 CoreCLR 팩에서 Vector128.IsHardwareAccelerated는 false, 두 Mono 팩에서는 true였다. [실험 커밋의 인터프리터](https://github.com/dotnet/runtime/blob/9d0fe6aa2fc13c3ef7a13d2b2564629e00286e92/src/coreclr/interpreter/intrinsics.cpp#L87-L105)는 이 속성을 false로 처리한다. 이 비교는 SIMD의 기여도와 GE 호스트의 추가 비용을 분리하지 않는다. [런타임 팀의 성능 추적 이슈](https://github.com/dotnet/runtime/issues/122464)도 참고할 수 있다. 단순 제네릭 호출의 추가 비용은 작았고 문자열 연산에서 큰 차이가 재현됐다. 이 비율을 전투 전체나 데스크톱 JIT 성능에 적용할 수 없다.
+
+### 후속 검증과 판정 기준
+
+[실행별 중앙값 CSV](dotnet-web-runtime-trials.csv)와 [GE 개발 TODO](../TODO.md)를 함께 관리한다. CSV의 각 값은 한 브라우저에서 측정한 5회 중앙값이다. 구성별 세 값의 중앙값을 위 표에 표시했다.
+
+- **문자열** — Mono 11 MT의 트레이스를 끄면 동일 내용 비교가 12.9ns에서 62.7ns로 늘었다. CoreCLR 12 MT는 1542.5ns였다. 두 구성의 차이가 남으므로 문자열 길이, 불일치 위치, 벡터 가속을 각각 분리해 측정한다. SIMD 지원 플래그만 강제로 바꾸면 지원하지 않는 명령 경로에 진입할 수 있다.
+- **제네릭** — CoreCLR 12 MT에서 int 반환은 58.5ns, 같은 값을 반환하는 제네릭 메서드는 59.7ns였다. 타입 조회가 필요한 호출과 단순 반환을 구분한다. CoreCLR 11 ST와 12 MT는 버전과 스레드 구성이 함께 달라 버전 효과를 따로 계산할 수 없다.
+- **게임 영향** — 같은 입력으로 독립 실행과 GE 실행을 비교한다. 변경 전후에 전투 결과와 스텝 수를 확인하고 처리량, 프레임 간격, GC 정지 시간을 따로 기록한다. 현재 자료는 특정 연산이 전투 시간에서 차지하는 비중을 보여주지 않는다.
