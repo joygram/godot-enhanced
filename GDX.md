@@ -26,6 +26,20 @@ gdx stop
 - Use `gdx offers` to discover game-provided states, probes and commands. Use `gdx status` to check the active session.
 - For parallel runs, pass the same `--session NAME` to every command in a given run, including `stop`.
 
+## YangVil C# workflow · 냥빌에서 직접 검증하기
+
+After [setup](doc/gdx-yangvil.md#english), run these project commands from the YangVil repository root. [처음 실행하는 방법](doc/gdx-yangvil.md)을 따라 준비한 뒤 냥빌 저장소 루트에서 실행하세요.
+
+| Command | What to inspect · 확인할 내용 |
+|---|---|
+| `npm run gdx -- ui inventory` | The boot scene and registered examples · 부트 씬과 등록한 화면 ID |
+| `npm run ui:lesson` | A deliberate touch error in a copy · 측정값 사본에서 재현한 오류와 복구 결과 |
+| `npm run ui:verify` | Live captures and layout findings · 화면별 PNG와 `report.json`의 검출 항목 |
+
+Edit `MenuHeight` in `game/scripts/ui/Village.cs` from 104 to 112. Rerun verification and compare `ui_menu_shop` in both `village.json` files. Restore the original value after the exercise.
+
+실제 버튼 높이를 바꾼 뒤 `village.png`와 `village_shop.png`를 함께 확인하세요. 실습 후 원래 값을 복구하고 같은 검사를 반복하세요. [실측한 부품으로 시안 요청하기](doc/gdx-yangvil.md)
+
 ## UI reports for chat agents and CI
 
 Run `gdx ui review --out .godot/review` against a live game with a registered `ui.layout` probe. This reads measurements without opening a browser or capturing pixels. With an isolated fixture, use `gdx ui review ui.preview.loot.kr ui.preview.loot.en --match ResultPopup --session preview --out .godot/review`. Only registered parameterless preview actions can run. The first state is the comparison baseline. The optional `--match` narrows the control list and changes, while issues still cover the entire measured screen. Use `--rules FILE` for project requirements and `--json` for automation.
@@ -186,7 +200,7 @@ Give the agent an observable goal. For example, ask it to open the bag, drag the
 ## Try the reward screen
 
 1. Install Node.js 22+ and Chrome or Edge, then [Enhanced with GDX](ENHANCED_HISTORY.md#installers). Check `gdx --help` in a new terminal.
-2. Download and extract the [sample source](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.0.1.zip). Open a terminal at the repository root.
+2. Download and extract the [sample source](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.3.0.zip). Open a terminal at the repository root.
 
 ```sh
 cd misc/gdx/test/project
@@ -289,7 +303,7 @@ gdx stop
 ## 보상 창 직접 실행하기
 
 1. Node.js 22 이상과 Chrome 또는 Edge를 먼저 설치하세요. [GDX 포함 편집기](ENHANCED_HISTORY.md#installers)를 설치한 뒤 새 터미널에서 `gdx --help`를 확인하세요.
-2. [예제 포함 소스](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.0.1.zip)를 풀고 저장소 루트에서 터미널을 여세요.
+2. [예제 포함 소스](https://github.com/joygram/godot-enhanced/archive/refs/tags/editor-4.8.0-1.3.0.zip)를 풀고 저장소 루트에서 터미널을 여세요.
 
 ```sh
 cd misc/gdx/test/project

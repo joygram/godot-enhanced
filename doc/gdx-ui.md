@@ -63,6 +63,21 @@ Godot Enhanced 편집기에서 프로젝트를 실행해요. 게임 창에 초�
 4. Click **내 시안 렌더링** (Render) and compare against the default. **시안 저장** saves a local copy. **시안 JSON** exports a portable proposal. Keep the authenticated board URL private.
 5. Run **전체 화면 검사** (Full review). Inspect long strings, touch targets and artwork for each registered screen and locale. Check motion in play. Correct any reported violations and rerun. Confirm **선택한 시안을 기본 테마로 적용** to change the default on the next launch. Use **이전 기본값 복원** to restore the previous version. Reopen if sources changed. Drafts and recovery data live in .godot/gdx-design.
 
+## C#으로 만든 화면 측정하기 · Runtime C# controls
+
+[YangVil](https://github.com/joygram/yangvil-godot-csharp) uses the GDX layout probe at the end of a rendered frame. Its [review driver](https://github.com/joygram/yangvil-godot-csharp/blob/main/scripts/gdx_review.gd) listens for the C# `GdxScreen` signal, records the live tree and checks popup visibility. The [runner](https://github.com/joygram/yangvil-godot-csharp/blob/main/scripts/gdx.mjs) compares captures against the registered examples and checks required menu icons.
+
+냥빌의 `Boot.Review`는 기본 화면 5개를 열고 마을에서 버튼의 `Pressed` 신호로 팝업 3개를 열어요. 정적 목록에 부트 씬 하나만 보일 때는 아래 실측 결과를 함께 확인하세요.
+
+| File | 용도 · Purpose |
+|---|---|
+| `village.json` | `gdx_id`로 지정한 `ui_menu_shop`의 좌표·크기 · Target geometry |
+| `village_shop.png` | 잔액과 구매·닫기 버튼의 배치 · Popup layout |
+| `report.json` | 화면별 검출 결과 · Per-screen findings |
+| `components.json`, `buttons.txt` | 사용처와 실측 규격 · Component uses and dimensions |
+
+[실습과 에이전트 요청 예시](gdx-yangvil.md) · [English walkthrough](gdx-yangvil.md#english)
+
 ## 프로젝트 연결 · Project integration
 
 씬 검색은 프로젝트 파일에서 시작해요. 실제 테마 적용에는 프로젝트별 연결이 필요해요. 아래 예시의 경로와 역할을 게임에 맞게 바꾸고, 게임 상태를 준비하는 스크립트를 구현해요.

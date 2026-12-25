@@ -102,6 +102,23 @@ One [0.1.6 test](ENHANCED_HISTORY.md) reduced the engine’s `.side.wasm` transf
 
 ## GDX UI
 
+### Measure a real C# game in six commands
+
+Use Git, Node.js 22+, .NET 11 and a desktop with graphics. [YangVil](https://github.com/joygram/yangvil-godot-csharp) creates its UI in C# under one boot scene. Run the exercise from a directory where you want to keep the example.
+
+```sh
+git clone https://github.com/joygram/yangvil-godot-csharp.git
+cd yangvil-godot-csharp
+npm run setup
+npm run build
+npm run import
+npm run ui:lesson
+```
+
+The lesson measures **five screens and three popups**. Find `ui_menu_shop` in `village.json` under the printed review directory. The exercise temporarily changes the measured height in a copy from 104 to 43, checks the 44-unit minimum, then restores 104. It leaves player saves untouched.
+
+[Edit the menu and verify the change](doc/gdx-yangvil.md#english) · [Download the tested example](https://github.com/joygram/yangvil-godot-csharp/archive/0b420b486afc6cb86ae3792307927423bb4eeb80.zip)
+
 ### One theme change. Every registered screen.
 
 What happens to a long item name when the frame gets thicker? Pick the control with **Ctrl + Shift + F11**, trace its theme role, and compare real game renders before changing the default.
@@ -137,17 +154,17 @@ Four bands repeat independently around a fixed crest. The agent can show you bot
 
 ## Install
 
-[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1)
+[Experimental C# web downloads](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.2.0)
 
 This guide follows `main`. [Build from source](BUILDING.md) for the latest UI tools. Release packages vary by version.
 
 Node.js 22+ · Desktop debug builds for gameplay control · Chrome or Edge for UI conversion
 
-> **Enhanced 1.0.1 · Godot 4.8 stable**
-> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1)
+> **Godot 4.8 stable · Editor and GDX 1.3.0 · Web templates and C# kit 1.2.0**
+> [Web templates](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0) · [Desktop editors + GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.3.0)
 
 - **For GDX on main** — clone the repository and follow the [toolchain guide](BUILDING.md). Run the following commands in the source directory. Installation adds the GDX command and agent skills.
-- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). The editor, templates, C# kit and bundled GDX share [one Enhanced version](BUILDING.md#버전-기준). Small fixes and refinements bump the patch version, even when only the editor, GDX CLI or bundled skills change.
+- **For a published editor** — choose a [release](https://github.com/joygram/godot-enhanced/releases) or use the [platform installers](ENHANCED_HISTORY.md#installers). Enhanced 1.3.0 updated the editor and GDX. The installers reuse the 1.2.0 web templates. For C# projects, use the [1.2.0 .NET kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.2.0). [Release policy](BUILDING.md#버전-기준)
 
 ```sh
 npm run doctor
@@ -162,7 +179,7 @@ For web exports, use `npm run local` to build and install the editor with all fo
 
 ## Export a web game
 
-All four variants are available in [Web templates 1.0.1](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1).
+All four variants are available in [Web templates 1.2.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0).
 
 Install the matching editor and web templates, add a Web preset, then choose the template that matches your project. The default static build includes [SQLite](patches/sqlite-module.md).
 
@@ -260,6 +277,23 @@ boot_splash/scene="res://boot/boot_scene.tscn"
 
 ## GDX UI 제작
 
+### 냥빌 C# 게임으로 첫 화면 검사하기
+
+Git, Node.js 22 이상, .NET 11 SDK와 그래픽 환경을 준비하세요. [공개 냥빌](https://github.com/joygram/yangvil-godot-csharp)은 부트 씬 하나에서 C#으로 화면을 만들어요. 예제를 내려받을 폴더에서 다음 명령을 실행하세요.
+
+```sh
+git clone https://github.com/joygram/yangvil-godot-csharp.git
+cd yangvil-godot-csharp
+npm run setup
+npm run build
+npm run import
+npm run ui:lesson
+```
+
+**화면 5개와 팝업 3개**를 검사해요. 콘솔에 표시된 검토 폴더의 `village.json`에서 `ui_menu_shop`을 찾아보세요. 실습은 측정값 사본에서 버튼 높이를 104에서 43으로 줄여 최소 크기 44 위반을 확인하고 104로 복구해요. 플레이 저장 파일은 읽거나 쓰지 않아요.
+
+[메뉴 높이를 직접 바꾸고 재검증하기](doc/gdx-yangvil.md) · [검증한 예제 ZIP](https://github.com/joygram/yangvil-godot-csharp/archive/0b420b486afc6cb86ae3792307927423bb4eeb80.zip)
+
 ### 테마 하나를 바꾸면 어떤 화면까지 달라질까요?
 
 창틀을 두껍게 바꿨을 때 긴 아이템 이름도 끝까지 보일까요? **Ctrl + Shift + F11**로 게임에서 요소를 선택하고, 연결된 테마 역할을 찾은 뒤 실제 화면으로 비교해요.
@@ -297,11 +331,11 @@ Left · HTML design　/　Right · Godot scene<br>
 
 ## 설치와 배포
 
-[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.0.1)
+[실험용 C# 웹 배포본](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.2.0)
 
-[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.0.1) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
+[편집기와 GDX](https://github.com/joygram/godot-enhanced/releases/tag/editor-4.8.0-1.3.0) · [웹 템플릿](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0) · [최신 소스 빌드](BUILDING.md) · [템플릿 선택](#웹-내보내기)
 
-최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. 편집기, 템플릿, C# 키트와 번들 GDX는 [Enhanced 버전 하나](BUILDING.md#버전-기준)를 함께 사용해요. 편집기, GDX CLI, 기본 스킬 중 하나만 소폭 개선해도 배포할 때 패치 버전을 올려요. GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
+최신 UI 제작 기능은 `main` 소스를 기준으로 설명해요. 1.3.0은 편집기와 GDX를 업데이트했어요. 설치 프로그램은 1.2.0 웹 템플릿을 재사용하고, C# 게임은 1.2.0 .NET 키트로 실행해요. [배포 버전 기준](BUILDING.md#버전-기준) GDX에는 Node.js 22 이상, 플레이 제어에는 데스크톱 디버그 빌드, HTML 변환에는 Chrome 또는 Edge가 필요해요.
 
 [빌드 도구 설정](BUILDING.md)을 마친 뒤 저장소 루트에서 실행하세요. [플랫폼별 설치 프로그램](ENHANCED_HISTORY.md#installers)도 제공해요.
 
@@ -316,7 +350,7 @@ gdx --help
 
 ## 웹 내보내기
 
-[웹 템플릿 1.0.1](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.0.1)에서 네 종류 모두 받을 수 있어요.
+[웹 템플릿 1.2.0](https://github.com/joygram/godot-enhanced/releases/tag/web-template-4.8.0-1.2.0)에서 네 종류 모두 받을 수 있어요.
 
 배포 페이지에서 기능과 스레드 방식을 고른 뒤, 아래 표의 파일명 끝부분으로 다운로드한 ZIP을 확인하세요.
 

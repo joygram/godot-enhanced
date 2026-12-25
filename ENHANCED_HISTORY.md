@@ -1,6 +1,6 @@
 # godot-enhanced — Godot 4.8 with a live boot screen (no frozen splash), smaller web downloads, Web (WASM) memory patch, C# web export, Korean IME fix and verified Japanese input
 
-Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. Installers fetch published releases, which may still use 4.7.2.
+Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The C# kit remains at 1.2.0.
 
 ## GDX UI 1.3.0
 
@@ -61,7 +61,7 @@ curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/install
 - Latest = newest release that has a file for your OS and arch (a platform still building stays on its previous release)
 - Run: `godot-enhanced` (added to PATH)
 - Location: `~/.godot-enhanced/<release>`, templates in `export_templates/4.8.stable.enhanced-<version>`
-- Pin: `GODOT_ENHANCED_TAG=editor-4.7.2-0.3.10` (or `dotnet-web-…`) before the command
+- Pin: `GODOT_ENHANCED_TAG=editor-4.8.0-1.3.0` (or `dotnet-web-…`) before the command
 - C#: [.NET 11 SDK](https://dotnet.microsoft.com/download) first; project `net11.0` + kit `Program.cs`
 - Project shortcut: `package.json` `"engine:update": "curl -fsSL <install.sh URL> | bash"` → `npm run engine:update`
 
@@ -87,7 +87,8 @@ Same game, two engines. YangVil (cat-raising RPG) ported from Unity to godot-enh
 
 - Unity: [joygram/YangVil](https://github.com/joygram/YangVil) · play: https://yangvil.deuklab.workers.dev
 - **godot-enhanced C#**: [joygram/yangvil-godot-csharp](https://github.com/joygram/yangvil-godot-csharp) · play: https://yangvil-godot-csharp.deuklab.workers.dev
-- Web build of the Godot version = built with godot-enhanced `dotnet-web-4.7.2-0.3.0`
+- [Current YangVil tutorial](doc/gdx-yangvil.md) · GDX 1.3.0 and the Godot 4.8.0 C# kit 1.2.0
+- Historical web build used godot-enhanced `dotnet-web-4.7.2-0.3.0`
 
 **1. Easy Unity migration**
 - Game rules C#: copied as-is (9 of 702 lines changed, save JSON only)
