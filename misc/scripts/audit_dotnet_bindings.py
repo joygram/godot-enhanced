@@ -15,6 +15,11 @@ MONO = ROOT / "modules/mono"
 GLUE = MONO / "glue/GodotSharp"
 # Keep the broad inventory informational. Only fail on known regressions in the runtime.
 REGRESSIONS = {
+    "handle_owner_from_target": r"GetLoadContext\(target\.GetType\(\)\.Assembly\)",
+    "unload_strong_key": r"ConcurrentDictionary<AssemblyLoadContext,",
+    "hex_concat": r"\+=\s*(?:ToHex32\(|\w+\.HexEncode\()",
+    "zero_concat": r'(?:instance\s*\+=\s*"0"|s\s*=\s*s\.Insert\(begin,\s*"0"\))',
+    "builder_allocation": r"\bvar \w+ = new StringBuilder\((?:instance)?\);",
     "implicit_variant_return": r"\bpartial\s+godot_variant\s+godotsharp_\w+\(",
     "reflection_arguments": r"\bnew object\??\[(?:paramCount|argc)\]",
     "metadata_invoke": r"\bgetGodot\w+\.Invoke\(null,",
@@ -26,6 +31,12 @@ REGRESSIONS = {
 }
 RULES = {
     **REGRESSIONS,
+    "allocator": r"\b(?:malloc|calloc|realloc|free|(?:re)?alloc_aligned_static|free_aligned_static)\(",
+    "pool": r"\b(?:ArrayPool<|NativeCallBuffer<|ThreadStatic|stackalloc|NativeMemory\.Free\()",
+    "lifetime": r"\b(?:GCHandleType\.\w+|AssemblyLoadContext\.GetLoadContext|ConditionalWeakTable<|WeakReference<|Unloading\s*\+=|GC\.KeepAlive\()",
+    "string_concat": r'(?:\+=\s*"|"\s*\+\s*\w|\b(?:string|String)\.(?:Concat|Join|Format)\s*\()',
+    "string_slice": r'\.(?:Substring|Insert|Replace|Split)\(',
+    "scratch_object": r'\bnew (?:StringBuilder|MemoryStream|BinaryReader|BinaryWriter|List<[^>]+>|Dictionary<[^>]+>)\(',
     "reflection": r"\.(?:GetMethods?|GetConstructors?|GetFields?|GetProperties|GetCustomAttributes?|GetParameters|GetNestedType|CreateDelegate)\b|Activator\.CreateInstance",
     "object_dispatch": r"\b(?:DynamicInvoke|[\w.]+\.Invoke\(null,|new object\??\[|object boxed\w*)",
     "enumeration": r"\.(?:ToArray|ToList|Where|Select|OfType|OrderBy|FirstOrDefault)\b",
@@ -45,6 +56,7 @@ PATTERN = re.compile("|".join(f"(?P<{name}>{expr})" for name, expr in RULES.item
 def scan_sources():
     files = subprocess.check_output(["git", "ls-files", "-co", "--exclude-standard", "-z", "modules/mono"], cwd=ROOT)
     paths = {ROOT / name for name in files.decode().split("\0") if name.endswith((".cs", ".cpp", ".h", ".inc"))}
+    paths.update(ROOT / rel for rel in ("core/os/memory.cpp", "drivers/vulkan/rendering_context_driver_vulkan.cpp"))
     for project in ("GodotSharp", "GodotSharpEditor"):
         paths.update((GLUE / project / "Generated").rglob("*.cs"))
     for path in sorted(paths):

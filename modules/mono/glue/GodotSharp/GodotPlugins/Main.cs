@@ -58,6 +58,8 @@ namespace GodotPlugins
             )
             {
                 var context = new PluginLoadContext(pluginPath, sharedAssemblies, mainLoadContext, isCollectible);
+                if (isCollectible)
+                    ScriptManagerBridge.TrackAlcForUnloading(context);
                 var reference = new WeakReference(context, trackResurrection: true);
                 var wrapper = new PluginLoadContextWrapper(context, reference);
                 var assembly = context.LoadFromAssemblyName(assemblyName);

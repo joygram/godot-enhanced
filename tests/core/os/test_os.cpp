@@ -32,9 +32,38 @@
 
 TEST_FORCE_LINK(test_os)
 
+#include "core/os/memory.h"
 #include "core/os/os.h"
 
 namespace TestOS {
+
+TEST_CASE("[OS] Aligned resize preserves the common prefix and keeps ownership on failure") {
+	for (size_t alignment = 4; alignment <= 4096; alignment *= 2) {
+		auto *data = static_cast<uint8_t *>(Memory::alloc_aligned_static(4096, alignment));
+		REQUIRE(data != nullptr);
+		memset(data, 0xab, 4096);
+		data = static_cast<uint8_t *>(Memory::realloc_aligned_static(data, 13, 4096, alignment));
+		REQUIRE(data != nullptr);
+		CHECK(reinterpret_cast<uintptr_t>(data) % alignment == 0);
+		CHECK(Memory::realloc_aligned_static(data, SIZE_MAX, 13, alignment) == nullptr);
+		data = static_cast<uint8_t *>(Memory::realloc_aligned_static(data, 8192, 13, alignment));
+		REQUIRE(data != nullptr);
+		CHECK(reinterpret_cast<uintptr_t>(data) % alignment == 0);
+		for (int i = 0; i < 13; i++) {
+			CHECK(data[i] == 0xab);
+		}
+		Memory::free_aligned_static(data);
+	}
+}
+
+TEST_CASE("[OS] Padded resize rejects overflow and preserves the previous allocation") {
+	auto *data = static_cast<uint8_t *>(Memory::alloc_static(128, true));
+	REQUIRE(data != nullptr);
+	data[0] = 42;
+	CHECK(Memory::realloc_static(data, SIZE_MAX, true) == nullptr);
+	CHECK(data[0] == 42);
+	CHECK(Memory::realloc_static(data, 0, true) == nullptr);
+}
 
 TEST_CASE("[OS] Environment variables") {
 #ifdef WINDOWS_ENABLED

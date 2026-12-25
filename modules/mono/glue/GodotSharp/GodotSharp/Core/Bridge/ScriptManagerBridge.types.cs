@@ -21,17 +21,11 @@ public static partial class ScriptManagerBridge
 
         public void Add(IntPtr scriptPtr, Type scriptType)
         {
-            // TODO: What if this is called while unloading a load context, but after we already did cleanup in preparation for unloading?
-
+            AddTypeForAlcReloading(scriptType);
             Debug.Assert(!scriptType.IsGenericTypeDefinition, $"A generic type definition must never be added to the script type map. Type: {scriptType}.");
 
             _scriptTypeMap.Add(scriptPtr, scriptType);
             _typeScriptMap.Add(scriptType, scriptPtr);
-
-            if (AlcReloadCfg.IsAlcReloadingEnabled)
-            {
-                AddTypeForAlcReloading(scriptType);
-            }
         }
 
         public void Remove(IntPtr scriptPtr)
@@ -73,6 +67,7 @@ public static partial class ScriptManagerBridge
 
         public void Add(string scriptPath, Type scriptType)
         {
+            AddTypeForAlcReloading(scriptType);
             _pathTypeMap.Add(scriptPath, scriptType);
 
             // Due to partial classes, more than one file can point to the same type, so

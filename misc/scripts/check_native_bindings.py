@@ -12,6 +12,16 @@ TESTS = ROOT / "misc/scripts/agent_tests"
 
 
 def run(editor):
+    # A separate process enables editor reload semantics without changing the running game's GC policy.
+    with TemporaryDirectory(dir=ROOT / "bin", prefix="handle-check-") as work:
+        project = Path(work)
+        shutil.copy(TESTS / "HandleLifetimeProbe.cs", project)
+        (project / "Handles.csproj").write_text(
+            '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework>'
+            '<OutputType>Exe</OutputType></PropertyGroup><ItemGroup><Reference Include="godotEnhancedSharp">'
+            '<HintPath>../GodotSharp/Api/Release/godotEnhancedSharp.dll</HintPath></Reference></ItemGroup></Project>'
+        )
+        subprocess.run(["dotnet", "run", "-c", "Release"], cwd=project, check=True, timeout=120)
     props = ET.parse(ROOT / "modules/mono/SdkPackageVersions.props")
     version = props.findtext("PropertyGroup/PackageVersion_Godot_NET_Sdk")
     with TemporaryDirectory(dir=ROOT / "bin", prefix="binding-check-") as work:
@@ -42,6 +52,12 @@ def run(editor):
                   "native_binding_probe.gd": "GD_BINDINGS_OK"}
         for name in ["BindingTarget.cs", *checks]:
             shutil.copy(TESTS / name, project)
+        # Exercise both metadata callbacks above the 2 KiB stack limit.
+        (project / "ExtraExports.cs").write_text(
+            "using Godot; public partial class BindingTarget {\n"
+            + "".join(f"[Export] public int Extra{i} {{ get; set; }} = {i};\n" for i in range(96))
+            + "}\n"
+        )
         subprocess.run(["dotnet", "build", "-clp:ErrorsOnly"], cwd=project, env=env, check=True)
         for name, marker in checks.items():
             result = subprocess.run(

@@ -1,0 +1,82 @@
+using System;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using System.Threading.Tasks;
+using Godot;
+using Godot.Bridge;
+
+public static class HandleLifetimeProbe
+{
+    public static void Invoke() { }
+    public static void WithParameter(int number) { }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference ReleaseForeignTarget(Type owner)
+    {
+        var target = new object();
+        var handle = CustomGCHandle.AllocStrong(target, owner);
+        CustomGCHandle.Free(handle);
+        return new WeakReference(target);
+    }
+
+    private static void RequireCollected(WeakReference weak)
+    {
+        for (int i = 0; i < 10 && weak.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        if (weak.IsAlive) throw new Exception("Unexpected strong reference");
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference ExerciseUnload(GCHandle[] handles)
+    {
+        var context = new AssemblyLoadContext("BindingProbe", isCollectible: true);
+        var assembly = context.LoadFromAssemblyPath(typeof(HandleLifetimeProbe).Assembly.Location);
+        var type = assembly.GetType(nameof(HandleLifetimeProbe), throwOnError: true)!;
+        var callback = type.GetMethod(nameof(Invoke))!.CreateDelegate<Action>();
+        // ParameterInfo retains its declaring MethodInfo. Exercise the actual runtime cache
+        // with a dependent value that points back to the collectible assembly.
+        var field = typeof(GodotObject).Assembly.GetType("Godot.DelegateUtils", true)!
+            .GetField("CallbackParameters", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var cache = (ConditionalWeakTable<System.Reflection.MethodInfo, ParameterInfo[]>)field.GetValue(null)!;
+        if (cache.GetValue(type.GetMethod(nameof(WithParameter))!, static m => m.GetParameters()).Length != 1)
+            throw new Exception("parameter cache");
+        Parallel.For(0, handles.Length, i =>
+        {
+            ScriptManagerBridge.TrackAlcForUnloading(context);
+            handles[i] = CustomGCHandle.AllocStrong(callback);
+        });
+        RequireCollected(ReleaseForeignTarget(type));
+        for (int i = 0; i < handles.Length; i += 2)
+        {
+            CustomGCHandle.Free(handles[i]);
+            handles[i] = default;
+        }
+        context.Unload();
+        if (!CustomGCHandle.IsAlcBeingUnloaded(context))
+            throw new Exception("missing unload notification");
+        handles[0] = CustomGCHandle.AllocStrong(callback);
+        return new WeakReference(context);
+    }
+
+    public static void Main()
+    {
+        AlcReloadCfg.Configure(true);
+        for (int n = 0; n < 8; n++)
+        {
+            var handles = new GCHandle[64];
+            RequireCollected(ExerciseUnload(handles));
+            foreach (var handle in handles)
+            {
+                if (!handle.IsAllocated) continue;
+                if (handle.Target != null) throw new Exception("unloaded callback retained");
+                CustomGCHandle.Free(handle);
+            }
+        }
+        Console.WriteLine("BIND unload OK");
+    }
+}

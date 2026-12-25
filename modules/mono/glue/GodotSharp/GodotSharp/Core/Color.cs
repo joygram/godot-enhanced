@@ -561,18 +561,13 @@ namespace Godot
         /// <returns>A string for the HTML hexadecimal representation of this color.</returns>
         public readonly string ToHtml(bool includeAlpha = true)
         {
-            string txt = string.Empty;
-
-            txt += ToHex32(R);
-            txt += ToHex32(G);
-            txt += ToHex32(B);
-
+            Span<byte> rgba = stackalloc byte[4];
+            rgba[0] = ToHtmlByte(R);
+            rgba[1] = ToHtmlByte(G);
+            rgba[2] = ToHtmlByte(B);
             if (includeAlpha)
-            {
-                txt += ToHex32(A);
-            }
-
-            return txt;
+                rgba[3] = ToHtmlByte(A);
+            return Convert.ToHexStringLower(rgba[..(includeAlpha ? 4 : 3)]);
         }
 
         /// <summary>
@@ -1017,11 +1012,8 @@ namespace Godot
             }
         }
 
-        private static string ToHex32(float val)
-        {
-            byte b = (byte)Mathf.RoundToInt(Mathf.Clamp(val * 255, 0, 255));
-            return b.HexEncode();
-        }
+        private static byte ToHtmlByte(float val)
+            => (byte)Mathf.RoundToInt(Mathf.Clamp(val * 255, 0, 255));
 
         /// <summary>
         /// Returns <see langword="true"/> if <paramref name="color"/> is a valid HTML hexadecimal

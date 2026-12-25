@@ -198,7 +198,8 @@ namespace Godot
                 return;
             }
 
-            var sb = new StringBuilder();
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
 
             if (methodBase is MethodInfo methodInfo)
             {

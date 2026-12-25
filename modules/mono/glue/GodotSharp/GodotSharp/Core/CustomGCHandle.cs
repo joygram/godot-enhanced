@@ -1,7 +1,7 @@
 #nullable enable
 
 using System;
-using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
@@ -19,59 +19,89 @@ namespace Godot;
 /// </summary>
 public static class CustomGCHandle
 {
-    // ConditionalWeakTable uses DependentHandle, so it stores weak references.
-    // Having the assembly load context as key won't prevent it from unloading.
-    private static ConditionalWeakTable<AssemblyLoadContext, object?> _alcsBeingUnloaded = new();
+    private sealed class ContextHandles
+    {
+        internal bool Unloading;
+        internal readonly Dictionary<GCHandle, object> Values = new();
+    }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    public static bool IsAlcBeingUnloaded(AssemblyLoadContext alc) => _alcsBeingUnloaded.TryGetValue(alc, out _);
+    // Handle ownership is decided at allocation. The target's CLR type can belong
+    // to another assembly (e.g. Action, an awaiter, or an explicit valueType).
+    private static readonly ConditionalWeakTable<AssemblyLoadContext, ContextHandles> Contexts = new();
+    private static readonly Dictionary<GCHandle, ContextHandles> Owners = new();
 
-    private static ConcurrentDictionary<
-        AssemblyLoadContext,
-        ConcurrentDictionary<GCHandle, object>
-    > _strongReferencesByAlc = new();
+    private static ContextHandles GetOrRegister(AssemblyLoadContext alc)
+    {
+        // Caller holds Owners. Concurrent GetOrAdd factories may subscribe multiple times.
+        if (!Contexts.TryGetValue(alc, out var state))
+        {
+            state = new ContextHandles();
+            Contexts.Add(alc, state);
+            alc.Unloading += OnAlcUnloading;
+        }
+        return state;
+    }
 
-    [MethodImpl(MethodImplOptions.NoInlining)]
+    internal static void Track(AssemblyLoadContext alc)
+    {
+        lock (Owners)
+            GetOrRegister(alc);
+    }
+
+    public static bool IsAlcBeingUnloaded(AssemblyLoadContext alc)
+    {
+        lock (Owners)
+            return Contexts.TryGetValue(alc, out var state) && state.Unloading;
+    }
+
     private static void OnAlcUnloading(AssemblyLoadContext alc)
     {
-        _alcsBeingUnloaded.Add(alc, null);
-
-        if (_strongReferencesByAlc.TryRemove(alc, out var strongReferences))
+        lock (Owners)
         {
-            strongReferences.Clear();
+            if (!Contexts.TryGetValue(alc, out var state) || state.Unloading)
+                return;
+
+            state.Unloading = true;
+            foreach (var handle in state.Values.Keys)
+                Owners.Remove(handle);
+            state.Values.Clear();
+            // Native owners still hold the weak tokens and release them exactly once.
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static GCHandle AllocStrong(object value)
-        => AllocStrong(value, value.GetType());
+    {
+        if (AlcReloadCfg.IsAlcReloadingEnabled && value is Delegate callback)
+        {
+            foreach (var entry in Delegate.EnumerateInvocationList(callback))
+            {
+                if (entry.Target is object target && target.GetType().Assembly.IsCollectible)
+                    return AllocStrong(value, target.GetType());
+                if (entry.Method.DeclaringType is Type type && type.Assembly.IsCollectible)
+                    return AllocStrong(value, type);
+            }
+        }
+        return AllocStrong(value, value.GetType());
+    }
 
     public static GCHandle AllocStrong(object value, Type valueType)
     {
-        if (AlcReloadCfg.IsAlcReloadingEnabled)
+        if (!AlcReloadCfg.IsAlcReloadingEnabled ||
+            AssemblyLoadContext.GetLoadContext(valueType.Assembly) is not { IsCollectible: true } alc)
+            return GCHandle.Alloc(value, GCHandleType.Normal);
+
+        lock (Owners)
         {
-            var alc = AssemblyLoadContext.GetLoadContext(valueType.Assembly);
-
-            if (alc != null)
+            var state = GetOrRegister(alc);
+            var handle = GCHandle.Alloc(value, GCHandleType.Weak);
+            if (!state.Unloading)
             {
-                var weakHandle = GCHandle.Alloc(value, GCHandleType.Weak);
-
-                if (!IsAlcBeingUnloaded(alc))
-                {
-                    var strongReferences = _strongReferencesByAlc.GetOrAdd(alc,
-                        static alc =>
-                        {
-                            alc.Unloading += OnAlcUnloading;
-                            return new();
-                        });
-                    strongReferences.TryAdd(weakHandle, value);
-                }
-
-                return weakHandle;
+                state.Values.Add(handle, value);
+                Owners.Add(handle, state);
             }
+            return handle;
         }
-
-        return GCHandle.Alloc(value, GCHandleType.Normal);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -81,14 +111,10 @@ public static class CustomGCHandle
     {
         if (AlcReloadCfg.IsAlcReloadingEnabled)
         {
-            var target = handle.Target;
-
-            if (target != null)
+            lock (Owners)
             {
-                var alc = AssemblyLoadContext.GetLoadContext(target.GetType().Assembly);
-
-                if (alc != null && _strongReferencesByAlc.TryGetValue(alc, out var strongReferences))
-                    _ = strongReferences.TryRemove(handle, out _);
+                if (Owners.Remove(handle, out var owner))
+                    owner.Values.Remove(handle);
             }
         }
 

@@ -69,7 +69,8 @@ namespace Godot.NativeInterop
         {
             var globalFrames = new List<StackInfoTuple>();
 
-            var excMsg = new StringBuilder();
+            using var lease = new StringBuilderLease();
+            var excMsg = lease.Builder;
 
             CollectExceptionInfo(e, globalFrames, excMsg);
 

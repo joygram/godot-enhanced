@@ -41,3 +41,21 @@ Start is navigation to first game marker. Idle maximum is measured over 60 frame
 For this serial workload, Mono single-threaded Release was fastest at 363 ms. CoreCLR 12 threaded Release allocated fewer managed bytes per batch (15.5 MB versus 21.5 MB for Mono threaded), yet took 1846 ms versus 403 ms and used more renderer memory. The threaded template permits shared memory. The game runs the two batches sequentially. CoreCLR single-threaded uses .NET 11 and threaded uses .NET 12 CI, so runtime version and threading effects cannot be isolated here.
 
 A desktop rerun after the ABI fix measured 30.9× typed dictionary throughput, 14.5× array concatenation and 4.8× managed callback throughput relative to 1.5. The packed copy took 1.889 ms versus 1.705 ms. No general game speedup is established.
+
+## Allocation and lifetime checks
+
+The follow-up Windows x64 run compared the aa58164687 assemblies with the updated assemblies on the same headless editor. These are managed allocations for one warmed pass, measured on the calling thread.
+
+| Operation | Calls | Before (bytes) | After (bytes) |
+|---|---:|---:|---:|
+| HexEncode, 128 bytes | 1,000 | 43,488,000 | 536,000 |
+| Color.ToHtml | 10,000 | 3,360,000 | 400,000 |
+| PadDecimals | 10,000 | 5,360,000 | 560,000 |
+| PadZeros | 10,000 | 4,960,000 | 560,000 |
+| Indent | 10,000 | 1,440,000 | 400,000 |
+
+Indent used less memory but took slightly longer in this sample. Each thread caches at most one StringBuilder with capacity up to 512 characters. Nested calls borrow separate buffers. The metadata bridge uses up to 2 KiB on the stack and rents larger aligned buffers, pinned only while building and passing metadata. Native handles and script instances retain their own lifetimes.
+
+The automated runtime check includes 96 additional exported properties, nested formatting, concurrent formatting and exception cleanup. A separate .NET process enables editor reload behavior and uses eight collectible assembly contexts with 64 parallel registrations each. It checks cross-assembly ownership, collectible reflection metadata, weak tokens surviving unload, late registration and GC collection. Forced collections are confined to tests. This does not simulate every editor reload or native callback race.
+
+The native OS tests cover shrinking and growing aligned buffers, size overflow and ownership on allocation failure. For native runs use a tests-enabled engine with the OS test filter. The earlier browser matrix covers aa58164687 only.

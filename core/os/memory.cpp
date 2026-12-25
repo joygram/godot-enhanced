@@ -45,7 +45,12 @@ static SafeNumeric<uint64_t> _max_mem_usage;
 #endif
 
 void *Memory::alloc_aligned_static(size_t p_bytes, size_t p_alignment) {
-	DEV_ASSERT(Math::is_power_of_2(p_alignment));
+	// The prefix stores the displacement in a uint32_t.
+	if (p_alignment == 0 || (p_alignment & (p_alignment - 1)) != 0 ||
+			p_alignment > UINT32_MAX - sizeof(uint32_t) + 1 ||
+			p_bytes > SIZE_MAX - (p_alignment - 1) - sizeof(uint32_t)) {
+		return nullptr;
+	}
 
 	void *p1, *p2;
 	if ((p1 = (void *)malloc(p_bytes + p_alignment - 1 + sizeof(uint32_t))) == nullptr) {
@@ -64,9 +69,10 @@ void *Memory::realloc_aligned_static(void *p_memory, size_t p_bytes, size_t p_pr
 	}
 
 	void *ret = alloc_aligned_static(p_bytes, p_alignment);
-	if (ret) {
-		memcpy(ret, p_memory, p_prev_bytes);
+	if (!ret) {
+		return nullptr;
 	}
+	memcpy(ret, p_memory, p_bytes < p_prev_bytes ? p_bytes : p_prev_bytes);
 	free_aligned_static(p_memory);
 	return ret;
 }
@@ -85,6 +91,10 @@ void *Memory::alloc_static(size_t p_bytes, bool p_pad_align) {
 #else
 	bool prepad = p_pad_align;
 #endif
+
+	if (prepad && p_bytes > SIZE_MAX - DATA_OFFSET) {
+		return nullptr;
+	}
 
 	void *mem;
 	if constexpr (p_ensure_zero) {
@@ -130,35 +140,32 @@ void *Memory::realloc_static(void *p_memory, size_t p_bytes, bool p_pad_align) {
 
 	if (prepad) {
 		mem -= DATA_OFFSET;
-		uint64_t *s = (uint64_t *)(mem + SIZE_OFFSET);
+		if (p_bytes > SIZE_MAX - DATA_OFFSET) {
+			return nullptr;
+		}
+		if (p_bytes == 0) {
+			free_static(p_memory, p_pad_align);
+			return nullptr;
+		}
 
+		[[maybe_unused]] const uint64_t old_size = *(uint64_t *)(mem + SIZE_OFFSET);
+		GodotProfileFree(mem);
+		uint8_t *resized = (uint8_t *)realloc(mem, p_bytes + DATA_OFFSET);
+		if (!resized) {
+			GodotProfileAlloc(mem, old_size + DATA_OFFSET);
+			return nullptr;
+		}
+		GodotProfileAlloc(resized, p_bytes + DATA_OFFSET);
+		*(uint64_t *)(resized + SIZE_OFFSET) = p_bytes;
 #ifdef DEBUG_ENABLED
-		if (p_bytes > *s) {
-			uint64_t new_mem_usage = _current_mem_usage.add(p_bytes - *s);
+		if (p_bytes > old_size) {
+			uint64_t new_mem_usage = _current_mem_usage.add(p_bytes - old_size);
 			_max_mem_usage.exchange_if_greater(new_mem_usage);
 		} else {
-			_current_mem_usage.sub(*s - p_bytes);
+			_current_mem_usage.sub(old_size - p_bytes);
 		}
 #endif
-
-		if (p_bytes == 0) {
-			GodotProfileFree(mem);
-			free(mem);
-			return nullptr;
-		} else {
-			*s = p_bytes;
-
-			GodotProfileFree(mem);
-			mem = (uint8_t *)realloc(mem, p_bytes + DATA_OFFSET);
-			ERR_FAIL_NULL_V(mem, nullptr);
-			GodotProfileAlloc(mem, p_bytes + DATA_OFFSET);
-
-			s = (uint64_t *)(mem + SIZE_OFFSET);
-
-			*s = p_bytes;
-
-			return mem + DATA_OFFSET;
-		}
+		return resized + DATA_OFFSET;
 	} else {
 		GodotProfileFree(mem);
 		mem = (uint8_t *)realloc(mem, p_bytes);

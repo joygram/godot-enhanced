@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Text;
 using Godot.NativeInterop;
 
 namespace Godot
@@ -136,7 +135,13 @@ namespace Godot
                 return "null";
             }
 
-            var sb = new StringBuilder();
+            if (parameters.Length == 0)
+                return string.Empty;
+            if (parameters.Length == 1)
+                return parameters[0]?.ToString() ?? "null";
+
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
             for (int i = 0; i < parameters.Length; i++)
             {
                 sb.Append(parameters[i]?.ToString() ?? "null");
@@ -151,7 +156,13 @@ namespace Godot
                 return "null";
             }
 
-            var sb = new StringBuilder();
+            if (parameters.Length == 0)
+                return string.Empty;
+            if (parameters.Length == 1)
+                return parameters[0]?.ToString() ?? "null";
+
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
             for (int i = 0; i < parameters.Length; i++)
             {
                 if (i != 0)

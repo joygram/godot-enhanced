@@ -34,14 +34,69 @@ public partial class NativeBindingProbe : SceneTree
     }
 #endif
 
+    private sealed class NestedText
+    {
+        public override string ToString() => "one\ntwo".Indent(">");
+    }
+
+    private sealed class ThrowingText
+    {
+        public override string ToString() => throw new FormatException();
+    }
+
     public NativeBindingProbe()
     {
         try
         {
 #if GE_FULL_AUDIT
             WebBindingAudit.Run();
+            var join = typeof(GD).GetMethod("AppendPrintParams",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
+                null, [typeof(char), typeof(object[])], null)!.CreateDelegate<Func<char, object[], string>>();
+            try
+            {
+                join(',', ["stale", new ThrowingText()]);
+                throw new Exception("missing format failure");
+            }
+            catch (FormatException) { }
+            if (join('/', ["first", new NestedText(), null!]) != "first/>one\n>two/null"
+                || join(',', []) != "" || join(',', [null!]) != "null"
+                || join(',', [new string('a', 4096), "b"]).Length != 4098
+                || join(',', ["fresh", "text"]) != "fresh,text")
+                throw new Exception("reentrant string buffer");
+            System.Threading.Tasks.Parallel.For(0, 64, i =>
+            {
+                string token = i.ToString();
+                if (join('/', [token, new NestedText(), token]) != token + "/>one\n>two/" + token)
+                    throw new Exception("thread-local string buffer");
+            });
 #endif
+            byte[] bytes = new byte[128];
+            for (int i = 0; i < bytes.Length; i++) bytes[i] = (byte)(255 - i);
+            var color = new Color(-1, 0.5f, 1.5f, 0.25f);
+            if (bytes.HexEncode() != Convert.ToHexStringLower(bytes) || Array.Empty<byte>().HexEncode() != ""
+                || color.ToHtml() != "0080ff40" || color.ToHtml(false) != "0080ff"
+                || "-1.2".PadZeros(4) != "-0001.2" || ".5".PadZeros(2) != ".5"
+                || "1.23".PadDecimals(1) != "1.2" || "1".PadDecimals(3) != "1.000"
+                || "1.".PadDecimals(-1) != "1" || "1.2".PadDecimals(3) != "1.200"
+                || "한글\n🍀".Indent(">") != ">한글\n>🍀" || "x".Indent("") != "x")
+                throw new Exception("string formatting");
+            Measure("hex128", 1000, () => bytes.HexEncode().Length, 256);
+            Measure("html", 10000, () => color.ToHtml().Length, 8);
+            Measure("decimals", 10000, () => "1".PadDecimals(12).Length, 14);
+            Measure("zeros", 10000, () => "-1.2".PadZeros(12).Length, 15);
+            Measure("indent", 10000, () => "abc\ndef".Indent(">").Length, 9);
             using var script = GD.Load<CSharpScript>("res://BindingTarget.cs");
+#if GE_FULL_AUDIT
+            var properties = script.GetScriptPropertyList();
+            using (var lastName = new StringName("Extra95"))
+            using (var lastValue = script.GetPropertyDefaultValue(lastName))
+            {
+                GD.Print($"BIND metadata {properties.Count} {lastValue.AsInt32()}");
+                if (properties.Count < 97 || lastValue.AsInt32() != 95)
+                    throw new Exception("pooled metadata");
+            }
+#endif
             using var staticName = new StringName(nameof(BindingTarget.StaticAdd));
             using var sumName = new StringName(nameof(BindingTarget.Sum));
             Variant[] two = [19, 23];

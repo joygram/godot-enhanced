@@ -264,17 +264,20 @@ VkAllocationCallbacks *RenderingContextDriverVulkan::get_allocation_callbacks(Vk
 			static constexpr size_t tracking_data_size = 32;
 			VkTrackedObjectType type = static_cast<VkTrackedObjectType>(*reinterpret_cast<VkTrackedObjectType *>(p_user_data));
 
-			driver_memory_total_memory.add(size);
-			driver_memory_total_alloc_count.increment();
-			driver_memory_tracker[type][allocation_scope].add(size);
-			driver_memory_allocation_count[type][allocation_scope].increment();
-
 			alignment = MAX(alignment, tracking_data_size);
+			if (size > SIZE_MAX - alignment) {
+				return nullptr;
+			}
 
 			uint8_t *ret = reinterpret_cast<uint8_t *>(Memory::alloc_aligned_static(size + alignment, alignment));
 			if (ret == nullptr) {
 				return nullptr;
 			}
+
+			driver_memory_total_memory.add(size);
+			driver_memory_total_alloc_count.increment();
+			driver_memory_tracker[type][allocation_scope].add(size);
+			driver_memory_allocation_count[type][allocation_scope].increment();
 
 			// Track allocation
 			TrackedMemHeader *header = reinterpret_cast<TrackedMemHeader *>(ret);
@@ -305,18 +308,21 @@ VkAllocationCallbacks *RenderingContextDriverVulkan::get_allocation_callbacks(Vk
 			// Retrieve allocation data
 			TrackedMemHeader *header = reinterpret_cast<TrackedMemHeader *>(mem - alignment);
 
-			// Update allocation size
-			driver_memory_total_memory.sub(header->size);
-			driver_memory_total_memory.add(size);
-			driver_memory_tracker[header->type][header->allocation_scope].sub(header->size);
-			driver_memory_tracker[header->type][header->allocation_scope].add(size);
-
+			if (size > SIZE_MAX - alignment) {
+				return nullptr;
+			}
 			uint8_t *ret = reinterpret_cast<uint8_t *>(Memory::realloc_aligned_static(header, size + alignment, header->size + alignment, alignment));
 			if (ret == nullptr) {
 				return nullptr;
 			}
 			// Update tracker
 			header = reinterpret_cast<TrackedMemHeader *>(ret);
+			// Update allocation size
+			driver_memory_total_memory.sub(header->size);
+			driver_memory_total_memory.add(size);
+			driver_memory_tracker[header->type][header->allocation_scope].sub(header->size);
+			driver_memory_tracker[header->type][header->allocation_scope].add(size);
+
 			header->size = size;
 			return ret + alignment;
 		},

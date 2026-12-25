@@ -205,7 +205,8 @@ namespace Godot
         /// <returns>The string with the indentation removed.</returns>
         public static string Dedent(this string instance)
         {
-            var sb = new StringBuilder();
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
             string indent = "";
             bool hasIndent = false;
             bool hasText = false;
@@ -264,7 +265,9 @@ namespace Godot
         /// <returns>The escaped string.</returns>
         public static string CEscape(this string instance)
         {
-            var sb = new StringBuilder(instance);
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
+            sb.Append(instance);
 
             sb.Replace("\\", "\\\\");
             sb.Replace("\a", "\\a");
@@ -288,7 +291,9 @@ namespace Godot
         /// <returns>The unescaped string.</returns>
         public static string CUnescape(this string instance)
         {
-            var sb = new StringBuilder(instance);
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
+            sb.Append(instance);
 
             sb.Replace("\\a", "\a");
             sb.Replace("\\b", "\b");
@@ -667,31 +672,6 @@ namespace Godot
         /// </summary>
         /// <param name="b">The byte to encode.</param>
         /// <returns>The hexadecimal representation of this byte.</returns>
-        internal static string HexEncode(this byte b)
-        {
-            string ret = string.Empty;
-
-            for (int i = 0; i < 2; i++)
-            {
-                char c;
-                int lv = b & 0xF;
-
-                if (lv < 10)
-                {
-                    c = (char)('0' + lv);
-                }
-                else
-                {
-                    c = (char)('a' + lv - 10);
-                }
-
-                b >>= 4;
-                ret = c + ret;
-            }
-
-            return ret;
-        }
-
         /// <summary>
         /// Returns a hexadecimal representation of this byte array as a string.
         /// </summary>
@@ -699,14 +679,7 @@ namespace Godot
         /// <returns>The hexadecimal representation of this byte array.</returns>
         public static string HexEncode(this byte[] bytes)
         {
-            string ret = string.Empty;
-
-            foreach (byte b in bytes)
-            {
-                ret += b.HexEncode();
-            }
-
-            return ret;
+            return Convert.ToHexStringLower(bytes);
         }
 
         /// <summary>
@@ -752,7 +725,8 @@ namespace Godot
         /// <returns>The string with indentation added.</returns>
         public static string Indent(this string instance, string prefix)
         {
-            var sb = new StringBuilder();
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
             int lineStart = 0;
 
             for (int i = 0; i < instance.Length; i++)
@@ -1085,7 +1059,9 @@ namespace Godot
         /// <returns>The escaped string.</returns>
         public static string JSONEscape(this string instance)
         {
-            var sb = new StringBuilder(instance);
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
+            sb.Append(instance);
 
             sb.Replace("\\", "\\\\");
             sb.Replace("\b", "\\b");
@@ -1234,35 +1210,22 @@ namespace Godot
         /// <returns>The string padded with zeroes.</returns>
         public static string PadDecimals(this string instance, int digits)
         {
-            int c = instance.Find(".");
+            int point = instance.IndexOf('.');
+            if (digits <= 0)
+                return point < 0 ? instance : instance[..point];
 
-            if (c == -1)
+            if (point >= 0)
             {
-                if (digits <= 0)
-                    return instance;
-
-                instance += ".";
-                c = instance.Length - 1;
-            }
-            else
-            {
-                if (digits <= 0)
-                    return instance.Substring(0, c);
+                int length = checked(point + 1 + digits);
+                return instance.Length >= length ? instance[..length] : instance.PadRight(length, '0');
             }
 
-            if (instance.Length - (c + 1) > digits)
+            return string.Create(checked(instance.Length + 1 + digits), instance, static (dest, text) =>
             {
-                instance = instance.Substring(0, c + digits + 1);
-            }
-            else
-            {
-                while (instance.Length - (c + 1) < digits)
-                {
-                    instance += "0";
-                }
-            }
-
-            return instance;
+                text.AsSpan().CopyTo(dest);
+                dest[text.Length] = '.';
+                dest[(text.Length + 1)..].Fill('0');
+            });
         }
 
         /// <summary>
@@ -1294,13 +1257,16 @@ namespace Godot
             if (begin >= end)
                 return s;
 
-            while (end - begin < digits)
-            {
-                s = s.Insert(begin, "0");
-                end++;
-            }
+            if (digits <= end - begin)
+                return s;
 
-            return s;
+            int zeros = digits - (end - begin);
+            return string.Create(checked(s.Length + zeros), (s, begin, zeros), static (dest, state) =>
+            {
+                state.s.AsSpan(0, state.begin).CopyTo(dest);
+                dest.Slice(state.begin, state.zeros).Fill('0');
+                state.s.AsSpan(state.begin).CopyTo(dest[(state.begin + state.zeros)..]);
+            });
         }
 
         /// <summary>
@@ -1590,7 +1556,8 @@ namespace Godot
         /// <returns>The string stripped of any escape characters.</returns>
         public static string StripEscapes(this string instance)
         {
-            var sb = new StringBuilder();
+            using var lease = new StringBuilderLease();
+            var sb = lease.Builder;
             for (int i = 0; i < instance.Length; i++)
             {
                 // Escape characters on first page of the ASCII table, before 32 (Space).

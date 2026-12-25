@@ -16,15 +16,21 @@ namespace Godot.Bridge
     // TODO: Make class internal once we replace LookupScriptsInAssembly (the only public member) with source generators
     public static partial class ScriptManagerBridge
     {
-        private static ConcurrentDictionary<AssemblyLoadContext, ConcurrentDictionary<Type, byte>>
-            _alcData = new();
+        // Keep aligned scratch space bounded by bytes, including in nested callbacks.
+        private const int MetadataStackWords = 2048 / sizeof(long);
+
+        private static readonly ConditionalWeakTable<AssemblyLoadContext, HashSet<Type>> _alcData = new();
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void OnAlcUnloading(AssemblyLoadContext alc)
         {
-            if (_alcData.TryRemove(alc, out var typesInAlc))
+            _scriptTypeBiMap.ReadWriteLock.EnterWriteLock();
+            try
             {
-                foreach (var type in typesInAlc.Keys)
+                if (!_alcData.TryGetValue(alc, out var typesInAlc))
+                    return;
+                _alcData.Remove(alc);
+                foreach (var type in typesInAlc)
                 {
                     if (_scriptTypeBiMap.RemoveByScriptType(type, out IntPtr scriptPtr) &&
                         (!_pathTypeBiMap.TryGetScriptPath(type, out string? scriptPath) ||
@@ -38,33 +44,33 @@ namespace Godot.Bridge
                     _pathTypeBiMap.RemoveByScriptType(type);
                 }
             }
+            finally
+            {
+                _scriptTypeBiMap.ReadWriteLock.ExitWriteLock();
+            }
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
         private static void AddTypeForAlcReloading(Type type)
         {
-            var alc = AssemblyLoadContext.GetLoadContext(type.Assembly);
-            if (alc == null)
+            if (!AlcReloadCfg.IsAlcReloadingEnabled ||
+                AssemblyLoadContext.GetLoadContext(type.Assembly) is not { IsCollectible: true } alc)
                 return;
-
-            var typesInAlc = _alcData.GetOrAdd(alc,
-                static alc =>
-                {
-                    alc.Unloading += OnAlcUnloading;
-                    return new();
-                });
-            typesInAlc.TryAdd(type, 0);
+            TrackAlcForUnloading(alc);
+            if (!_alcData.TryGetValue(alc, out var types) || CustomGCHandle.IsAlcBeingUnloaded(alc))
+                throw new InvalidOperationException("Cannot register a script while its assembly is unloading.");
+            types.Add(type);
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
         public static void TrackAlcForUnloading(AssemblyLoadContext alc)
         {
-            _ = _alcData.GetOrAdd(alc,
-                static alc =>
-                {
-                    alc.Unloading += OnAlcUnloading;
-                    return new();
-                });
+            lock (_alcData)
+            {
+                if (_alcData.TryGetValue(alc, out _) || CustomGCHandle.IsAlcBeingUnloaded(alc))
+                    return;
+                CustomGCHandle.Track(alc);
+                _alcData.Add(alc, new HashSet<Type>());
+                alc.Unloading += OnAlcUnloading;
+            }
         }
 
         private static ScriptTypeBiMap _scriptTypeBiMap = new();
@@ -321,11 +327,14 @@ namespace Godot.Bridge
                 if (type.GetCustomAttributes(typeof(ScriptPathAttribute), inherit: false) is not [ScriptPathAttribute scriptPathAttr, ..])
                     return;
 
-                _pathTypeBiMap.Add(scriptPathAttr.Path, type);
-
-                if (AlcReloadCfg.IsAlcReloadingEnabled)
+                _scriptTypeBiMap.ReadWriteLock.EnterWriteLock();
+                try
                 {
-                    AddTypeForAlcReloading(type);
+                    _pathTypeBiMap.Add(scriptPathAttr.Path, type);
+                }
+                finally
+                {
+                    _scriptTypeBiMap.ReadWriteLock.ExitWriteLock();
                 }
             }
 
@@ -1150,59 +1159,54 @@ namespace Godot.Bridge
 
                 int length = properties.Count;
 
-                // There's no recursion here, so it's ok to go with a big enough number for most cases
-                // StackMaxSize = StackMaxLength * sizeof(godotsharp_property_info)
-                const int StackMaxLength = 32;
-                bool useStack = length <= StackMaxLength;
-                // Borrow handles, not pointers into movable managed StringName objects.
                 int stride = sizeof(godotsharp_property_info) + sizeof(godot_string_name);
-                byte* storage = stackalloc byte[useStack ? length * stride : 0];
-                if (!useStack)
-                    storage = (byte*)NativeMemory.Alloc((nuint)length, (nuint)stride);
-                var interopProperties = (godotsharp_property_info*)storage;
-                var names = (godot_string_name*)(interopProperties + length);
-                int initialized = 0;
-                try
+                int words = checked((length * stride + sizeof(long) - 1) / sizeof(long));
+                using var scratch = new NativeCallBuffer<long>(words, MetadataStackWords);
+                Span<long> buffer = words <= MetadataStackWords ? stackalloc long[words] : scratch.Span;
+                fixed (long* storage = buffer)
                 {
-                    for (int i = 0; i < length; i++)
+                    var interopProperties = (godotsharp_property_info*)storage;
+                    var names = (godot_string_name*)(interopProperties + length);
+                    int initialized = 0;
+                    try
                     {
-                        var property = properties[i];
-                        if (property.ClassName != null)
-                            names[i] = (godot_string_name)property.ClassName.NativeValue;
-
-                        godotsharp_property_info interopProperty = new()
+                        for (int i = 0; i < length; i++)
                         {
-                            Type = (int)property.Type,
-                            Name = (godot_string_name)property.Name.NativeValue, // Not owned
-                            Hint = (int)property.Hint,
-                            HintString = Marshaling.ConvertStringToNative(property.HintString),
-                            Usage = (int)property.Usage,
-                            ClassName = property.ClassName is not null
-                                ? &names[i] // Not owned
-                                : null,
-                            Exported = property.Exported.ToGodotBool(),
-                        };
+                            var property = properties[i];
+                            if (property.ClassName != null)
+                                names[i] = (godot_string_name)property.ClassName.NativeValue;
 
-                        interopProperties[i] = interopProperty;
-                        initialized++;
+                            godotsharp_property_info interopProperty = new()
+                            {
+                                Type = (int)property.Type,
+                                Name = (godot_string_name)property.Name.NativeValue, // Not owned
+                                Hint = (int)property.Hint,
+                                HintString = Marshaling.ConvertStringToNative(property.HintString),
+                                Usage = (int)property.Usage,
+                                ClassName = property.ClassName is not null
+                                    ? &names[i] // Not owned
+                                    : null,
+                                Exported = property.Exported.ToGodotBool(),
+                            };
+
+                            interopProperties[i] = interopProperty;
+                            initialized++;
+                        }
+
+                        using godot_string currentClassName =
+                            Marshaling.ConvertStringToNative(ReflectionUtils.ConstructTypeName(type));
+
+                        addPropInfoFunc(scriptPtr, &currentClassName, interopProperties, length);
+
+                        // We're borrowing the native value of the StringName entries.
+                        // The dictionary needs to be kept alive until `addPropInfoFunc` returns.
+                        GC.KeepAlive(properties);
                     }
-
-                    using godot_string currentClassName =
-                        Marshaling.ConvertStringToNative(ReflectionUtils.ConstructTypeName(type));
-
-                    addPropInfoFunc(scriptPtr, &currentClassName, interopProperties, length);
-
-                    // We're borrowing the native value of the StringName entries.
-                    // The dictionary needs to be kept alive until `addPropInfoFunc` returns.
-                    GC.KeepAlive(properties);
-                }
-                finally
-                {
-                    for (int i = 0; i < initialized; i++)
-                        interopProperties[i].Dispose();
-
-                    if (!useStack)
-                        NativeMemory.Free(interopProperties);
+                    finally
+                    {
+                        for (int i = 0; i < initialized; i++)
+                            interopProperties[i].Dispose();
+                    }
                 }
             }
             catch (Exception e)
@@ -1339,28 +1343,12 @@ namespace Godot.Bridge
 
                 int length = defaultValues.Count;
 
-                // There's no recursion here, so it's ok to go with a big enough number for most cases
-                // StackMaxSize = StackMaxLength * sizeof(godotsharp_property_def_val_pair)
-                const int StackMaxLength = 32;
-                bool useStack = length < StackMaxLength;
-
-                godotsharp_property_def_val_pair* interopDefaultValues;
-
-                if (useStack)
+                int words = checked((length * sizeof(godotsharp_property_def_val_pair) + sizeof(long) - 1) / sizeof(long));
+                using var scratch = new NativeCallBuffer<long>(words, MetadataStackWords);
+                Span<long> buffer = words <= MetadataStackWords ? stackalloc long[words] : scratch.Span;
+                fixed (long* storage = buffer)
                 {
-                    // Weird limitation, hence the need for aux:
-                    // "In the case of pointer types, you can use a stackalloc expression only in a local variable declaration to initialize the variable."
-                    var aux = stackalloc godotsharp_property_def_val_pair[StackMaxLength];
-                    interopDefaultValues = aux;
-                }
-                else
-                {
-                    interopDefaultValues = ((godotsharp_property_def_val_pair*)NativeMemory.Alloc(
-                        (nuint)length, (nuint)sizeof(godotsharp_property_def_val_pair)))!;
-                }
-
-                try
-                {
+                    var interopDefaultValues = (godotsharp_property_def_val_pair*)storage;
                     int i = 0;
                     foreach (var defaultValuePair in defaultValues)
                     {
@@ -1380,11 +1368,6 @@ namespace Godot.Bridge
                     // We're borrowing the native value of the StringName and Variant entries.
                     // The dictionary needs to be kept alive until `addDefValFunc` returns.
                     GC.KeepAlive(defaultValues);
-                }
-                finally
-                {
-                    if (!useStack)
-                        NativeMemory.Free(interopDefaultValues);
                 }
             }
             catch (Exception e)

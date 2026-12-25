@@ -76,7 +76,8 @@ internal class ReflectionUtils
             return GetSimpleTypeName(type);
         }
 
-        var typeNameBuilder = new StringBuilder();
+        using var lease = new StringBuilderLease();
+        var typeNameBuilder = lease.Builder;
         AppendType(typeNameBuilder, type);
         return typeNameBuilder.ToString();
 
