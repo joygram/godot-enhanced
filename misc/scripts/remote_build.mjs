@@ -21,6 +21,11 @@ if (existsSync(envFile)) for (const line of readFileSync(envFile, "utf8").split(
 	const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
 	if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, "$2");
 }
+if (host === "--pair") {
+	const { pairLinux } = await import("./pair_agent.mjs");
+	await pairLinux(envFile, rest[0], rest[1], process.env.BUILD_AGENT_PORT);
+	process.exit(process.exitCode ?? 0);
+}
 const key = host?.toUpperCase().replace(/[^A-Z0-9]/g, "_");
 const agentsFile = join(homedir(), ".config", "godot-enhanced", "agents.json");
 const agents = existsSync(agentsFile) ? JSON.parse(readFileSync(agentsFile, "utf8")) : {};
