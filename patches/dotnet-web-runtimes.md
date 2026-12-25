@@ -311,3 +311,30 @@ Windows Chromium 159, GE 웹 Release MT에서 각 구성마다 브라우저를 �
 | Mono 11 | 튜플 | 375 | 17.13 | 16.5 |
 
 72회 모두 회당 15,000스텝과 500승을 확인했다. 기존 문자열 키로 첫 회와 마지막 회의 중앙값은 CoreCLR 1962→1882ms, Mono 448→381ms였다. 튜플 키로 할당량은 감소했지만 시간 차이는 실행 간 변동 범위에 있다. 이 실험으로 제네릭 전반의 비용이나 GC 정지 시간을 추정할 수 없다. 실제 전투 장면의 프레임 시간과도 별개다.
+
+## 엔진을 제외한 브라우저 런타임 비교
+
+Windows Chromium 159에서 각 팩의 dotnet.js와 dotnet.native.wasm으로 같은 Probe.dll을 직접 실행했다. GE, 게임, 렌더링, DB는 포함하지 않았다. SDK 11.0.100의 Roslyn으로 net11.0 참조 어셈블리를 사용해 최적화를 켰다. DLL의 SHA-256은 `0aa7087f602aad1d71dc391ef90448f7f3de8130d8fc0e61c8b9f661a1b555c3`이다.
+
+아래 값은 루프를 포함한 반복당 ns다. ST와 MT는 런타임 팩의 스레드 지원 구성이며 각 루프는 직렬이다. 항목별로 2만 회 예열 후 15만 회씩 5번 측정한 중앙값을 구하고 새 브라우저 3개의 중앙값을 취했다. Mono MT의 traces 끔 열은 Jiterpreter의 enableTraces가 0인 대조군이다. 기본 MT에서는 1이었고 enableInterpEntry와 enableJitCall은 두 구성 모두 0이었다.
+
+| 연산 | Mono 11 ST | CoreCLR 11 ST | Mono 11 MT | Mono 11 MT traces 끔 | CoreCLR 12 CI MT |
+|---|---:|---:|---:|---:|---:|
+| 인덱스 누적 루프 | 11.9 | 36.0 | 3.6 | 3.6 | 42.5 |
+| int 반환 | 19.6 | 53.1 | 8.8 | 8.6 | 58.5 |
+| T 반환 (int) | 19.8 | 52.7 | 8.8 | 8.7 | 59.7 |
+| string 반환 후 Length | 32.0 | 82.3 | 13.0 | 12.9 | 85.7 |
+| T 반환 후 Length (string) | 32.5 | 87.0 | 12.8 | 13.0 | 85.8 |
+| typeof(T) 반환 후 string 타입 비교 | 32.5 | 468.7 | 14.2 | 16.8 | 147.5 |
+| 구체 클래스 호출 | 31.6 | 64.1 | 12.6 | 11.9 | 68.2 |
+| 인터페이스 호출 | 29.2 | 67.1 | 15.3 | 15.1 | 71.8 |
+| string.Equals ordinal | 12.2 | 1623.6 | 12.9 | 62.7 | 1542.5 |
+| string.GetHashCode | 230.6 | 4142.4 | 72.4 | 73.6 | 4106.3 |
+| Dictionary 정수 키 | 61.4 | 710.9 | 40.2 | 46.2 | 701.2 |
+| Dictionary 문자열 키 | 190.7 | 4682.5 | 109.9 | 168.7 | 4567.2 |
+| EqualityComparer&lt;string&gt;.Default.Equals | 47.2 | 1820.7 | 35.5 | 69.6 | 1702.9 |
+| byte[32] 생성 후 Length | 14.3 | 47.4 | 15.5 | 15.2 | 47.1 |
+
+입력은 i & 255로 순환했다. 문자열은 battle_enemy_000부터 battle_enemy_255까지 16자이며 비교와 조회에는 내용이 같은 별도 객체를 썼다. 조회는 모두 성공한다. 반환 메서드와 호출 비교 대상에는 NoInlining을 지정했다. 배열 생성 외 측정 구간의 현재 스레드 관리 할당량은 모두 0이었다. 문자열 해시 단독 측정과 Dictionary 내부 해시 경로는 다를 수 있다.
+
+두 CoreCLR 팩에서 Vector128.IsHardwareAccelerated는 false, 두 Mono 팩에서는 true였다. [실험 커밋의 인터프리터](https://github.com/dotnet/runtime/blob/9d0fe6aa2fc13c3ef7a13d2b2564629e00286e92/src/coreclr/interpreter/intrinsics.cpp#L87-L105)는 이 속성을 false로 처리한다. 이 비교는 SIMD의 기여도와 GE 호스트의 추가 비용을 분리하지 않는다. [런타임 팀의 성능 추적 이슈](https://github.com/dotnet/runtime/issues/122464)도 참고할 수 있다. 단순 제네릭 호출의 추가 비용은 작았고 문자열 연산에서 큰 차이가 재현됐다. 이 비율을 전투 전체나 데스크톱 JIT 성능에 적용할 수 없다.
