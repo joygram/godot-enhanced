@@ -45,3 +45,31 @@ CoreCLR 디버그도 필요하면 `INCLUDE_CORECLR_DEBUG=1`을 함께 설정한�
 
 CoreCLR 경로는 invariant globalization을 쓰며 진단 서버와 관리 Main 비동기 완료 처리는 지원하지 않는다.
 프로젝트별 네이티브 호출과 구조체 반환은 별도 검증이 필요하다. 이 선택은 DLL 역컴파일 방지 기능을 제공하지 않는다.
+
+## DeukBuilder로 조합별 검증
+
+같은 커밋을 사용한다. 각 명령은 Release와 Debug를 순서대로 요청한다.
+아래 별칭은 예시다. `dbuilder status --json`으로 확인하고 각 명령에 먼저 `--dry-run`을 붙여 대상을 검토한다.
+
+```sh
+dbuilder run web linux_w01
+dbuilder run web-single linux
+dbuilder run web-coreclr linux_w04
+```
+
+`web`은 Mono 멀티스레드, `web-single`은 Mono 단일 스레드, `web-coreclr`은 CoreCLR 단일 스레드다.
+`web-coreclr-threaded`는 지원 여부를 확인하는 용도다. .NET 11.0.100에서 이 조합은 거부된다.
+SDK에 WasmEnableThreads=true를 지정해도 CoreCLR 11.0.0의 Wasm은 공유 메모리를 선언하지 않는다.
+해당 팩의 libcoreclr_static.a는 공유 메모리 링크에 필요한 기능을 갖추지 않았다.
+
+원격 작업의 dotnet-template 검사 후 bin/remote 아래에서 커밋과 파일 이름을 대조한다.
+동일 프로젝트로 프리셋을 바꾸며 내보내고 브라우저에서 다음 항목을 확인한다.
+
+- 실행 중 WebAssembly.Memory.buffer가 멀티스레드에서만 SharedArrayBuffer인지 확인한다.
+- 같은 시드와 입력으로 직렬 결과를 기록하고 멀티스레드에서 C# Thread 두 개의 서로 다른 ID와 결과 일치를 확인한다.
+- 단일 스레드에서 Thread.Start가 거부되는 것은 예상 동작이다. 런타임 assertion이나 unreachable 오류는 별도로 실패 처리한다.
+- 메모리는 Wasm 버퍼 용량, GC.GetTotalMemory로 관측한 관리 힙, 렌더러 프로세스의 RSS를 따로 기록한다. 서로 겹치므로 합산하지 않는다.
+
+GodotTools는 mono-single, mono-threads, coreclr별로 publish 중간 파일을 분리한다.
+단일 스레드 Mono에서 트리밍 시 예약 작업의 콜백 토큰을 보존하도록 Godot.NET.Sdk가 System.Private.CoreLib을 유지한다.
+이 변경을 사용하려면 편집기 도구와 SDK 패키지를 함께 갱신한 후 게임을 다시 내보낸다.

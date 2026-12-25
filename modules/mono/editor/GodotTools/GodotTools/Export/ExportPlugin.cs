@@ -321,15 +321,15 @@ namespace GodotTools.Export
                     if (platform == OS.Platforms.Web)
                     {
                         extraProperties.Add(coreClr ? "UseMonoRuntime=false" : "UseMonoRuntime=true");
+                        // All three packs share a RID. Reusing linked DLLs across packs can silently disable threads.
+                        bool threaded = (bool)GetOption("variant/thread_support");
+                        string pack = coreClr ? "coreclr" : threaded ? "mono-threads" : "mono-single";
+                        string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, pack, buildConfig, runtimeIdentifier);
+                        extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
+                        extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
                         if (coreClr)
-                        {
-                            // A RID alone cannot distinguish the two browser runtime packs in incremental builds.
-                            string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, "coreclr", buildConfig, runtimeIdentifier);
-                            extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
-                            extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
                             extraProperties.AddRange(new[] { "WasmBuildNative=false", "WasmEnableWebcil=false", "RunAOTCompilation=false", "InvariantGlobalization=true" });
-                        }
-                        extraProperties.Add($"GodotWebThreads={((bool)GetOption("variant/thread_support") ? "true" : "false")}");
+                        extraProperties.Add($"GodotWebThreads={(threaded ? "true" : "false")}");
                     }
                     if (_protectWeb)
                     {
