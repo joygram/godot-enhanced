@@ -2040,11 +2040,23 @@ void CSharpInstance::notification(int p_notification, bool p_reversed) {
 }
 
 void CSharpInstance::_call_notification(int p_notification, bool p_reversed) const {
+	ERR_FAIL_COND(script.is_null());
+	const godotsharp::MethodTrampoline trampoline = script->notification_trampoline;
+	if (!trampoline.function_pointer && !script->should_fallback_to_legacy_trampolines) {
+		return;
+	}
+
 	Variant arg = p_notification;
 	const Variant *args[1] = { &arg };
 
 	Callable::CallError call_error;
-	_callp(SNAME("_notification"), args, 1, call_error);
+	if (trampoline.function_pointer) {
+		Variant ret;
+		GDMonoCache::managed_callbacks.CSharpInstanceBridge_CallViaTrampoline(
+				trampoline, gchandle.get_intptr(), args, 1, &call_error, &ret);
+	} else {
+		_callp(SNAME("_notification"), args, 1, call_error);
+	}
 }
 
 String CSharpInstance::to_string(bool *r_valid) {
@@ -2404,12 +2416,17 @@ void GD_CLR_STDCALL CSharpScript::_try_add_raise_signal_tramp(CSharpScript *p_sc
 void CSharpScript::update_script_class_info(Ref<CSharpScript> p_script) {
 	p_script->static_method_trampolines.clear();
 	p_script->method_trampolines.clear();
+	p_script->notification_trampoline = {};
 	p_script->property_trampolines.clear();
 	p_script->raise_signal_trampolines.clear();
 
 	GDMonoCache::managed_callbacks.ScriptManagerBridge_UpdateScriptTrampolines(
 			p_script.ptr(), &p_script->should_fallback_to_legacy_trampolines,
 			&_try_add_method_tramp, &_try_add_property_tramp, &_try_add_raise_signal_tramp);
+
+	if (const godotsharp::MethodTrampoline *notification = p_script->method_trampolines.getptr(MethodKey{ SNAME("_notification"), 1 })) {
+		p_script->notification_trampoline = *notification;
+	}
 
 	TypeInfo type_info;
 

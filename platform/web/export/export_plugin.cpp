@@ -73,8 +73,8 @@ Error EditorExportPlatformWeb::_extract_template(const String &p_template, const
 
 		String file = String::utf8(fname);
 
-		// Skip folders.
-		if (file.ends_with("/")) {
+		// The GE identity is only needed during template validation.
+		if (file.ends_with("/") || file == "godotEnhancedSharp.props") {
 			continue;
 		}
 
@@ -491,6 +491,12 @@ List<String> EditorExportPlatformWeb::get_binary_extensions(const Ref<EditorExpo
 
 Error EditorExportPlatformWeb::export_project(const Ref<EditorExportPreset> &p_preset, bool p_debug, const String &p_path, BitField<EditorExportPlatform::DebugFlags> p_flags, bool p_notify) {
 	ExportNotifier notifier(*this, p_preset, p_debug, p_path, p_flags, p_notify);
+	// A managed export can reject the template or assembly during _export_begin.
+	// Stop before save_pack overwrites the last playable build.
+	if (get_worst_message_type() == EXPORT_MESSAGE_ERROR) {
+		return ERR_CANT_CREATE;
+	}
+
 
 	const String custom_debug = p_preset->get("custom_template/debug");
 	const String custom_release = p_preset->get("custom_template/release");

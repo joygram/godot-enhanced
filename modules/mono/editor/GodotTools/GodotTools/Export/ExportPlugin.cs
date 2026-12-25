@@ -218,6 +218,7 @@ namespace GodotTools.Export
                 bool experimental = Path.GetFileName(template).Contains("coreclr12", StringComparison.OrdinalIgnoreCase);
                 if (coreClr && (bool)GetOption("variant/thread_support") != experimental)
                     throw new InvalidOperationException("Enable Thread Support only with the experimental coreclr12 template when using CoreCLR.");
+                VerifyEnhancedTemplate(template, isDebug, experimental ? "coreclr12" : coreClr ? "coreclr" : "mono");
                 if (experimental)
                 {
                     if ((int)GetOption("threads/emscripten_pool_size") <= 8)
@@ -656,6 +657,53 @@ namespace GodotTools.Export
 
                 AddAppleEmbeddedPlatformEmbeddedFramework(xcFrameworkPath);
             }
+        }
+
+        private void VerifyEnhancedTemplate(string template, bool isDebug, string runtime)
+        {
+            if (string.IsNullOrWhiteSpace(template))
+            {
+                string extensions = (bool)GetOption("variant/extensions_support") ? "_dlink" : "";
+                string threads = (bool)GetOption("variant/thread_support") ? "" : "_nothreads";
+                string mode = isDebug ? "debug" : "release";
+                var result = GetExportPlatform().FindExportTemplate($"web{extensions}{threads}_{mode}.zip");
+                template = (string)result["path"];
+            }
+
+            string identity = GeneratedGodotNupkgsVersions.EnhancedIdentity;
+            if (string.IsNullOrEmpty(template))
+                throw new InvalidOperationException($"Install the C# web template for {identity}.");
+
+            using var zip = System.IO.Compression.ZipFile.OpenRead(ProjectSettings.GlobalizePath(template.Trim()));
+            var entry = zip.GetEntry("godotEnhancedSharp.props");
+            if (entry != null && entry.Length <= 65536)
+            {
+                using var contents = entry.Open();
+                var props = System.Xml.Linq.XElement.Load(contents);
+                if ((string?)props.Element("PropertyGroup")?.Element("GodotEnhancedIdentity") == identity &&
+                    zip.GetEntry("godot.wasm") is { } wasm && HasRuntimeBanner(wasm, runtime))
+                    return;
+            }
+            throw new InvalidOperationException($"Web template {template} does not match {identity} ({runtime}). Install the matching godotEnhancedSharp template.");
+        }
+
+        // A renamed ZIP can still contain a callback table for the other runtime.
+        private static bool HasRuntimeBanner(System.IO.Compression.ZipArchiveEntry wasm, string runtime)
+        {
+            using var stream = wasm.Open();
+            byte[] marker = Encoding.ASCII.GetBytes($".{runtime}.enhanced-");
+            byte[] buffer = new byte[65536];
+            int carry = 0;
+            int read;
+            while ((read = stream.Read(buffer, carry, buffer.Length - carry)) > 0)
+            {
+                var chunk = buffer.AsSpan(0, carry + read);
+                if (chunk.IndexOf(marker) >= 0)
+                    return true;
+                carry = Math.Min(chunk.Length, marker.Length - 1);
+                chunk[^carry..].CopyTo(buffer);
+            }
+            return false;
         }
 
         // Validate the actual post-link assembly without loading game code in the editor.
