@@ -7,4 +7,5 @@ assert.deepEqual(affected("modules/mono/runtime/test.cs"), ["csharp"]);
 assert.deepEqual(affected("platform/web/export.js"), ["web", "csharp"]);
 for (const path of ["README.md", "misc/gdx/test/run.mjs", "ENHANCED_VERSION", "enhanced/gdx-ui-deuki.png"]) assert.deepEqual(affected(path), []);
 for (const path of ["scene/gui/control.cpp", "enhanced/modules/ui_surface/surface_frame.cpp", "unknown"]) assert.deepEqual(affected(path), ["editor", "web", "csharp"]);
+assert.deepEqual(affected("deuk-builder.json"), []);
 console.log("RELEASE_PLAN_OK");

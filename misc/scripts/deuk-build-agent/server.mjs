@@ -115,9 +115,10 @@ export function serve({ root = process.cwd(), build, watch = [] } = {}) {
 				const run = spawnSync(tool, argv.slice(1), { cwd: resolve(mirrorRoot, cwdRel), encoding: "utf8", maxBuffer: 512 * 1024 * 1024,
 					timeout: Number(process.env.BUILD_AGENT_EXEC_TIMEOUT || 3600) * 1000 });
 				// 실행 중 바뀐 파일만 돌려줌 (빌드 폴더 제외: 호출자는 결과 파일만 읽음)
-				const list = spawnSync("bash", ["-lc", `cd "${base}" && find . -type f -newer "${marker}" -not -path '*/build*/*' -print0 | tar --null -T - -czf - | base64 -w0`],
-					{ encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
+				const list = spawnSync("bash", ["-o", "pipefail", "-c", `find . -type f -newer "$1" -not -path '*/build*/*' -print0 | tar --null -T - -czf - | base64`, "changes", marker],
+					{ cwd: base, encoding: "utf8", maxBuffer: 1024 * 1024 * 1024 });
 				rmSync(marker, { force: true });
+				if (list.status !== 0) throw Error("Could not collect changed files");
 				res.setHeader("Content-Type", "application/json");
 				res.end(JSON.stringify({ code: run.error ? -1 : run.status, stdout: run.stdout ?? "", stderr: `${run.stderr ?? ""}${run.error ? String(run.error) : ""}`, changed: list.stdout.trim() }));
 			} catch (e) {

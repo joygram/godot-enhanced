@@ -1,6 +1,7 @@
 // 빌드 러너 대시보드 (로컬): 에이전트별 상태, 진행 단계, 실시간 로그, 작업 이력
-// 실행: deuk-agent dashboard  → http://127.0.0.1:8791
+// 실행: dbuilder dashboard  → http://127.0.0.1:8791
 // The dashboard and build dispatcher use the same registry. Never return credentials to the browser.
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { agentRegistry } from "./agent_registry.mjs";
 
@@ -26,7 +27,7 @@ async function state() {
 }
 
 const page = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>빌드 러너</title><style>
+<title>DeukBuilder</title><link rel="icon" type="image/png" href="/favicon.png"><style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1d2330;--mut:#6b7280;--line:#e5e7eb;--ok:#1a7f37;--bad:#cf222e;--run:#bf8700;--skip:#8c959f;--log:#0d1117;--logfg:#d1d7e0}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1117;--card:#161b22;--fg:#e6edf3;--mut:#8b949e;--line:#30363d;--log:#010409}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -44,7 +45,7 @@ tr.j{cursor:pointer}tr.j:hover{background:color-mix(in srgb,var(--fg) 5%,transpa
 .b{font-weight:600}.b.success{color:var(--ok)}.b.fail{color:var(--bad)}.b.running{color:var(--run)}.b.cancelled,.b.unknown{color:var(--skip)}
 button{font:inherit;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer;margin-left:auto}
 .warn{padding:8px 14px;font-size:12px;color:var(--run)}
-</style></head><body><header><h1>빌드 러너</h1><span class="mut" id="t"></span></header><main id="m"></main><script>
+</style></head><body><header><img src="/deuki.png" width="44" height="44" alt=""><h1>DeukBuilder</h1><span class="mut" id="t"></span></header><main id="m"></main><script>
 const sel={};const fmt=ms=>{if(ms==null)return"";const s=Math.round(ms/1000);return s<60?s+"초":Math.floor(s/60)+"분 "+(s%60)+"초"};
 const when=t=>t?new Date(t).toLocaleTimeString("ko-KR",{hour12:false}):"";const esc=s=>String(s??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
 const logs={};
@@ -68,6 +69,12 @@ load();setInterval(load,2000);
 createServer(async (req, res) => {
 	const url = new URL(req.url, "http://x");
 	try {
+		if (["/favicon.png", "/favicon.ico", "/deuki.png"].includes(url.pathname)) {
+			const size = url.pathname === "/deuki.png" ? 192 : 32;
+			const bytes = readFileSync(new URL("./deuki-" + size + ".png", import.meta.url));
+			res.writeHead(200, { "Content-Type": "image/png" }).end(bytes);
+			return;
+		}
 		if (url.pathname === "/") { res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(page); return; }
 		if (url.pathname === "/api/state") { res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(await state())); return; }
 		const a = loadAgents().find((x) => x.host === url.searchParams.get("host"));

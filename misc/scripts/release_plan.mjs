@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 export const products = { editor: "editor", web: "web-template", csharp: "dotnet-web" };
 
 export function affected(path) {
+	if (path === "deuk-builder.json") return [];
 	if (/^(?:misc\/gdx\/test\/|tests\/|doc\/|\.github\/|ENHANCED_VERSION$|(?:README|BUILDING|GDX|ENHANCED_HISTORY|PROJECT_RULE)\.md$|patches\/[^/]+\.md$|enhanced\/[^/]+\.png$)/.test(path)) return [];
 	if (["misc/scripts/build_editors.mjs", "misc/scripts/agent_tests/macos-universal.sh", "misc/scripts/zip_gdx.sh"].includes(path)) return ["editor"];
 	if (path.startsWith("misc/gdx/")) return ["editor"];

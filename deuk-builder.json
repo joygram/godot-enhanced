@@ -1,0 +1,13 @@
+{
+  "platform": "linux",
+  "arch": "x64",
+  "targets": {
+    "editors": [
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=linuxbsd", "arch=x86_64", "target=editor", "module_mono_enabled=yes", "accesskit=no", "debug_symbols=no", "--test", "dotnet-glue"]
+    ],
+    "web": [
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_release", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"],
+      ["node", "misc/scripts/remote_build.mjs", "{worker}", "--pin", "--commit", "{commit}", "--wait", "platform=web", "target=template_debug", "module_mono_enabled=yes", "module_sqlite_enabled=yes", "optimize=speed", "lto=thin", "ccflags=-DNDEBUG", "linkflags=-sMALLOC=mimalloc", "--test", "dotnet-template"]
+    ]
+  }
+}
