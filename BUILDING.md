@@ -2,6 +2,9 @@
 
 - 바로 설치(빌드 없이) = [설치 안내](README.md#install)
 - 이 문서 = 소스에서 엔진 빌드: 원클릭 명령, 수동 단계, 원리
+- C# 웹용 [Mono·CoreCLR 템플릿 빌드와 내보내기](patches/dotnet-web-runtimes.md)
+
+로컬 빌드와 게임 내보내기는 한 대의 컴퓨터에서 진행할 수 있습니다. 빌드 에이전트나 원격 서버를 설정할 필요가 없습니다.
 
 ## Enhanced 이력과 참조 엔진
 
@@ -141,18 +144,12 @@ Linux arm64:
 - C#: `npm run build:csharp && npm run install:local:csharp`
 - 로컬 설치 ↔ 릴리스 설치 = 같은 명령 `godot-enhanced`, 마지막 실행한 쪽이 연결됨
 
-### Godot 4.8 로컬 검증 및 원격 빌드 준비
+### Godot 4.8 로컬 검증
 
 1. `npm run local`로 편집기와 웹 템플릿 4종을 빌드합니다. `godot-enhanced --version`과 템플릿 폴더의 Enhanced 버전이 같아야 합니다. Git 해시가 없는 소스 빌드도 마지막 버전 숫자를 유지합니다.
 2. 로컬 편집기 경로를 `GDX_ENGINE`으로 지정하고 `node misc/gdx/test/run.mjs`로 데스크톱 명령을 검사합니다.
 3. 정적·dlink 각각 스레드 사용과 미사용으로 Web 내보내기를 실행합니다. 정적 빌드에서는 내장 SQLite로 DB를 열고 조회합니다. dlink에서는 브라우저가 `.side.wasm`을 정상적으로 불러오는지 확인합니다.
 4. 실제 게임의 진입과 저장 복원, 브라우저 부팅을 확인합니다. C# 편집기와 웹 키트는 별도 빌드입니다.
-5. 아래 명령으로 각 에이전트의 대기 상태를 확인합니다. 원격 작업에는 같은 검증 커밋을 지정하고, Linux x86_64·arm64와 macOS arm64·x86_64를 각각 빌드합니다. macOS는 두 결과를 합쳐 universal 앱을 만듭니다.
-
-```sh
-node misc/scripts/remote_build.mjs linux --status
-node misc/scripts/remote_build.mjs mac --status
-```
 
 ### Current versions (Godot 4.8.0)
 
@@ -179,14 +176,20 @@ node misc/scripts/remote_build.mjs mac --status
 | `web-template-<버전>` | 웹 템플릿 4종 | linux |
 | `dotnet-web-<버전>` | C# 웹 템플릿 4종 + 키트 3종 | linux, mac, 이 PC |
 
-### 원격 빌드 설정 (.env)
+### 공식 릴리스용 원격 빌드 (관리자 전용)
+
+여기부터는 GE 관리자가 여러 운영체제의 배포 파일을 준비할 때 사용하는 절차입니다.
+일반 사용자는 이 절을 건너뛰세요.
+
+아래 명령으로 각 에이전트의 대기 상태를 확인합니다. 원격 작업에는 같은 검증 커밋을 지정하고, Linux x86_64·arm64와 macOS arm64·x86_64를 각각 빌드합니다. macOS는 두 결과를 합쳐 universal 앱을 만듭니다.
+
+```sh
+node misc/scripts/remote_build.mjs linux --status
+node misc/scripts/remote_build.mjs mac --status
+```
 
 - 원격 빌드 = 빌드 에이전트(`misc/scripts/build_agent.mjs`)에 HTTP 로 요청, SSH 없음
-- [DeukBuilder 설치와 사용](https://github.com/joygram/deuk-builder/blob/main/README.ko.md) · 기존 원격 명령도 그대로 지원합니다.
-- `dbuilder run editors linux_a`로 각 Linux x64 워커에 같은 커밋의 편집기와 C# 바인딩을 준비하세요. 실제 별칭은 `dbuilder list`에서 확인하세요.
-- `dbuilder run web linux_a linux_b --dry-run`으로 배정을 확인한 뒤 `--dry-run`을 빼면 두 웹 템플릿을 분산 빌드합니다. 결과는 `bin/remote/<별칭>/`에서 확인하세요. 이 명령은 릴리스를 게시하지 않습니다.
-- 공용 머신 목록은 `~/.config/deuk-build-agent/agents.json`에 보관합니다. 주소와 토큰은 커밋하지 마세요.
-- 기존 .env는 `dbuilder import-env .env`로 처음 한 번 가져옵니다. 새 머신은 `dbuilder pair linux_NAME HOSTNAME`으로 등록합니다. 아래는 이전 설정 형식입니다.
+- 관리자는 등록된 에이전트의 주소와 토큰을 로컬에만 보관합니다. 아래는 환경 변수 설정 예시입니다.
 
 ```ini
 BUILD_AGENT_LINUX_HOST=<linux 에이전트 주소>
@@ -197,7 +200,7 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 ```
 
 - 키 = `BUILD_AGENT_<별칭>_HOST`·`_TOKEN`. 별칭 `linux`·`mac` = 릴리스 스크립트가 씀
-- 예비 머신: `BUILD_AGENT_<별칭>_<이름>_HOST`, `_TOKEN` (예: `BUILD_AGENT_LINUX_W01_HOST`). 본체가 바쁘거나 꺼져 있으면 예비를 이름순으로 씀. 직접 지정 = `remote_build.mjs linux_w01 …`
+- 예비 머신: `BUILD_AGENT_<별칭>_<이름>_HOST`, `_TOKEN` (예: `BUILD_AGENT_LINUX_SECONDARY_HOST`). 본체가 바쁘거나 꺼져 있으면 예비를 이름순으로 씀. 직접 지정 = `remote_build.mjs linux_secondary …`
 - C# 릴리스는 대기 중인 Linux 머신에 템플릿을 분산하고 각 머신에서 편집기와 glue를 준비합니다.
 - 우선순위: 환경 변수 → `BUILD_AGENTS_FILE` 또는 공용 머신 목록 → `.env` → `~/.config/godot-enhanced/agents.json`
 - 토큰 = 에이전트 쪽 `~/.config/godot-enhanced/agent.env` 의 `BUILD_AGENT_TOKEN`
@@ -207,5 +210,3 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 - 에이전트 주소가 Tailscale 이면 Tailscale 도 시스템 데몬으로 떠야 로그인 없이 닿음
 - GitHub 공용 러너 사용 안 함. 맥 에이전트 불통 시 = 켠 뒤 `npm run release -- <종류>` 재실행 (빠진 맥 자산만 빌드)
 - 릴리스 노트·로그에 주소 안 남김 (노트 = "Built on a build agent")
-
-C# 웹용 [Mono·CoreCLR 템플릿 빌드와 내보내기](patches/dotnet-web-runtimes.md)

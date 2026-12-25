@@ -4,22 +4,25 @@
 CoreCLR은 .NET 11의 단일 스레드 브라우저 런타임을 정적으로 연결하는 실험 기능이다.
 두 템플릿은 각각 완전한 엔진이며 게임 하나에는 한 런타임만 들어간다.
 
-## 빌드
+이미 편집기와 해당 버전의 웹 템플릿을 설치했다면 [게임 내보내기](#게임-내보내기)로 이동한다.
+
+## 로컬에서 템플릿 빌드
 
 [빌드 환경](../BUILDING.md)에서 C# 편집기와 웹 도구를 준비한다. .NET 11 SDK,
 wasm-tools 워크로드와 활성화된 Emscripten 환경이 필요하다. 검증 조합은 .NET 11.0.100과 Emscripten 7.0.0이다.
-편집기의 GodotTools도 같은 소스로 다시 빌드한다. 저장소 루트에서 실행한다.
+편집기의 GodotTools도 같은 소스로 다시 빌드한다. 저장소 루트에서 워크로드를 설치한 뒤 필요한 구성의 SCons 명령 하나를 선택한다.
 
 ```sh
 dotnet workload install wasm-tools
 python -m SCons platform=web target=template_release module_mono_enabled=yes dotnet_web_runtime=mono threads=yes dlink_enabled=no
+python -m SCons platform=web target=template_release module_mono_enabled=yes dotnet_web_runtime=mono threads=no dlink_enabled=no
 python -m SCons platform=web target=template_release module_mono_enabled=yes dotnet_web_runtime=coreclr threads=no dlink_enabled=no
 ```
 
 공통 중간 산출물을 사용하므로 한 작업 폴더에서는 순서대로 빌드한다.
-별도 머신에서는 같은 커밋으로 나누어 빌드할 수 있다. SQLite가 필요하면 양쪽에
+별도 머신에서는 같은 커밋으로 나누어 빌드할 수 있다. SQLite가 필요하면 선택한 명령에
 `module_sqlite_enabled=yes`를 추가한다. 디버그가 필요할 때 해당 명령의 target만
-`template_debug`로 바꾼다. C# 모듈 이름은 두 경우 모두 mono다.
+`template_debug`로 바꾼다. C# 모듈 이름은 모든 구성에서 mono다.
 
 | 런타임 | bin 산출물 | 키트 파일 |
 |---|---|---|
@@ -27,12 +30,15 @@ python -m SCons platform=web target=template_release module_mono_enabled=yes dot
 | Mono 단일 스레드 | godot.web.template_release.wasm32.nothreads.mono.zip | web_nothreads_release.zip |
 | CoreCLR | godot.web.template_release.wasm32.nothreads.coreclr.zip | web_coreclr_nothreads_release.zip |
 
-## 패키지와 내보내기
+## 배포 키트 만들기 (선택)
 
 `NO_UPLOAD=1 INCLUDE_CORECLR=1 bash misc/scripts/dotnet_kit.sh`로 양쪽을 묶는다.
 CoreCLR 디버그도 필요하면 `INCLUDE_CORECLR_DEBUG=1`을 함께 설정한다.
 기본 키트는 Mono다. 요청한 CoreCLR 템플릿이 없으면 패키징에 실패한다.
-편집기와 키트를 설치하고 [웹 프로젝트 준비](dotnet-web-export.md)에 따라 net11.0과 Program.cs를 맞춘다.
+
+## 게임 내보내기
+
+편집기와 사용할 템플릿을 준비하고 [웹 프로젝트 준비](dotnet-web-export.md)에 따라 net11.0과 Program.cs를 맞춘다.
 
 1. Web 내보내기 프리셋을 런타임별로 복제한다. Mono는 Web Use Coreclr를 끄고 스레드에 맞는 템플릿을 선택한다.
 2. CoreCLR은 Thread Support를 끄고 Dotnet → Web Use Coreclr를 켠다.
@@ -46,24 +52,14 @@ CoreCLR 디버그도 필요하면 `INCLUDE_CORECLR_DEBUG=1`을 함께 설정한�
 CoreCLR 경로는 invariant globalization을 쓰며 진단 서버와 관리 Main 비동기 완료 처리는 지원하지 않는다.
 프로젝트별 네이티브 호출과 구조체 반환은 별도 검증이 필요하다. 이 선택은 DLL 역컴파일 방지 기능을 제공하지 않는다.
 
-## DeukBuilder로 조합별 검증
+## 로컬에서 템플릿 검증
 
-같은 커밋을 사용한다. 각 명령은 Release와 Debug를 순서대로 요청한다.
-아래 별칭은 예시다. `dbuilder status --json`으로 확인하고 각 명령에 먼저 `--dry-run`을 붙여 대상을 검토한다.
-
-```sh
-dbuilder run web linux_w01
-dbuilder run web-single linux
-dbuilder run web-coreclr linux_w04
-```
-
-`web`은 Mono 멀티스레드, `web-single`은 Mono 단일 스레드, `web-coreclr`은 CoreCLR 단일 스레드다.
-`web-coreclr-threaded`는 지원 여부를 확인하는 용도다. .NET 11.0.100에서 이 조합은 거부된다.
+.NET 11.0.100에서는 CoreCLR 멀티스레드 빌드가 거부된다.
 SDK에 WasmEnableThreads=true를 지정해도 CoreCLR 11.0.0의 Wasm은 공유 메모리를 선언하지 않는다.
 해당 팩의 libcoreclr_static.a는 공유 메모리 링크에 필요한 기능을 갖추지 않았다.
 
-원격 작업의 dotnet-template 검사 후 bin/remote 아래에서 커밋과 파일 이름을 대조한다.
-동일 프로젝트로 프리셋을 바꾸며 내보내고 브라우저에서 다음 항목을 확인한다.
+빌드 후 bin 디렉터리의 ZIP 파일명을 위 표와 대조한다. 한 구성만 사용한다면 해당 프리셋만 검증한다.
+여러 구성을 비교할 때는 동일 프로젝트로 프리셋을 바꾸며 내보내고 브라우저에서 다음 항목을 확인한다.
 
 - 실행 중 WebAssembly.Memory.buffer가 멀티스레드에서만 SharedArrayBuffer인지 확인한다.
 - 같은 시드와 입력으로 직렬 결과를 기록하고 멀티스레드에서 C# Thread 두 개의 서로 다른 ID와 결과 일치를 확인한다.
