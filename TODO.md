@@ -69,7 +69,7 @@
 - [x] [시그널 대기 할당](patches/ge-signal-waits.csv)을 연결과 완료로 분리했다. 발신자 해제 시 회수, 리로드 시 이전 대기 무효화와 신규 콜백 실행을 확인했다.
 - [x] [전투 1,920프레임](patches/ge-final-frames.csv)과 별도 대기 진단에서 콜백 단계 P95와 대기 초과를 재검증했다. 일시적인 지연은 남는다.
 - [x] [렌더링 9,600프레임](patches/ge-render-comparison.md)과 최신 GE 네이티브 API 역방향 매핑을 확인했다.
-- [ ] 최종 시그널·프레임 변경을 포함한 Mono 웹 단일·멀티스레드 Debug/Release 브라우저 검증을 완료한다.
+- [x] f7c920ba1e의 [Mono 웹 4종](patches/dotnet-binding-audit.md#mono-web-recheck-after-frame-and-signal-changes)에서 브라우저 12회, 신호 결과와 전투 2,880프레임을 검증했다. 멀티스레드 Debug 처리 시간과 단일 스레드 Release 최종 선형 메모리 증가도 기록했다.
 <!-- release-optimizations:end -->
 
 [보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.6.0의 빌드·배포 범위에서 제외한다.

@@ -69,6 +69,19 @@ GE now uses observed wake error to reserve at most one extra timer quantum on Wi
 
 [Allocation breakdown](ge-battle-allocations.csv) uses calling-thread allocation deltas around each batch stage. In the highest tier, median bytes were 1,984 for game construction, 69,168 for ten BuildBattle calls, 158,560 for wave and command logic, 259,680 for Step and zero for the position, Callable and dictionary block. These game costs are included in the 489,392-byte batch total. They are separate from the native wait issue.
 
+## Mono Web recheck after frame and signal changes
+
+Native and managed code from f7c920ba1e. [All 2,880 frames](ge-mono-web-recheck.csv) include 60 samples per load and four loads per launch. Three fresh Chromium 159.0.8154.6 launches per template with SwiftShader passed the expected shared memory mode, SQLite restore, paired signal waits (one returned the child node, the other an empty array) and six batches of 500 victories in 15,000 steps each. Each template passed its file digest and embedded native commit checks. The test used local exports without public release uploads.
+
+| Template | Mixed work ms | Frame interval ms | Managed B/frame | Final Wasm MiB | Peak renderer RSS MiB |
+|---|---:|---:|---:|---:|---:|
+| MT Release | 9.170 | 16.873 | 431816 | 191.188 | 593.348 |
+| ST Release | 8.860 | 16.703 | 431816 | 189.625 | 460.609 |
+| MT Debug | 25.427 | 33.352 | 449848 | 191.750 | 683.500 |
+| ST Debug | 22.558 | 29.608 | 449848 | 191.750 | 566.938 |
+
+Values are medians of per-launch medians for the mixed tier. Final linear memory and peak renderer RSS are per-launch measurements. Relative to the earlier run below, MT Debug work rose from 22.997 to 25.427 ms and ST Release final linear memory rose from 158 to 189.625 MiB. These separate runs cannot establish causality. The browser fixture measures combat and bindings. The GPU matrix used Windows desktop drivers.
+
 ## Mono web validation after the binding changes
 
 Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran three times per configuration with SwiftShader and cross-origin isolation. All 12 runs passed SQLite restore, shared memory mode and six 500-battle batches each. Four loads of 60 measured frames per run yielded 2,880 frames. The mixed load below uses medians across runs, with frame metrics reduced to a median within each run. Linear memory and renderer RSS measure different scopes.
@@ -82,7 +95,7 @@ Native GE 50d490e562 with the updated managed package. Chromium 159.0.8154.6 ran
 
 ## Current GE desktop verification
 
-The development editor was built on 996da4da7 with the changes in this revision. [Rendering comparison](ge-render-comparison.md) covers 9,600 timed frames in 160 combinations. Both Godot Enhanced versions used their own compiled C# API. All results here are desktop checks. The earlier browser matrix predates the final callback changes.
+The development editor was built on 996da4da7 with the changes in this revision. [Rendering comparison](ge-render-comparison.md) covers 9,600 timed frames in 160 combinations. Both Godot Enhanced versions used their own compiled C# API. The desktop checks below are separate from the [final Mono Web recheck](#mono-web-recheck-after-frame-and-signal-changes).
 
 ### Native API coverage
 
