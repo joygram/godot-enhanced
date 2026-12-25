@@ -1119,6 +1119,35 @@ void CSharpLanguage::release_binding_gchandle_thread_safe(GCHandleIntPtr p_gchan
 	}
 }
 
+void CSharpLanguage::update_ref_counted_gchandle(RefCounted *p_owner, MonoGCHandleData &r_gchandle) {
+	// References can change on any thread, including the .NET finalizer thread,
+	// so the handle must be checked and replaced as one step.
+	MutexLock lock(get_singleton()->script_gchandle_release_mutex);
+
+	if (r_gchandle.is_released()) {
+		return;
+	}
+
+	// While only the managed side references the owner, a weak handle lets the managed instance be collected
+	// and delete the owner. Once the unmanaged side references the owner, a strong handle keeps the managed side alive.
+	const bool weak = p_owner->get_reference_count() <= 1;
+
+	if (weak == r_gchandle.is_weak()) {
+		return;
+	}
+
+	GCHandleIntPtr old_gchandle = r_gchandle.get_intptr();
+	r_gchandle.handle = { nullptr }; // No longer owns the handle (released by swap function)
+
+	GCHandleIntPtr new_gchandle = { nullptr };
+	bool target_alive = GDMonoCache::managed_callbacks.ScriptManagerBridge_SwapGCHandleForType(
+			old_gchandle, &new_gchandle, weak);
+
+	if (target_alive) { // Otherwise called after the managed side was collected, so nothing to do here
+		r_gchandle = MonoGCHandleData(new_gchandle, weak ? gdmono::GCHandleType::WEAK_HANDLE : gdmono::GCHandleType::STRONG_HANDLE);
+	}
+}
+
 CSharpLanguage::CSharpLanguage() {
 	ERR_FAIL_COND_MSG(singleton, "C# singleton already exists.");
 	singleton = this;
@@ -1270,55 +1299,18 @@ GDExtensionBool CSharpLanguage::_instance_binding_reference_callback(void *p_tok
 	if (p_reference) {
 		// Refcount incremented
 		if (refcount > 1 && gchandle.is_weak()) { // The managed side also holds a reference, hence 1 instead of 0
-			// The reference count was increased after the managed side was the only one referencing our owner.
-			// This means the owner is being referenced again by the unmanaged side,
-			// so the owner must hold the managed side alive again to avoid it from being GCed.
-
-			// Release the current weak handle and replace it with a strong handle.
-
-			GCHandleIntPtr old_gchandle = gchandle.get_intptr();
-			gchandle.handle = { nullptr }; // No longer owns the handle (released by swap function)
-
-			GCHandleIntPtr new_gchandle = { nullptr };
-			bool create_weak = false;
-			bool target_alive = GDMonoCache::managed_callbacks.ScriptManagerBridge_SwapGCHandleForType(
-					old_gchandle, &new_gchandle, create_weak);
-
-			if (!target_alive) {
-				return false; // Called after the managed side was collected, so nothing to do here
-			}
-
-			gchandle = MonoGCHandleData(new_gchandle, gdmono::GCHandleType::STRONG_HANDLE);
+			update_ref_counted_gchandle(rc_owner, gchandle);
 		}
 
 		return false;
-	} else {
-		// Refcount decremented
-		if (refcount == 1 && !gchandle.is_released() && !gchandle.is_weak()) { // The managed side also holds a reference, hence 1 instead of 0
-			// If owner owner is no longer referenced by the unmanaged side,
-			// the managed instance takes responsibility of deleting the owner when GCed.
-
-			// Release the current strong handle and replace it with a weak handle.
-
-			GCHandleIntPtr old_gchandle = gchandle.get_intptr();
-			gchandle.handle = { nullptr }; // No longer owns the handle (released by swap function)
-
-			GCHandleIntPtr new_gchandle = { nullptr };
-			bool create_weak = true;
-			bool target_alive = GDMonoCache::managed_callbacks.ScriptManagerBridge_SwapGCHandleForType(
-					old_gchandle, &new_gchandle, create_weak);
-
-			if (!target_alive) {
-				return refcount == 0; // Called after the managed side was collected, so nothing to do here
-			}
-
-			gchandle = MonoGCHandleData(new_gchandle, gdmono::GCHandleType::WEAK_HANDLE);
-
-			return false;
-		}
-
-		return refcount == 0;
 	}
+
+	// Refcount decremented
+	if (refcount == 1 && !gchandle.is_weak()) { // The managed side also holds a reference, hence 1 instead of 0
+		update_ref_counted_gchandle(rc_owner, gchandle);
+	}
+
+	return refcount == 0;
 }
 
 void *CSharpLanguage::get_instance_binding(Object *p_object) {
@@ -1982,25 +1974,7 @@ void CSharpInstance::refcount_incremented() {
 	RefCounted *rc_owner = Object::cast_to<RefCounted>(owner);
 
 	if (rc_owner->get_reference_count() > 1 && gchandle.is_weak()) { // The managed side also holds a reference, hence 1 instead of 0
-		// The reference count was increased after the managed side was the only one referencing our owner.
-		// This means the owner is being referenced again by the unmanaged side,
-		// so the owner must hold the managed side alive again to avoid it from being GCed.
-
-		// Release the current weak handle and replace it with a strong handle.
-
-		GCHandleIntPtr old_gchandle = gchandle.get_intptr();
-		gchandle.handle = { nullptr }; // No longer owns the handle (released by swap function)
-
-		GCHandleIntPtr new_gchandle = { nullptr };
-		bool create_weak = false;
-		bool target_alive = GDMonoCache::managed_callbacks.ScriptManagerBridge_SwapGCHandleForType(
-				old_gchandle, &new_gchandle, create_weak);
-
-		if (!target_alive) {
-			return; // Called after the managed side was collected, so nothing to do here
-		}
-
-		gchandle = MonoGCHandleData(new_gchandle, gdmono::GCHandleType::STRONG_HANDLE);
+		CSharpLanguage::update_ref_counted_gchandle(rc_owner, gchandle);
 	}
 }
 
@@ -2015,24 +1989,7 @@ bool CSharpInstance::refcount_decremented() {
 	int refcount = rc_owner->get_reference_count();
 
 	if (refcount == 1 && !gchandle.is_weak()) { // The managed side also holds a reference, hence 1 instead of 0
-		// If owner owner is no longer referenced by the unmanaged side,
-		// the managed instance takes responsibility of deleting the owner when GCed.
-
-		// Release the current strong handle and replace it with a weak handle.
-
-		GCHandleIntPtr old_gchandle = gchandle.get_intptr();
-		gchandle.handle = { nullptr }; // No longer owns the handle (released by swap function)
-
-		GCHandleIntPtr new_gchandle = { nullptr };
-		bool create_weak = true;
-		bool target_alive = GDMonoCache::managed_callbacks.ScriptManagerBridge_SwapGCHandleForType(
-				old_gchandle, &new_gchandle, create_weak);
-
-		if (!target_alive) {
-			return refcount == 0; // Called after the managed side was collected, so nothing to do here
-		}
-
-		gchandle = MonoGCHandleData(new_gchandle, gdmono::GCHandleType::WEAK_HANDLE);
+		CSharpLanguage::update_ref_counted_gchandle(rc_owner, gchandle);
 
 		return false;
 	}

@@ -511,6 +511,8 @@ class CSharpLanguage : public ScriptLanguage {
 
 	static GDExtensionInstanceBindingCallbacks _instance_binding_callbacks;
 
+	static void update_ref_counted_gchandle(RefCounted *p_owner, MonoGCHandleData &r_gchandle);
+
 public:
 	static void *get_instance_binding(Object *p_object);
 	static void *get_existing_instance_binding(Object *p_object);
