@@ -128,6 +128,11 @@ def create_template_zip(env, js, wasm, side):
         in_files.append("#misc/dist/html/offline-export.html")
         out_files.append(zip_dir.File("godot.offline.html"))
 
+    if env.get("module_mono_enabled") and not env.editor_build:
+        # The native callback tables are keyed by managed assembly name.
+        in_files.append("#modules/mono/SdkPackageVersions.props")
+        out_files.append(zip_dir.File("godotEnhancedSharp.props"))
+
     zip_files = env.NoCache(env.InstallAs(out_files, in_files))
     env.NoCache(
         env.Zip(

@@ -68,7 +68,7 @@ def configure(env, env_mono, module, project):
     args = ["--targetos:browser", "--targetarch:wasm", "--generate-portable-callhelpers:" + str(root) + "/"]
     args += ["--directpinvoke:" + n for n in ("System.Native", "System.IO.Compression.Native",
              "System.Native.Browser", "System.Runtime.InteropServices.JavaScript.Native", "__Internal")]
-    args.append(str(root / "stubs/bin/GetRuntimePack/release_browser-wasm/GodotSharp.dll"))
+    args.append(str(root / "stubs/bin/GetRuntimePack/release_browser-wasm/godotEnhancedSharp.dll"))
     # GE owns the JS bridge. The independent dotnet.js interop dispatcher isn't embedded.
     args.extend(str(f) for f in sorted((root / "managed").glob("*.dll")) if f.name != "System.Runtime.InteropServices.JavaScript.dll")
     subprocess.run([str(root / "tools/crossgen2")] + args, check=True)

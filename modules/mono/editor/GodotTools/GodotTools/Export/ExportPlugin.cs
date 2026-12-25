@@ -10,6 +10,7 @@ using System.Security.Cryptography;
 using System.Text;
 using GodotTools.Build;
 using GodotTools.Internals;
+using GodotTools.Shared;
 using Directory = GodotTools.Utils.Directory;
 using File = GodotTools.Utils.File;
 using OS = GodotTools.Utils.OS;
@@ -349,7 +350,7 @@ namespace GodotTools.Export
                         if (threadedBcl != null)
                             extraProperties.Add("PublishTrimmed=false");
                         string pack = threadedBcl != null ? "coreclr12" : coreClr ? "coreclr" : threaded ? "mono-threads" : "mono-single";
-                        string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, pack, buildConfig, runtimeIdentifier);
+                        string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, GeneratedGodotNupkgsVersions.EnhancedIdentity, pack, buildConfig, runtimeIdentifier);
                         extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
                         extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
                         if (coreClr)
@@ -386,6 +387,14 @@ namespace GodotTools.Export
                             runtimeIdentifier, publishOutputDir, includeDebugSymbols, extraProperties))
                     {
                         throw new InvalidOperationException("Failed to build project. Check MSBuild panel for details.");
+                    }
+
+                    if (platform == OS.Platforms.Web)
+                    {
+                        string api = Path.Combine(publishOutputDir, "godotEnhancedSharp.dll");
+                        if (System.IO.File.Exists(Path.Combine(publishOutputDir, "GodotSharp.dll")) ||
+                            !System.IO.File.Exists(api) || !MatchesEnhancedApi(api))
+                            throw new InvalidOperationException($"Expected godotEnhancedSharp.dll for {GeneratedGodotNupkgsVersions.EnhancedIdentity}. Restore Godot.NET.Sdk/{GeneratedGodotNupkgsVersions.GodotNETSdk} from the matching GE kit.");
                     }
 
                     HashSet<string>? omittedFrameworkFiles = null;
@@ -647,6 +656,17 @@ namespace GodotTools.Export
 
                 AddAppleEmbeddedPlatformEmbeddedFramework(xcFrameworkPath);
             }
+        }
+
+        // Validate the actual post-link assembly without loading game code in the editor.
+        private static bool MatchesEnhancedApi(string path)
+        {
+            using var stream = System.IO.File.OpenRead(path);
+            using var pe = new PEReader(stream);
+            var metadata = pe.GetMetadataReader();
+            return metadata.StringComparer.Equals(metadata.GetAssemblyDefinition().Name, "godotEnhancedSharp") &&
+                metadata.ManifestResources.Any(handle => metadata.StringComparer.Equals(
+                    metadata.GetManifestResource(handle).Name, GeneratedGodotNupkgsVersions.EnhancedIdentity));
         }
 
         // Keep complete assemblies so interface implementations survive the ABI change.

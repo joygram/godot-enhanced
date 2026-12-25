@@ -16,7 +16,7 @@
 
   <!-- TODO: Hack to make the included stubs get the correct name in pinvoke-table.h -->
   <PropertyGroup>
-    <AssemblyName>GodotSharp</AssemblyName>
+    <AssemblyName>godotEnhancedSharp</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 

@@ -793,7 +793,7 @@ namespace Godot.SourceGenerators
                     return true;
                 }
 
-                if (memberNamedType.InheritsFrom("GodotSharp", "Godot.Resource"))
+                if (memberNamedType.InheritsFrom("godotEnhancedSharp", "Godot.Resource"))
                 {
                     hint = PropertyHint.ResourceType;
                     hintString = memberNamedType.GetPropertyInfoClassName();
@@ -801,7 +801,7 @@ namespace Godot.SourceGenerators
                     return true;
                 }
 
-                if (memberNamedType.InheritsFrom("GodotSharp", "Godot.Node"))
+                if (memberNamedType.InheritsFrom("godotEnhancedSharp", "Godot.Node"))
                 {
                     hint = PropertyHint.NodeType;
                     hintString = memberNamedType.GetPropertyInfoClassName();

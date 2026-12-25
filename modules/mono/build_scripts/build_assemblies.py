@@ -188,9 +188,9 @@ def run_msbuild(tools: ToolsLocation, sln: str, chdir_to: str, msbuild_args: lis
 
 def build_godot_api(msbuild_tool, module_dir, output_dir, push_nupkgs_local, precision, no_deprecated, werror):
     target_filenames = [
-        "GodotSharp.dll",
-        "GodotSharp.pdb",
-        "GodotSharp.xml",
+        "godotEnhancedSharp.dll",
+        "godotEnhancedSharp.pdb",
+        "godotEnhancedSharp.xml",
         "GodotSharpEditor.dll",
         "GodotSharpEditor.pdb",
         "GodotSharpEditor.xml",
@@ -311,7 +311,17 @@ def generate_sdk_package_versions():
         godotsharp_version_str += f"-{godotsharp_version_status}"
         godot_dotnet_version_str += f"-{godot_dotnet_version_status}"
 
+    import re
     import version
+
+    with open(os.path.join(root_path, "ENHANCED_VERSION"), encoding="utf-8") as source:
+        enhanced = source.read().strip()
+    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", enhanced):
+        raise ValueError("Expected a numeric GE release in ENHANCED_VERSION")
+    ge_identity = f"ge-{godotsharp_version_str}-{enhanced}"
+    # NuGet ignores build metadata (+suffix) for package resolution.
+    separator = "-" if "-" not in godotsharp_version_str else "."
+    godotsharp_version_str += f"{separator}ge.{enhanced}"
 
     version_defines = (
         [
@@ -326,6 +336,7 @@ def generate_sdk_package_versions():
 
     props = f"""<Project>
   <PropertyGroup>
+    <GodotEnhancedIdentity>{ge_identity}</GodotEnhancedIdentity>
     <PackageVersion_GodotSharp>{godotsharp_version_str}</PackageVersion_GodotSharp>
     <PackageVersion_Godot_NET_Sdk>{godotsharp_version_str}</PackageVersion_Godot_NET_Sdk>
     <PackageVersion_Godot_SourceGenerators>{godotsharp_version_str}</PackageVersion_Godot_SourceGenerators>

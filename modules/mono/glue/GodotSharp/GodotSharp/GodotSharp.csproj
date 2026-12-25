@@ -7,6 +7,7 @@
     <OutputPath>bin/$(Configuration)</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <RootNamespace>Godot</RootNamespace>
+    <AssemblyName>godotEnhancedSharp</AssemblyName>
     <DocumentationFile>$(OutputPath)/$(AssemblyName).xml</DocumentationFile>
     <EnableDefaultItems>false</EnableDefaultItems>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -19,7 +20,8 @@
     <Description>Godot C# Core API.</Description>
     <Authors>Godot Engine contributors</Authors>
 
-    <PackageId>GodotSharp</PackageId>
+    <PackageId>godotEnhancedSharp</PackageId>
+    <InformationalVersion>$(GodotEnhancedIdentity)</InformationalVersion>
     <Version>4.8.0</Version>
     <PackageVersion>$(PackageVersion_GodotSharp)</PackageVersion>
     <RepositoryUrl>https://github.com/godotengine/godot/tree/master/modules/mono/glue/GodotSharp/GodotSharp</RepositoryUrl>
@@ -33,6 +35,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="$(GodotSdkPackageVersionsFilePath)" LogicalName="$(GodotEnhancedIdentity)" />
     <!-- SdkPackageVersions.props for easy access -->
     <None Include="$(GodotSdkPackageVersionsFilePath)">
       <Link>SdkPackageVersions.props</Link>

@@ -392,7 +392,7 @@ namespace Godot.SourceGenerators
 
             if (method.Method is { IsOverride: true, OverriddenMethod: not null } &&
                 method.Method.OverriddenMethod.ContainingType
-                    .ContainingAssembly is { Name: "GodotSharp" or "GodotSharpEditor" })
+                    .ContainingAssembly is { Name: "godotEnhancedSharp" or "GodotSharpEditor" })
             {
                 // Only do this for native virtual methods by checking that it is also in MethodName.
                 if (method.Method.OverriddenMethod.ContainingType.GetTypeMembers()
@@ -446,7 +446,7 @@ namespace Godot.SourceGenerators
             // (with the 'new' keyword) instead of overriding it.
             if (method.Method is { IsOverride: true, OverriddenMethod: not null } &&
                 method.Method.OverriddenMethod.ContainingType
-                    .ContainingAssembly is { Name: "GodotSharp" or "GodotSharpEditor" })
+                    .ContainingAssembly is { Name: "godotEnhancedSharp" or "GodotSharpEditor" })
             {
                 // Only do this for native virtual methods by checking that it is also in MethodName.
                 // This is not only for correctness, but to also avoid issues with protected functions like Dispose(bool).

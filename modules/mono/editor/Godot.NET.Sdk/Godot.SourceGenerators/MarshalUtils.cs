@@ -126,7 +126,7 @@ namespace Godot.SourceGenerators
 
                     if (typeKind == TypeKind.Struct)
                     {
-                        if (type.ContainingAssembly?.Name == "GodotSharp" &&
+                        if (type.ContainingAssembly?.Name == "godotEnhancedSharp" &&
                             type.ContainingNamespace?.Name == "Godot")
                         {
                             return type switch
@@ -183,7 +183,7 @@ namespace Godot.SourceGenerators
                         if (elementType.SimpleDerivesFrom(typeCache.GodotObjectType))
                             return MarshalType.GodotObjectOrDerivedArray;
 
-                        if (elementType.ContainingAssembly?.Name == "GodotSharp" &&
+                        if (elementType.ContainingAssembly?.Name == "godotEnhancedSharp" &&
                             elementType.ContainingNamespace?.Name == "Godot")
                         {
                             switch (elementType)
@@ -212,7 +212,7 @@ namespace Godot.SourceGenerators
                         if (type.SimpleDerivesFrom(typeCache.GodotObjectType))
                             return MarshalType.GodotObjectOrDerived;
 
-                        if (type.ContainingAssembly?.Name == "GodotSharp")
+                        if (type.ContainingAssembly?.Name == "godotEnhancedSharp")
                         {
                             switch (type.ContainingNamespace?.Name)
                             {

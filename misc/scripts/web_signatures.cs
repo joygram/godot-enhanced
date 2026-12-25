@@ -1,5 +1,5 @@
 // GodotSharp 의 엔진 함수 포인터(UnmanagedCallbacks) 서명 → wasm 인터프리터 쿠키, 템플릿 m2n 표와 대조
-// 사용: dotnet run misc/scripts/web_signatures.cs <GodotSharp.dll> <wasm_m2n_invoke.g.h> [--emit <출력.cs>]
+// 사용: dotnet run misc/scripts/web_signatures.cs <godotEnhancedSharp.dll> <wasm_m2n_invoke.g.h> [--emit <출력.cs>]
 //   --emit: 서명마다 DllImport 선언을 만들어 GetRuntimePack 에 넣음 → 생성기가 m2n 트램펄린 생성
 using System.Reflection;
 using System.Runtime.InteropServices;

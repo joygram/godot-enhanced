@@ -18,6 +18,8 @@ import sys
 from zipfile import ZipFile
 
 with ZipFile(sys.argv[1]) as archive:
+    if archive.read("godotEnhancedSharp.props") != open("modules/mono/SdkPackageVersions.props", "rb").read():
+        sys.exit("GE template package identity mismatch")
     if sys.argv[2].encode() not in archive.read("godot.wasm"):
         sys.exit("Web template does not match the requested commit")
     if not archive.read("godot.js"):

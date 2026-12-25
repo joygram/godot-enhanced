@@ -4,7 +4,7 @@
   - NativeName: GodotObject.InternalGetClassNativeBaseName → GetField("NativeName") → script native class
 -->
 <linker>
-  <assembly fullname="GodotSharp">
+  <assembly fullname="godotEnhancedSharp">
     <type fullname="Godot.*" preserve="nothing" required="false">
       <field name="NativeName" required="false" />
     </type>

@@ -95,13 +95,10 @@ def configure(env, env_mono):
             # It's fine if this directory doesn't exist.
             pass
 
-        # GetRuntimePack imports SdkPackageVersions.props, normally written by build_assemblies.py.
-        # A fresh clone that builds only a web template doesn't have it yet.
-        if not os.path.isfile(os.path.join(module_dir, "SdkPackageVersions.props")):
-            import sys
-            sys.path.insert(0, this_script_dir)
-            from build_assemblies import generate_sdk_package_versions
-            generate_sdk_package_versions()
+        # Refresh the GE identity even when the worker reuses an earlier checkout.
+        from build_scripts.build_assemblies import generate_sdk_package_versions
+
+        generate_sdk_package_versions()
 
         if env["dotnet_web_runtime"] == "coreclr12":
             from build_scripts import coreclr_mt
@@ -134,7 +131,7 @@ def configure(env, env_mono):
         # assemblies have to go too: the generator reads them, and publish does not replace a file with an older one.
         intermediate_dir = os.path.join(get_runtime_pack_project_path, "obj", "Release")
         published_dir = os.path.join(get_runtime_pack_project_path, "bin", "Release")
-        flavor = "threads" if env["threads"] else "nothreads"
+        flavor = "godotEnhancedSharp-" + ("threads" if env["threads"] else "nothreads")
         flavor_path = os.path.join(published_dir, "flavor.txt")
         published_flavor = ""
         if os.path.isfile(flavor_path):

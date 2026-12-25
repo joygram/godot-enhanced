@@ -65,7 +65,7 @@ namespace Godot.SourceGenerators
 
             while (symbol != null)
             {
-                if (symbol.ContainingAssembly is { Name: "GodotSharp" or "GodotSharpEditor" })
+                if (symbol.ContainingAssembly is { Name: "godotEnhancedSharp" or "GodotSharpEditor" })
                     return symbol;
 
                 symbol = symbol.BaseType;
@@ -102,7 +102,7 @@ namespace Godot.SourceGenerators
             var classTypeSymbol = sm.GetDeclaredSymbol(cds);
 
             if (classTypeSymbol?.BaseType == null
-                || !classTypeSymbol.BaseType.InheritsFrom("GodotSharp", GodotClasses.GodotObject))
+                || !classTypeSymbol.BaseType.InheritsFrom("godotEnhancedSharp", GodotClasses.GodotObject))
             {
                 symbol = null;
                 return false;

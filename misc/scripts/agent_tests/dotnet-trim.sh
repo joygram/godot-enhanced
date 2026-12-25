@@ -51,9 +51,9 @@ if [ "$os" = linuxbsd ]; then
 	for m in false true; do
 		dotnet publish -c ExportRelease -r android-arm64 --self-contained -p:PublishTrimmed=$m -o "$work/out-$m" -v q -nologo
 		o="$work/out-$m"
-		echo "  PublishTrimmed=$m: 전체 $(du -sk "$o" | cut -f1) KB, dll $(cat "$o"/*.dll | wc -c | awk '{printf "%.1f", $1/1048576}') MB, GodotSharp.dll $(size "$o/GodotSharp.dll") B, Game.dll $(size "$o/Game.dll") B"
+		echo "  PublishTrimmed=$m: 전체 $(du -sk "$o" | cut -f1) KB, dll $(cat "$o"/*.dll | wc -c | awk '{printf "%.1f", $1/1048576}') MB, godotEnhancedSharp.dll $(size "$o/godotEnhancedSharp.dll") B, Game.dll $(size "$o/Game.dll") B"
 	done
-	[ "$(size "$work/out-true/GodotSharp.dll")" -lt "$(size "$work/out-false/GodotSharp.dll")" ] || { echo "✘ GodotSharp 안 줄어듦"; exit 1; }
+	[ "$(size "$work/out-true/godotEnhancedSharp.dll")" -lt "$(size "$work/out-false/godotEnhancedSharp.dll")" ] || { echo "✘ GodotSharp 안 줄어듦"; exit 1; }
 
 	# Android NativeAOT (linux-bionic): SDK 설정만으로 (내보내기 플러그인과 같은 속성) .so + 진입 심볼
 	ndk=$(ls -d "${ANDROID_NDK_ROOT:-}" "$HOME"/Android/Sdk/ndk/* 2>/dev/null | tail -1 || true)
