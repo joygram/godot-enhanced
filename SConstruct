@@ -891,7 +891,9 @@ else:
             env.AppendUnique(LINKFLAGS=["-Wl,-S", "-Wl,-x", "-Wl,-dead_strip"])
         elif methods.using_emcc(env):
             # Emscripten can use separate -s for build options, so pass the alias directly to the linker.
-            env.AppendUnique(LINKFLAGS=["-Wl,-s"])
+            # C# templates keep function names here for crash stacks: Emscripten writes the name table from them
+            # and drops them from release templates itself.
+            env.AppendUnique(LINKFLAGS=["-Wl,-S" if env.get("module_mono_enabled", False) else "-Wl,-s"])
         else:
             env.AppendUnique(LINKFLAGS=["-s"])
 

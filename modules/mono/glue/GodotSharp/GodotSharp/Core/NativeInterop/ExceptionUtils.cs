@@ -115,13 +115,9 @@ namespace Godot.NativeInterop
                 {
                     SendToScriptDebugger(e);
                 }
-                else if (CountRepeats(e) is var times && times == 1)
+                else if (CountRepeats(e) == 1)
                 {
                     GD.PushError(e.ToString());
-                }
-                else if (IsPowerOfTen(times))
-                {
-                    GD.PushError($"{e.GetType().FullName}: {e.Message} (repeated {times} times, first report has the stack trace)");
                 }
             }
             catch (Exception unexpected)
@@ -145,12 +141,7 @@ namespace Godot.NativeInterop
             return _repeats.AddOrUpdate(key, 1, static (_, count) => count + 1);
         }
 
-        private static bool IsPowerOfTen(int value)
-        {
-            while (value >= 10 && value % 10 == 0)
-                value /= 10;
-            return value == 1;
-        }
+        internal static IReadOnlyDictionary<string, int> ExceptionCounts => _repeats;
 
         public static void LogUnhandledException(Exception e)
         {
