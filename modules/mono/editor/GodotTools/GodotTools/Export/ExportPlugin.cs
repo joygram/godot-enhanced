@@ -216,13 +216,21 @@ namespace GodotTools.Export
                     throw new InvalidOperationException("Enable Thread Support only with the experimental coreclr12 template when using CoreCLR.");
                 if (experimental)
                 {
+                    if ((int)GetOption("threads/emscripten_pool_size") <= 8)
+                        GetExportPlatform().AddMessage(EditorExportPlatform.ExportMessageType.Warning, "CoreCLR 12",
+                            "The default worker pool can stall managed Thread.Start. Test Emscripten Pool Size 16 with Godot Pool Size 4.");
                     threadedBcl = System.Environment.GetEnvironmentVariable("GODOT_CORECLR_MT_BCL");
                     if (_protectWeb || string.IsNullOrEmpty(threadedBcl) ||
-                        !System.IO.File.Exists(Path.Combine(threadedBcl, "System.Private.CoreLib.dll")) ||
-                        !System.IO.File.Exists(Path.Combine(threadedBcl, "runtime.sha256")) ||
-                        System.IO.File.ReadAllText(Path.Combine(threadedBcl, "runtime.sha256")).Trim() !=
-                        "e6ea864a2195058923b5b57787d85251e4c898141d3e3f72b2037eb6ba9b30d1")
+                        !System.IO.Directory.Exists(threadedBcl))
                         throw new InvalidOperationException("Disable protection and set GODOT_CORECLR_MT_BCL to the managed directory from coreclr_mt.py.");
+                    using var digest = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                    foreach (string dll in System.IO.Directory.EnumerateFiles(threadedBcl, "*.dll").OrderBy(path => Path.GetFileName(path), StringComparer.Ordinal))
+                    {
+                        digest.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(dll)));
+                        digest.AppendData(SHA256.HashData(System.IO.File.ReadAllBytes(dll)));
+                    }
+                    if (Convert.ToHexString(digest.GetHashAndReset()) != "A9135C4338062F35F7ABE9DC79BDA0232267118EC3EA52C37601C8F15AA37F44")
+                        throw new InvalidOperationException("Mismatched experimental CoreCLR framework. Regenerate the managed directory.");
                 }
             }
             bool useAndroidLinuxBionic = (bool)GetOption("dotnet/android_use_linux_bionic");
@@ -335,6 +343,8 @@ namespace GodotTools.Export
                         extraProperties.Add(coreClr ? "UseMonoRuntime=false" : "UseMonoRuntime=true");
                         // All packs share a RID. Reusing linked DLLs across packs can silently disable threads.
                         bool threaded = (bool)GetOption("variant/thread_support");
+                        if (threadedBcl != null)
+                            extraProperties.Add("PublishTrimmed=false");
                         string pack = threadedBcl != null ? "coreclr12" : coreClr ? "coreclr" : threaded ? "mono-threads" : "mono-single";
                         string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, pack, buildConfig, runtimeIdentifier);
                         extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");

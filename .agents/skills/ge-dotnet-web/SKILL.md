@@ -4,7 +4,9 @@ description: Build, package, export or troubleshoot Godot Enhanced C# Web templa
 ---
 
 Read patches/dotnet-web-runtimes.md in the GE checkout. Verify the requested configuration and editor version before building.
-Default to Mono. Use CoreCLR only with threads=no, dlink_enabled=no, no Mono AOT and no native package list.
+Default to Mono. Use threads=no for CoreCLR 11. Only explicitly requested experimental tests use coreclr12 with threads=yes on Linux x64.
+Both CoreCLR variants require dlink_enabled=no, no Mono AOT and no native package list.
+For coreclr12 verify the pinned pack, GODOT_CORECLR_MT_BCL, template filename, runtime version, shared memory and distinct managed worker IDs. Keep standalone probes separate from GE measurements.
 Use separate machines at the same revision for concurrent builds. Serialize builds within a checkout.
 Match the Web preset to the runtime, thread flag and debug or release ZIP. Re-export the game after switching.
 Use NO_UPLOAD=1 for local kit checks. Verify the ZIP and run the game through HTTP in Chromium.

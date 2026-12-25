@@ -1,0 +1,7 @@
+runtime,trial,emscripten_pool,godot_pool,serial_ms,parallel_ms,managed_end_MiB,gen0,wasm_capacity_MiB,renderer_peak_sample_MiB,steps,wins
+Mono11,1,16,4,784,603,3.28,42,191.19,506.06,30000,1000
+Mono11,2,16,4,809,627,3.28,42,191.19,617.57,30000,1000
+Mono11,3,16,4,792,628,3.29,42,191.19,539.22,30000,1000
+CoreCLR12-ci,1,16,4,4366,3280,1.1,174,265.31,746.1,30000,1000
+CoreCLR12-ci,2,16,4,3786,3204,1.1,174,265.31,625.3,30000,1000
+CoreCLR12-ci,3,16,4,3667,3135,1.11,173,265.31,746.71,30000,1000
