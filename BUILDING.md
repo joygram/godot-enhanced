@@ -181,8 +181,8 @@ node misc/scripts/remote_build.mjs mac --status
 ### 원격 빌드 설정 (.env)
 
 - 원격 빌드 = 빌드 에이전트(`misc/scripts/build_agent.mjs`)에 HTTP 로 요청, SSH 없음
-- 내부망 주소·토큰 = 저장소 `.env` 에만. 커밋 금지 (`.gitignore`)
-- 시작: `cp .env.example .env` → 값 채움
+- 공용 머신 목록은 `~/.config/deuk-build-agent/agents.json`에 보관합니다. 주소와 토큰은 커밋하지 마세요.
+- 기존 .env는 `deuk-agent import-env .env`로 처음 한 번 가져옵니다. 새 머신은 `deuk-agent pair linux_NAME HOSTNAME`으로 등록합니다. 아래는 이전 설정 형식입니다.
 
 ```ini
 BUILD_AGENT_LINUX_HOST=<linux 에이전트 주소>
@@ -194,8 +194,8 @@ BUILD_AGENT_MAC_TOKEN=<토큰>
 
 - 키 = `BUILD_AGENT_<별칭>_HOST`·`_TOKEN`. 별칭 `linux`·`mac` = 릴리스 스크립트가 씀
 - 예비 머신: `BUILD_AGENT_<별칭>_<이름>_HOST`, `_TOKEN` (예: `BUILD_AGENT_LINUX_W01_HOST`). 본체가 바쁘거나 꺼져 있으면 예비를 이름순으로 씀. 직접 지정 = `remote_build.mjs linux_w01 …`
-- C# 릴리스 = 시작할 때 고른 한 대로 끝까지 (편집기, 템플릿, 키트가 같은 머신에 있어야 함)
-- 우선순위: 환경 변수 → `.env` → `~/.config/godot-enhanced/agents.json`
+- C# 릴리스는 대기 중인 Linux 머신에 템플릿을 분산하고 각 머신에서 편집기와 glue를 준비합니다.
+- 우선순위: 환경 변수 → `BUILD_AGENTS_FILE` 또는 공용 머신 목록 → `.env` → `~/.config/godot-enhanced/agents.json`
 - 토큰 = 에이전트 쪽 `~/.config/godot-enhanced/agent.env` 의 `BUILD_AGENT_TOKEN`
 - 에이전트 설치: `curl -fsSL https://raw.githubusercontent.com/joygram/godot-enhanced/main/misc/scripts/setup_build_agent.sh | bash`
 - macOS 에이전트 = launchd 데몬 (`/Library/LaunchDaemons`) → 부팅 때 시작, 로그인 불필요. 설치 때 sudo 한 번

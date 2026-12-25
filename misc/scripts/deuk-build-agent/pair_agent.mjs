@@ -1,3 +1,5 @@
+import { dirname } from "node:path";
+import { mkdirSync } from "node:fs";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
@@ -19,6 +21,12 @@ export function saveAgent(file, alias, address, token) {
 		if (entry.test(next)) next = next.replace(entry, key + "=" + value);
 		else next += (next && !next.endsWith("\n") ? newline : "") + key + "=" + value + newline;
 	}
+	if (file.endsWith(".json")) {
+		const entries = original ? JSON.parse(original) : {};
+		entries[alias] = { host: address, token };
+		next = JSON.stringify(entries, null, 2) + "\n";
+	}
+	mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 	const tmp = file + "." + randomUUID() + ".tmp";
 	try {
 		writeFileSync(tmp, next, { mode: 0o600, flag: "wx" });
@@ -77,7 +85,7 @@ export async function receiveAgent({ local, peer, path, port, hostname, file, al
 	const expire = setTimeout(() => { server.close(); process.exitCode = 1; }, 30 * 60 * 1000);
 	server.listen(0, local, () => {
 		if (onReady) return onReady(server);
-		console.log(`sed -n 's/^BUILD_AGENT_TOKEN=//p' ~/.config/godot-enhanced/agent.env | curl --noproxy '*' --fail-with-body --data-binary @- http://${local}:${server.address().port}${path}`);
+		console.log(`sed -n 's/^BUILD_AGENT_TOKEN=//p' "$(if test -f ~/.config/deuk-build-agent/agent.env; then echo ~/.config/deuk-build-agent/agent.env; else echo ~/.config/godot-enhanced/agent.env; fi)" | curl --noproxy '*' --fail-with-body --data-binary @- http://${local}:${server.address().port}${path}`);
 	});
 	try {
 		await once(server, "close");

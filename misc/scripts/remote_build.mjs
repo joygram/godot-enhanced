@@ -3,22 +3,22 @@
 // 사용: node misc/scripts/remote_build.mjs <host> <scons 인자...>
 //       node misc/scripts/remote_build.mjs <host> --resume <job>   (연결이 끊긴 빌드의 결과 받기)
 //   예) node misc/scripts/remote_build.mjs mac platform=macos target=editor arch=arm64
-// 에이전트: ~/.config/godot-enhanced/agents.json (저장소 밖, 커밋 금지 — 내부망 주소는 여기에만)
+// 에이전트: ~/.config/deuk-build-agent/agents.json (저장소 밖, 커밋 금지 — 내부망 주소는 여기에만)
 //   {"<별칭>": {"host": "<주소>", "token": "<토큰>"}} 또는 {"<host>": "<토큰>"}. 없으면 BUILD_AGENT_TOKEN. 포트: BUILD_AGENT_PORT (기본 8790)
 // 산출물: bin/remote/<별칭>/
 import { spawnSync } from "node:child_process";
 import { appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { agentRegistry, envFile } from "./agent_registry.mjs";
+import { agentRegistry, registryFile } from "./deuk-build-agent/agent_registry.mjs";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const [host, ...rest] = process.argv.slice(2);
-const registry = agentRegistry();
+const registry = agentRegistry(join(root, ".env"));
 const { port } = registry;
 if (host === "--pair") {
-	const { pairLinux } = await import("./pair_agent.mjs");
-	await pairLinux(envFile, rest[0], rest[1], port);
+	const { pairLinux } = await import("./deuk-build-agent/pair_agent.mjs");
+	await pairLinux(process.env.BUILD_AGENTS_FILE || registryFile, rest[0], rest[1], port);
 	process.exit(process.exitCode ?? 0);
 }
 const { address, token } = registry.get(host || "");

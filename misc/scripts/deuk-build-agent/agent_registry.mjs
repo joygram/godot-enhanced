@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-export const envFile = fileURLToPath(new URL("../../.env", import.meta.url));
+
+export const envFile = join(process.cwd(), ".env");
+export const registryFile = join(homedir(), ".config", "deuk-build-agent", "agents.json");
 const legacyFile = join(homedir(), ".config", "godot-enhanced", "agents.json");
 const keyOf = alias => alias.toUpperCase().replace(/[^A-Z0-9]/g, "_");
 
@@ -16,7 +17,11 @@ export function agentRegistry(file = envFile, legacy = legacyFile, env = process
 	}
 	for (const [k, v] of Object.entries(env)) if (k.startsWith("BUILD_AGENT_")) settings[k] = v;
 	// Point BUILD_AGENTS_FILE and DeukPack's DEUKPACK_AGENTS_FILE at the same private JSON.
-	const shared = env.BUILD_AGENTS_FILE ? JSON.parse(readFileSync(env.BUILD_AGENTS_FILE, "utf8")) : {};
+	const path = env.BUILD_AGENTS_FILE || registryFile;
+	const shared = env.BUILD_AGENTS_FILE || existsSync(path) ? JSON.parse(readFileSync(path, "utf8")) : {};
+	for (const entry of Object.values(shared)) {
+		if (typeof entry?.host !== "string" || !entry.host || typeof entry.token !== "string" || !entry.token) throw Error("Invalid shared agent entry");
+	}
 	const entries = { ...(existsSync(legacy) ? JSON.parse(readFileSync(legacy, "utf8")) : {}), ...shared };
 	for (const alias of Object.keys(entries)) {
 		if (!/^[a-zA-Z0-9_.-]+$/.test(alias)) throw Error("Invalid agent alias");
@@ -29,9 +34,12 @@ export function agentRegistry(file = envFile, legacy = legacyFile, env = process
 	function get(alias) {
 		const key = "BUILD_AGENT_" + keyOf(alias);
 		const entry = entries[alias];
-		const address = settings[key + "_HOST"] || entry?.host || alias;
+		if (Object.hasOwn(shared, alias) && !env[key + "_HOST"] && !env[key + "_TOKEN"]) {
+			return { alias, address: entry.host, token: entry.token };
+		}
+		const address = env[key + "_HOST"] || (env[key + "_TOKEN"] && shared[alias]?.host) || settings[key + "_HOST"] || entry?.host || alias;
 		const saved = typeof entry === "string" ? entry : entry?.token;
-		const token = settings[key + "_TOKEN"] || (address === (entry?.host || alias) && saved)
+		const token = env[key + "_TOKEN"] || (!shared[alias] && settings[key + "_TOKEN"]) || (address === (entry?.host || alias) && saved)
 			|| settings.BUILD_AGENT_TOKEN;
 		return { alias, address, token };
 	}

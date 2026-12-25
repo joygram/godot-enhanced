@@ -10,7 +10,7 @@ export function affected(path) {
 	if (/^(?:modules\/mono\/|patches\/dotnet-web-kit\/|misc\/scripts\/(?:web_signatures\.cs|dotnet_kit\.sh)$)/.test(path)) return ["csharp"];
 	if (path.startsWith("editor/")) return ["editor", "csharp"];
 	if (path.startsWith("platform/web/")) return ["web", "csharp"];
-	if (/^(?:install\.(?:sh|ps1)|misc\/scripts\/(?:release(?:_all|_name|_plan|_workers)?\.mjs|build_agent\.mjs|remote_build\.mjs|dashboard\.mjs|agent_registry(?:\.test)?\.mjs|pair_agent(?:\.test)?\.mjs|agent_release\.sh|agent_tests\/dotnet-template\.sh|release_(?:plan|workers)\.test\.mjs))$/.test(path)) return [];
+	if (/^(?:install\.(?:sh|ps1)|misc\/scripts\/(?:release(?:_all|_name|_plan|_workers)?\.mjs|deuk-build-agent\/[^/]+|godot_build\.mjs|build_agent\.mjs|remote_build\.mjs|dashboard\.mjs|agent_registry(?:\.test)?\.mjs|pair_agent(?:\.test)?\.mjs|agent_release\.sh|agent_tests\/(?:repair-supervisor|dotnet-template)\.sh|release_(?:plan|workers)\.test\.mjs))$/.test(path)) return [];
 	return Object.keys(products);
 }
 
