@@ -1,0 +1,116 @@
+"""Run with the enhanced .NET editor and its threaded interpreter release template."""
+import functools
+import http.server
+import json
+import pathlib
+import subprocess
+import sys
+import threading
+
+from playwright.sync_api import sync_playwright
+
+editor, template = [pathlib.Path(arg).resolve() for arg in sys.argv[1:]]
+root = pathlib.Path("bin/web-protection-check").resolve()
+game = root / "game"
+web = root / "web"
+for folder in (game, web):
+    folder.mkdir(parents=True, exist_ok=True)
+
+
+def write(name, content):
+    (game / name).write_text(content, encoding="utf-8")
+
+
+write("project.godot", '''config_version=5
+[application]
+config/name="ProtectTest"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "C#")
+[dotnet]
+project/assembly_name="ProtectTest"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+''')
+write("main.tscn", '''[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://Main.cs" id="1"]
+[node name="Main" type="Node"]
+script = ExtResource("1")
+''')
+write("Program.cs", "{}")
+write("Main.cs", '''using Godot;
+// SOURCE_ONLY_MARKER
+static class Logic {
+    private static int HiddenCalculation(int x) => x * 7;
+    private static int ByName() => 1;
+    public static int Run(int x) => HiddenCalculation(x) +
+        (int)typeof(Logic).GetMethod("ByName", System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static).Invoke(null, null);
+}
+public partial class Main : Node {
+    [Export] public int Value { get; set; } = 6;
+    [Signal] public delegate void ResultEventHandler(int answer);
+    private void Receive(int answer) => GD.Print("PROTECTED_RESULT=", answer);
+    public override void _Ready() {
+        Connect(SignalName.Result, new Callable(this, "Receive"));
+        EmitSignal(SignalName.Result, Logic.Run(Value));
+    }
+}
+''')
+write("ProtectTest.csproj", '''<Project Sdk="Godot.NET.Sdk/4.8.0">
+<PropertyGroup>
+<TargetFramework>net11.0</TargetFramework>
+<EnableDynamicLoading>true</EnableDynamicLoading>
+<OutputType Condition="'$(GodotTargetPlatform)' == 'web'">Exe</OutputType>
+</PropertyGroup>
+<ItemGroup Condition="'$(GodotTargetPlatform)' != 'web'"><Compile Remove="Program.cs" /></ItemGroup>
+</Project>''')
+if not (game / "ProtectTest.sln").exists():
+    subprocess.run(["dotnet", "new", "sln", "--format", "sln", "-n", "ProtectTest"], cwd=game, check=True)
+    subprocess.run(["dotnet", "sln", "ProtectTest.sln", "add", "ProtectTest.csproj"], cwd=game, check=True)
+write("export_presets.cfg", f'''[preset.0]
+name="Web"
+platform="Web"
+runnable=true
+include_filter=""
+exclude_filter=""
+export_filter="all_resources"
+[preset.0.options]
+custom_template/release="{template.as_posix()}"
+variant/thread_support=true
+dotnet/include_scripts_content=true
+dotnet/include_debug_symbols=true
+dotnet/web_release_protection=true
+''')
+subprocess.run(["dotnet", "build", "ProtectTest.csproj"], cwd=game, check=True)
+subprocess.run([editor, "--headless", "--export-release", "Web", web / "index.html"],
+               cwd=game, check=True, timeout=600)
+pack = (web / "index.pck").read_bytes()
+for token in (b"HiddenCalculation", b"SOURCE_ONLY_MARKER", b".pdb", b"release-maps"):
+    assert token not in pack, token
+for token in (b"ProtectTest.dll", b"Receive", b"ByName", b"__p0"):
+    assert token in pack, token
+maps = game / ".godot/mono/release-maps"
+mapping = json.loads(max(maps.glob("*.json"), key=lambda p: p.stat().st_mtime).read_text())
+assert any("HiddenCalculation" in name for name in mapping["methods"].values())
+assert b"HiddenCalculation" not in (web / "index.wasm").read_bytes()
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def end_headers(self):
+        self.send_header("Cross-Origin-Opener-Policy", "same-origin")
+        self.send_header("Cross-Origin-Embedder-Policy", "require-corp")
+        super().end_headers()
+
+
+with http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=web)) as server:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with sync_playwright() as play:
+        browser = play.chromium.launch(args=["--enable-unsafe-swiftshader"])
+        page = browser.new_page()
+        page.on("console", lambda msg: print(msg.text))
+        page.on("pageerror", lambda error: print(error))
+        with page.expect_console_message(lambda msg: "PROTECTED_RESULT=43" in msg.text, timeout=60000):
+            page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
+        browser.close()
+    server.shutdown()
+print("WEB_RELEASE_PROTECTION_OK")
