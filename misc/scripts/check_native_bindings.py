@@ -26,7 +26,8 @@ def run(editor):
     version = props.findtext("PropertyGroup/PackageVersion_Godot_NET_Sdk")
     with TemporaryDirectory(dir=ROOT / "bin", prefix="binding-check-") as work:
         project = Path(work)
-        env = dict(os.environ, NUGET_PACKAGES=str(project / ".packages"))
+        env = dict(os.environ, NUGET_PACKAGES=str(project / ".packages"),
+                   GE_PROBE_API=str(editor.parent / "GodotSharp/Api/Debug/godotEnhancedSharp.dll"))
         (project / "project.godot").write_text(
             'config_version=5\n[application]\nconfig/name="BindingCheck"\n[dotnet]\nproject/assembly_name="BindingCheck"\n'
         )

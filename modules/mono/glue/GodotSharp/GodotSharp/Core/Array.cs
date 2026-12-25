@@ -1003,14 +1003,46 @@ namespace Godot.Collections
         /// Gets an enumerator for this <see cref="Array"/>.
         /// </summary>
         /// <returns>An enumerator.</returns>
-        public IEnumerator<Variant> GetEnumerator()
-        {
-            int count = Count;
+        public Enumerator GetEnumerator() => new(this);
 
-            for (int i = 0; i < count; i++)
+        IEnumerator<Variant> IEnumerable<Variant>.GetEnumerator() => GetEnumerator();
+
+        /// <summary>Enumerates the original range and checks each live index.</summary>
+        public struct Enumerator : IEnumerator<Variant>
+        {
+            private readonly Array _owner;
+            private readonly int _count;
+            private int _index;
+
+            internal Enumerator(Array owner)
             {
-                yield return this[i];
+                _owner = owner;
+                _count = owner.Count;
+                _index = 0;
+                Current = default!;
             }
+
+            /// <inheritdoc/>
+            public Variant Current { get; private set; }
+            object? IEnumerator.Current => Current;
+
+            /// <inheritdoc/>
+            public bool MoveNext()
+            {
+                if (_index >= _count)
+                    return false;
+                Current = _owner[_index++];
+                return true;
+            }
+
+            /// <inheritdoc/>
+            public void Dispose()
+            {
+                _index = _count;
+                Current = default!;
+            }
+
+            void IEnumerator.Reset() => throw new NotSupportedException();
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -1855,14 +1887,46 @@ namespace Godot.Collections
         /// Gets an enumerator for this <see cref="Array{T}"/>.
         /// </summary>
         /// <returns>An enumerator.</returns>
-        public IEnumerator<T> GetEnumerator()
-        {
-            int count = _underlyingArray.Count;
+        public Enumerator GetEnumerator() => new(this);
 
-            for (int i = 0; i < count; i++)
+        IEnumerator<T> IEnumerable<T>.GetEnumerator() => GetEnumerator();
+
+        /// <summary>Enumerates the original range and checks each live index.</summary>
+        public struct Enumerator : IEnumerator<T>
+        {
+            private readonly Array<T> _owner;
+            private readonly int _count;
+            private int _index;
+
+            internal Enumerator(Array<T> owner)
             {
-                yield return this[i];
+                _owner = owner;
+                _count = owner.Count;
+                _index = 0;
+                Current = default!;
             }
+
+            /// <inheritdoc/>
+            public T Current { get; private set; }
+            object? IEnumerator.Current => Current;
+
+            /// <inheritdoc/>
+            public bool MoveNext()
+            {
+                if (_index >= _count)
+                    return false;
+                Current = _owner[_index++];
+                return true;
+            }
+
+            /// <inheritdoc/>
+            public void Dispose()
+            {
+                _index = _count;
+                Current = default!;
+            }
+
+            void IEnumerator.Reset() => throw new NotSupportedException();
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

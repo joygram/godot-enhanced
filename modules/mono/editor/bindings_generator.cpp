@@ -1888,7 +1888,7 @@ Error BindingsGenerator::generate_cs_core_project(const String &p_proj_dir) {
 	cs_icalls_content.append(MEMBER_BEGIN "internal static ulong godot_api_hash = ");
 	cs_icalls_content.append(String::num_uint64(ClassDB::get_api_hash(ClassDB::API_CORE)) + ";\n");
 
-	cs_icalls_content.append(MEMBER_BEGIN "private const int VarArgsSpanThreshold = 10;\n");
+	cs_icalls_content.append(MEMBER_BEGIN "private const int VarArgsSpanThreshold = 16;\n");
 
 	for (const InternalCall &icall : method_icalls) {
 		if (icall.editor_only) {
@@ -2033,7 +2033,7 @@ Error BindingsGenerator::generate_cs_editor_project(const String &p_proj_dir) {
 	cs_icalls_content.append(INDENT1 "internal static ulong godot_api_hash = ");
 	cs_icalls_content.append(String::num_uint64(ClassDB::get_api_hash(ClassDB::API_EDITOR)) + ";\n");
 
-	cs_icalls_content.append(MEMBER_BEGIN "private const int VarArgsSpanThreshold = 10;\n");
+	cs_icalls_content.append(MEMBER_BEGIN "private const int VarArgsSpanThreshold = 16;\n");
 
 	cs_icalls_content.append("\n");
 
@@ -3569,12 +3569,12 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 
 			r_output << INDENT2 "using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(vararg_length, VarArgsSpanThreshold);\n"
 					 << INDENT2 "Span<godot_variant.movable> varargs_span = vararg_length <= VarArgsSpanThreshold ?\n"
-					 << INDENT3 "stackalloc godot_variant.movable[VarArgsSpanThreshold] :\n"
+					 << INDENT3 "stackalloc godot_variant.movable[System.Math.Max(1, vararg_length)] :\n"
 					 << INDENT3 "variantBuffer.Span;\n";
 
 			r_output << INDENT2 "using var pointerBuffer = new NativeCallBuffer<IntPtr>(total_length, VarArgsSpanThreshold);\n"
 					 << INDENT2 "Span<IntPtr> " C_LOCAL_PTRCALL_ARGS "_span = total_length <= VarArgsSpanThreshold ?\n"
-					 << INDENT3 "stackalloc IntPtr[VarArgsSpanThreshold] :\n"
+					 << INDENT3 "stackalloc IntPtr[System.Math.Max(1, total_length)] :\n"
 					 << INDENT3 "pointerBuffer.Span;\n";
 
 			r_output << INDENT2 "fixed (godot_variant.movable* varargs = &MemoryMarshal.GetReference(varargs_span))\n"

@@ -428,18 +428,22 @@ namespace Godot.NativeInterop
             return ret;
         }
 
+        // All elements are overwritten before the array escapes. No reference slots or pinning.
+        private static unsafe T[] CopyPacked<T>(T* source, int length) where T : unmanaged
+        {
+            if (length == 0)
+                return System.Array.Empty<T>();
+
+            var result = GC.AllocateUninitializedArray<T>(length);
+            new ReadOnlySpan<T>(source, length).CopyTo(result);
+            return result;
+        }
+
         // PackedByteArray
 
         public static unsafe byte[] ConvertNativePackedByteArrayToSystemArray(in godot_packed_byte_array p_array)
         {
-            byte* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<byte>();
-            var array = new byte[size];
-            fixed (byte* dest = array)
-                Buffer.MemoryCopy(buffer, dest, size, size);
-            return array;
+            return CopyPacked<byte>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_byte_array ConvertSystemArrayToNativePackedByteArray(scoped Span<byte> p_array)
@@ -459,15 +463,7 @@ namespace Godot.NativeInterop
 
         public static unsafe int[] ConvertNativePackedInt32ArrayToSystemArray(godot_packed_int32_array p_array)
         {
-            int* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<int>();
-            int sizeInBytes = size * sizeof(int);
-            var array = new int[size];
-            fixed (int* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<int>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_int32_array ConvertSystemArrayToNativePackedInt32Array(scoped Span<int> p_array)
@@ -487,15 +483,7 @@ namespace Godot.NativeInterop
 
         public static unsafe long[] ConvertNativePackedInt64ArrayToSystemArray(godot_packed_int64_array p_array)
         {
-            long* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<long>();
-            int sizeInBytes = size * sizeof(long);
-            var array = new long[size];
-            fixed (long* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<long>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_int64_array ConvertSystemArrayToNativePackedInt64Array(scoped Span<long> p_array)
@@ -515,15 +503,7 @@ namespace Godot.NativeInterop
 
         public static unsafe float[] ConvertNativePackedFloat32ArrayToSystemArray(godot_packed_float32_array p_array)
         {
-            float* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<float>();
-            int sizeInBytes = size * sizeof(float);
-            var array = new float[size];
-            fixed (float* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<float>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_float32_array ConvertSystemArrayToNativePackedFloat32Array(scoped Span<float> p_array)
@@ -543,15 +523,7 @@ namespace Godot.NativeInterop
 
         public static unsafe double[] ConvertNativePackedFloat64ArrayToSystemArray(godot_packed_float64_array p_array)
         {
-            double* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<double>();
-            int sizeInBytes = size * sizeof(double);
-            var array = new double[size];
-            fixed (double* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<double>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_float64_array ConvertSystemArrayToNativePackedFloat64Array(scoped Span<double> p_array)
@@ -615,15 +587,7 @@ namespace Godot.NativeInterop
 
         public static unsafe Vector2[] ConvertNativePackedVector2ArrayToSystemArray(godot_packed_vector2_array p_array)
         {
-            Vector2* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<Vector2>();
-            int sizeInBytes = size * sizeof(Vector2);
-            var array = new Vector2[size];
-            fixed (Vector2* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<Vector2>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_vector2_array ConvertSystemArrayToNativePackedVector2Array(scoped Span<Vector2> p_array)
@@ -643,15 +607,7 @@ namespace Godot.NativeInterop
 
         public static unsafe Vector3[] ConvertNativePackedVector3ArrayToSystemArray(godot_packed_vector3_array p_array)
         {
-            Vector3* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<Vector3>();
-            int sizeInBytes = size * sizeof(Vector3);
-            var array = new Vector3[size];
-            fixed (Vector3* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<Vector3>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_vector3_array ConvertSystemArrayToNativePackedVector3Array(scoped Span<Vector3> p_array)
@@ -671,15 +627,7 @@ namespace Godot.NativeInterop
 
         public static unsafe Vector4[] ConvertNativePackedVector4ArrayToSystemArray(godot_packed_vector4_array p_array)
         {
-            Vector4* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<Vector4>();
-            int sizeInBytes = size * sizeof(Vector4);
-            var array = new Vector4[size];
-            fixed (Vector4* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<Vector4>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_vector4_array ConvertSystemArrayToNativePackedVector4Array(scoped Span<Vector4> p_array)
@@ -699,15 +647,7 @@ namespace Godot.NativeInterop
 
         public static unsafe Color[] ConvertNativePackedColorArrayToSystemArray(godot_packed_color_array p_array)
         {
-            Color* buffer = p_array.Buffer;
-            int size = p_array.Size;
-            if (size == 0)
-                return Array.Empty<Color>();
-            int sizeInBytes = size * sizeof(Color);
-            var array = new Color[size];
-            fixed (Color* dest = array)
-                Buffer.MemoryCopy(buffer, dest, sizeInBytes, sizeInBytes);
-            return array;
+            return CopyPacked<Color>(p_array.Buffer, p_array.Size);
         }
 
         public static godot_packed_color_array ConvertSystemArrayToNativePackedColorArray(scoped Span<Color> p_array)

@@ -77,7 +77,7 @@ namespace Godot
             _trampoline = trampoline;
         }
 
-        private const int VarArgsSpanThreshold = 10;
+        private const int VarArgsSpanThreshold = 16;
 
         /// <inheritdoc cref="Call(ReadOnlySpan{Variant})"/>
         public Variant Call(params Variant[] args)
@@ -97,12 +97,12 @@ namespace Godot
 
             using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(argc, VarArgsSpanThreshold);
             Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc godot_variant.movable[VarArgsSpanThreshold] :
+                stackalloc godot_variant.movable[Math.Max(1, argc)] :
                 variantBuffer.Span;
 
             using var pointerBuffer = new NativeCallBuffer<IntPtr>(argc, VarArgsSpanThreshold);
             Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc IntPtr[VarArgsSpanThreshold] :
+                stackalloc IntPtr[Math.Max(1, argc)] :
                 pointerBuffer.Span;
 
             fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)
@@ -159,12 +159,12 @@ namespace Godot
 
             using var variantBuffer = new NativeCallBuffer<godot_variant.movable>(argc, VarArgsSpanThreshold);
             Span<godot_variant.movable> argsStoreSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc godot_variant.movable[VarArgsSpanThreshold] :
+                stackalloc godot_variant.movable[Math.Max(1, argc)] :
                 variantBuffer.Span;
 
             using var pointerBuffer = new NativeCallBuffer<IntPtr>(argc, VarArgsSpanThreshold);
             Span<IntPtr> argsSpan = argc <= VarArgsSpanThreshold ?
-                stackalloc IntPtr[VarArgsSpanThreshold] :
+                stackalloc IntPtr[Math.Max(1, argc)] :
                 pointerBuffer.Span;
 
             fixed (godot_variant* varargs = &MemoryMarshal.GetReference(argsStoreSpan).DangerousSelfRef)

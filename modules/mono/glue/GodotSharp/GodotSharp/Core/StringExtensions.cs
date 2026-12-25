@@ -725,33 +725,46 @@ namespace Godot
         /// <returns>The string with indentation added.</returns>
         public static string Indent(this string instance, string prefix)
         {
-            using var lease = new StringBuilderLease();
-            var sb = lease.Builder;
-            int lineStart = 0;
+            if (instance.Length == 0 || string.IsNullOrEmpty(prefix))
+                return instance;
+            int newline = instance.IndexOf('\n');
+            if (newline < 0)
+                return string.Concat(prefix, instance);
 
-            for (int i = 0; i < instance.Length; i++)
+            // With a single break, concatenate the non-empty parts directly.
+            var tail = instance.AsSpan(newline + 1);
+            if (tail.IndexOf('\n') < 0)
             {
-                char c = instance[i];
-                if (c == '\n')
+                if (tail.IsEmpty)
+                    return newline == 0 ? instance : string.Concat(prefix, instance);
+                return string.Concat(newline == 0 ? ReadOnlySpan<char>.Empty : prefix.AsSpan(),
+                    instance.AsSpan(0, newline + 1), prefix.AsSpan(), tail);
+            }
+
+            int lines = instance[0] == '\n' ? 0 : 1;
+            for (int i = newline + 1; i < instance.Length; i++)
+            {
+                if (instance[i - 1] == '\n' && instance[i] != '\n')
+                    lines++;
+            }
+            if (lines == 0)
+                return instance;
+
+            return string.Create(checked(instance.Length + lines * prefix.Length), (instance, prefix), static (dest, state) =>
+            {
+                int written = 0;
+                bool start = true;
+                foreach (char ch in state.instance)
                 {
-                    if (i == lineStart)
+                    if (start && ch != '\n')
                     {
-                        sb.Append(c); // Leave empty lines empty.
+                        state.prefix.AsSpan().CopyTo(dest[written..]);
+                        written += state.prefix.Length;
                     }
-                    else
-                    {
-                        sb.Append(prefix);
-                        sb.Append(instance.AsSpan(lineStart, i - lineStart + 1));
-                    }
-                    lineStart = i + 1;
+                    dest[written++] = ch;
+                    start = ch == '\n';
                 }
-            }
-            if (lineStart != instance.Length)
-            {
-                sb.Append(prefix);
-                sb.Append(instance.AsSpan(lineStart));
-            }
-            return sb.ToString();
+            });
         }
 
         /// <summary>

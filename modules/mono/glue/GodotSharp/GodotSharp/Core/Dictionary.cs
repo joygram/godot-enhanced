@@ -165,33 +165,78 @@ namespace Godot.Collections
 
         IEnumerable<Variant> IReadOnlyDictionary<Variant, Variant>.Values => Values;
 
-        // Only recycle private, empty wrappers. A nested enumeration cannot see an
-        // active snapshot. The native contents are released on early exit as well.
-        [ThreadStatic] private static Array? _spareKeys;
-
-        internal Array SnapshotKeys()
+        // A copied value enumerator must never return another enumeration's snapshot.
+        internal sealed class KeySnapshot
         {
-            Array? keys = _spareKeys;
-            _spareKeys = null;
-            if (keys == null || !keys.NativeValue.DangerousSelfRef.IsAllocated)
-                return (Array)Keys;
+            [ThreadStatic] private static KeySnapshot? _spare;
+            internal readonly Array Keys;
+            internal long Generation;
 
-            var self = (godot_dictionary)NativeValue;
-            NativeFuncs.godotsharp_dictionary_keys(ref self, out godot_array snapshot);
-            keys.NativeValue.DangerousSelfRef.Dispose();
-            keys.NativeValue = (godot_array.movable)snapshot;
-            return keys;
+            private KeySnapshot(Array keys) => Keys = keys;
+
+            internal static KeySnapshot Rent(Dictionary source)
+            {
+                var snapshot = _spare;
+                _spare = null;
+                if (snapshot == null || !snapshot.Keys.NativeValue.DangerousSelfRef.IsAllocated)
+                    return new KeySnapshot((Array)source.Keys);
+
+                var self = (godot_dictionary)source.NativeValue;
+                NativeFuncs.godotsharp_dictionary_keys(ref self, out godot_array keys);
+                snapshot.Keys.NativeValue.DangerousSelfRef.Dispose();
+                snapshot.Keys.NativeValue = (godot_array.movable)keys;
+                GC.KeepAlive(source);
+                return snapshot;
+            }
+
+            internal void Release(long generation)
+            {
+                if (System.Threading.Interlocked.CompareExchange(ref Generation, generation + 1, generation) != generation)
+                    return;
+                if (_spare != null || !Keys.NativeValue.DangerousSelfRef.IsAllocated)
+                {
+                    Keys.Dispose();
+                    return;
+                }
+                Keys.Clear();
+                _spare = this;
+            }
         }
 
-        internal static void ReleaseKeys(Array keys)
+        internal struct KeyCursor
         {
-            if (_spareKeys != null || !keys.NativeValue.DangerousSelfRef.IsAllocated)
+            private KeySnapshot? _snapshot;
+            private readonly long _generation;
+            private readonly int _count;
+            private int _index;
+
+            internal KeyCursor(Dictionary source)
             {
-                keys.Dispose();
-                return;
+                _snapshot = KeySnapshot.Rent(source);
+                _generation = _snapshot.Generation;
+                _count = _snapshot.Keys.Count;
+                _index = 0;
             }
-            keys.Clear();
-            _spareKeys = keys;
+
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            internal bool Next([NotNullWhen(true)] out Array? keys, out int index)
+            {
+                index = _index;
+                if (index >= _count || _snapshot == null || _snapshot.Generation != _generation)
+                {
+                    keys = null;
+                    return false;
+                }
+                keys = _snapshot.Keys;
+                _index++;
+                return true;
+            }
+
+            internal void Dispose()
+            {
+                _snapshot?.Release(_generation);
+                _snapshot = null;
+            }
         }
 
         /// <summary>
@@ -438,26 +483,53 @@ namespace Godot.Collections
         /// Gets an enumerator for this <see cref="Dictionary"/>.
         /// </summary>
         /// <returns>An enumerator.</returns>
-        public IEnumerator<KeyValuePair<Variant, Variant>> GetEnumerator()
+        public Enumerator GetEnumerator() => new(this);
+
+        IEnumerator<KeyValuePair<Variant, Variant>> IEnumerable<KeyValuePair<Variant, Variant>>.GetEnumerator() => GetEnumerator();
+
+        /// <summary>Enumerates a snapshot of keys with live values. Dispose after use.</summary>
+        public struct Enumerator : IEnumerator<KeyValuePair<Variant, Variant>>
         {
-            // Snapshot only keys. Value changes remain visible, removed keys are skipped.
-            var keys = SnapshotKeys();
-            try
+            private readonly Dictionary _owner;
+            private Dictionary.KeyCursor _cursor;
+
+            internal Enumerator(Dictionary owner)
             {
-                int count = keys.Count;
-                for (int i = 0; i < count; i++)
+                _owner = owner;
+                _cursor = new Dictionary.KeyCursor(owner);
+                Current = default;
+            }
+
+            /// <inheritdoc/>
+            public KeyValuePair<Variant, Variant> Current { get; private set; }
+            object IEnumerator.Current => Current;
+
+            /// <inheritdoc/>
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+            public bool MoveNext()
+            {
+                while (_cursor.Next(out var keys, out int index))
                 {
-                    Variant key = keys[i];
-                    if (TryGetValue(key, out var value))
-                        yield return new(key, value);
-                    else
-                        key.Dispose();
+                    Variant key = keys[index];
+                    if (_owner.TryGetValue(key, out var value))
+                    {
+                        Current = new(key, value);
+                        return true;
+                    }
+                    key.Dispose();
                 }
+                Dispose();
+                return false;
             }
-            finally
+
+            /// <inheritdoc/>
+            public void Dispose()
             {
-                Dictionary.ReleaseKeys(keys);
+                _cursor.Dispose();
+                Current = default;
             }
+
+            void IEnumerator.Reset() => throw new NotSupportedException();
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
@@ -737,6 +809,7 @@ namespace Godot.Collections
 
         IEnumerable<TValue> IReadOnlyDictionary<TKey, TValue>.Values => Values;
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private bool TryReadPair(Array keys, int index, out KeyValuePair<TKey, TValue> pair)
         {
             keys.GetVariantBorrowElementAt(index, out godot_variant key);
@@ -946,23 +1019,51 @@ namespace Godot.Collections
         /// Gets an enumerator for this <see cref="Dictionary{TKey, TValue}"/>.
         /// </summary>
         /// <returns>An enumerator.</returns>
-        public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
+        public Enumerator GetEnumerator() => new(this);
+
+        IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => GetEnumerator();
+
+        /// <summary>Enumerates a snapshot of keys with live values. Dispose after use.</summary>
+        public struct Enumerator : IEnumerator<KeyValuePair<TKey, TValue>>
         {
-            // Snapshot only keys. Value changes remain visible, removed keys are skipped.
-            var keys = _underlyingDict.SnapshotKeys();
-            try
+            private readonly Dictionary<TKey, TValue> _owner;
+            private Dictionary.KeyCursor _cursor;
+
+            internal Enumerator(Dictionary<TKey, TValue> owner)
             {
-                int count = keys.Count;
-                for (int i = 0; i < count; i++)
+                _owner = owner;
+                _cursor = new Dictionary.KeyCursor(owner._underlyingDict);
+                Current = default;
+            }
+
+            /// <inheritdoc/>
+            public KeyValuePair<TKey, TValue> Current { get; private set; }
+            object IEnumerator.Current => Current;
+
+            /// <inheritdoc/>
+            [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+            public bool MoveNext()
+            {
+                while (_cursor.Next(out var keys, out int index))
                 {
-                    if (TryReadPair(keys, i, out var pair))
-                        yield return pair;
+                    if (_owner.TryReadPair(keys, index, out var pair))
+                    {
+                        Current = pair;
+                        return true;
+                    }
                 }
+                Dispose();
+                return false;
             }
-            finally
+
+            /// <inheritdoc/>
+            public void Dispose()
             {
-                Dictionary.ReleaseKeys(keys);
+                _cursor.Dispose();
+                Current = default;
             }
+
+            void IEnumerator.Reset() => throw new NotSupportedException();
         }
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();

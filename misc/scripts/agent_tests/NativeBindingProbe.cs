@@ -6,6 +6,47 @@ using G = Godot.Collections;
 
 public partial class NativeBindingProbe : SceneTree
 {
+#if GE_FULL_AUDIT
+    private delegate bool Restore(G.Array data, out Delegate callback);
+    private static Func<int, int> Offset(int offset) => x => x + offset;
+
+    private static void CheckCallbacks(BindingTarget target)
+    {
+        var type = typeof(GodotObject).Assembly.GetType("Godot.DelegateUtils", true)!;
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+        var save = type.GetMethod("TrySerializeDelegate", flags)!.CreateDelegate<Func<Delegate, G.Array, bool>>();
+        var restore = type.GetMethod("TryDeserializeDelegate", flags)!.CreateDelegate<Restore>();
+        Func<int, int, int> add = BindingTarget.StaticAdd;
+        using var rejected = new G.Array();
+        if (save((Func<string>)new object().ToString, rejected) || rejected.Count != 0)
+            throw new Exception("Unsupported callback");
+        rejected.Add(42);
+        if (restore(rejected, out _)) throw new Exception("Invalid callback data");
+        rejected.Clear();
+        rejected.Add(rejected);
+        bool cyclic = restore(rejected, out _);
+        rejected.Clear();
+        if (cyclic) throw new Exception("Cyclic callback data");
+        for (int i = 0; i < 8; i++)
+        {
+            foreach (Delegate original in new Delegate[] { add, add + add, Offset(i), (Func<ulong>)target.GetInstanceId })
+            {
+                using var data = new G.Array();
+                if (!save(original, data) || !restore(data, out var copy) ||
+                    copy.GetInvocationList().Length != original.GetInvocationList().Length ||
+                    !(copy switch
+                    {
+                        Func<int, int, int> sum => sum(2, 5) == 7,
+                        Func<int, int> offset => offset(2) == 2 + i,
+                        Func<ulong> id => id() == target.GetInstanceId(),
+                        _ => false
+                    }))
+                    throw new Exception($"Delegate round trip {original.Method}");
+            }
+        }
+    }
+#endif
+
     private static void Measure(string label, int repeats, Func<int> run, int expected)
     {
         for (int i = 0; i < 3; i++)
@@ -49,6 +90,15 @@ public partial class NativeBindingProbe : SceneTree
         try
         {
 #if GE_FULL_AUDIT
+            using (var api = System.IO.File.OpenRead(System.Environment.GetEnvironmentVariable("GE_PROBE_API")!))
+            using (var pe = new System.Reflection.PortableExecutable.PEReader(api))
+            {
+                var metadata = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+                var expected = metadata.GetGuid(metadata.GetModuleDefinition().Mvid);
+                if (typeof(GodotObject).Module.ModuleVersionId != expected)
+                    throw new Exception($"Loaded binding module differs from editor API {expected}");
+                GD.Print($"BIND module {expected}");
+            }
             WebBindingAudit.Run();
             var join = typeof(GD).GetMethod("AppendPrintParams",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static,
@@ -81,6 +131,11 @@ public partial class NativeBindingProbe : SceneTree
                 || "1.".PadDecimals(-1) != "1" || "1.2".PadDecimals(3) != "1.200"
                 || "한글\n🍀".Indent(">") != ">한글\n>🍀" || "x".Indent("") != "x")
                 throw new Exception("string formatting");
+            if ("\n\n".Indent("!") != "\n\n" || "\nabc\n\nxyz\n".Indent("!") != "\n!abc\n\n!xyz\n"
+                || "a\r\nb".Indent("▶") != "▶a\r\n▶b" || "x".Indent("a") != "ax")
+                throw new Exception("empty lines");
+            if ("\nx".Indent(">") != "\n>x" || "a\n".Indent(">") != ">a\n" || "\n".Indent(">") != "\n")
+                throw new Exception("single newline");
             Measure("hex128", 1000, () => bytes.HexEncode().Length, 256);
             Measure("html", 10000, () => color.ToHtml().Length, 8);
             Measure("decimals", 10000, () => "1".PadDecimals(12).Length, 14);
@@ -103,6 +158,9 @@ public partial class NativeBindingProbe : SceneTree
             Variant[] twelve = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
             using var instance = script.New(42);
             var target = (BindingTarget)instance.AsGodotObject();
+#if GE_FULL_AUDIT
+            CheckCallbacks(target);
+#endif
             if (target.Number != 42) throw new Exception("constructor");
             var sum = new Callable(target, sumName);
             var local = Callable.From<int, int, int>(BindingTarget.StaticAdd);
@@ -154,6 +212,16 @@ public partial class NativeBindingProbe : SceneTree
                 return items.Count + items[n - 1];
             }, 2 * n - 1);
             var source = new G.Array<int>(list);
+            using (var arrayInterface = ((IEnumerable<int>)source).GetEnumerator())
+            {
+                if (!arrayInterface.MoveNext() || arrayInterface.Current != 0)
+                    throw new Exception("array interface");
+            }
+            Measure("array", 50, () => {
+                int total = 0;
+                foreach (int value in source) total += value;
+                return total;
+            }, n * (n - 1) / 2);
             Measure("concat", 500, () => {
                 var items = source + source;
                 using var storage = (G.Array)items;
@@ -203,7 +271,16 @@ public partial class NativeBindingProbe : SceneTree
                 }
                 if (visited != 5) throw new Exception("early exit");
             }
+            var original = map.GetEnumerator();
+            var copied = original;
+            original.Dispose();
             using var it = map.GetEnumerator();
+            if (copied.MoveNext()) throw new Exception("recycled snapshot");
+            copied.Dispose();
+            using var nestedMap = map.GetEnumerator();
+            if (!nestedMap.MoveNext() || nestedMap.Current.Key != 0) throw new Exception("nested snapshot");
+            using var boxedMap = ((IEnumerable<KeyValuePair<int, int>>)map).GetEnumerator();
+            if (!boxedMap.MoveNext() || boxedMap.Current.Key != 0) throw new Exception("interface snapshot");
             if (!it.MoveNext()) throw new Exception("first");
             map.Remove(1);
             map[2] = 999;

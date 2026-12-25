@@ -1,7 +1,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
@@ -124,116 +123,84 @@ namespace Godot
                 return true;
             }
 
-            if (TrySerializeSingleDelegate(@delegate, out var buffer))
+            var writer = _spareWriter ?? new BinaryWriter(new MemoryStream());
+            _spareWriter = null;
+            var stream = (MemoryStream)writer.BaseStream;
+            bool complete = false;
+            try
             {
-                serializedData.Add(buffer.AsSpan());
+                if (!TrySerializeSingleDelegate(@delegate, writer))
+                    return false;
+                writer.Flush();
+                using Variant bytes = stream.GetBuffer().AsSpan(0, checked((int)stream.Length));
+                serializedData.Add(bytes);
+                complete = true;
                 return true;
             }
-
-            return false;
-        }
-
-        private static bool TrySerializeSingleDelegate(Delegate @delegate, out ArraySegment<byte> buffer)
-        {
-            buffer = default;
-
-            object? target = @delegate.Target;
-
-            switch (target)
+            finally
             {
-                case null:
+                if (complete && stream.Capacity <= 4096 && _spareWriter == null)
                 {
-                    using (var stream = new MemoryStream())
-                    using (var writer = new BinaryWriter(stream))
-                    {
-                        writer.Write((ulong)TargetKind.Static);
-
-                        SerializeType(writer, @delegate.GetType());
-
-                        if (!TrySerializeMethodInfo(writer, @delegate.Method))
-                            return false;
-
-                        return stream.TryGetBuffer(out buffer);
-                    }
+                    stream.GetBuffer().AsSpan(0, (int)stream.Length).Clear();
+                    stream.SetLength(0);
+                    _spareWriter = writer;
                 }
-                case GodotObject godotObject:
+                else
                 {
-                    if (!GodotObject.IsInstanceValid(godotObject))
-                    {
-                        // If the delegate's target has been freed we can't serialize it.
-                        return false;
-                    }
-
-                    using (var stream = new MemoryStream())
-                    using (var writer = new BinaryWriter(stream))
-                    {
-                        writer.Write((ulong)TargetKind.GodotObject);
-                        // ReSharper disable once RedundantCast
-                        writer.Write((ulong)godotObject.GetInstanceId());
-
-                        SerializeType(writer, @delegate.GetType());
-
-                        if (!TrySerializeMethodInfo(writer, @delegate.Method))
-                            return false;
-
-                        return stream.TryGetBuffer(out buffer);
-                    }
-                }
-                default:
-                {
-                    Type targetType = target.GetType();
-
-                    if (targetType.IsDefined(typeof(CompilerGeneratedAttribute), true))
-                    {
-                        // Compiler generated. Probably a closure. Try to serialize it.
-
-                        using (var stream = new MemoryStream())
-                        using (var writer = new BinaryWriter(stream))
-                        {
-                            writer.Write((ulong)TargetKind.CompilerGenerated);
-                            SerializeType(writer, targetType);
-
-                            SerializeType(writer, @delegate.GetType());
-
-                            if (!TrySerializeMethodInfo(writer, @delegate.Method))
-                                return false;
-
-                            FieldInfo[] fields = targetType.GetFields(BindingFlags.Instance | BindingFlags.Public);
-
-                            writer.Write(fields.Length);
-
-                            foreach (FieldInfo field in fields)
-                            {
-                                Type fieldType = field.FieldType;
-
-                                Variant.Type variantType = GD.TypeToVariantType(fieldType);
-
-                                if (variantType == Variant.Type.Nil)
-                                    return false;
-
-                                static byte[] VarToBytes(in godot_variant var)
-                                {
-                                    NativeFuncs.godotsharp_var_to_bytes(var, godot_bool.True, out var varBytes);
-                                    using (varBytes)
-                                        return Marshaling.ConvertNativePackedByteArrayToSystemArray(varBytes);
-                                }
-
-                                writer.Write(field.Name);
-
-                                var fieldValue = field.GetValue(target);
-                                using var fieldValueVariant = RuntimeTypeConversionHelper.ConvertToVariant(fieldValue);
-                                byte[] valueBuffer = VarToBytes(fieldValueVariant);
-                                writer.Write(valueBuffer.Length);
-                                writer.Write(valueBuffer);
-                            }
-
-                            return stream.TryGetBuffer(out buffer);
-                        }
-                    }
-
-                    return false;
+                    writer.Dispose();
                 }
             }
+        }
+
+        [ThreadStatic] private static BinaryWriter? _spareWriter;
+        private static readonly ConditionalWeakTable<Type, FieldInfo[]> ClosureFields = new();
+
+        private static unsafe bool TrySerializeSingleDelegate(Delegate @delegate, BinaryWriter writer)
+        {
+            Type? closure = null;
+            switch (@delegate.Target)
+            {
+                case null:
+                    writer.Write((ulong)TargetKind.Static);
+                    break;
+                case GodotObject godotObject:
+                    if (!GodotObject.IsInstanceValid(godotObject))
+                        return false;
+                    writer.Write((ulong)TargetKind.GodotObject);
+                    writer.Write(godotObject.GetInstanceId());
+                    break;
+                default:
+                    closure = @delegate.Target.GetType();
+                    if (!closure.IsDefined(typeof(CompilerGeneratedAttribute), true))
+                        return false;
+                    writer.Write((ulong)TargetKind.CompilerGenerated);
+                    SerializeType(writer, closure);
+                    break;
+            }
+
+            SerializeType(writer, @delegate.GetType());
+            if (!TrySerializeMethodInfo(writer, @delegate.Method))
+                return false;
+            if (closure == null)
+                return true;
+
+            var fields = ClosureFields.GetValue(closure,
+                static t => t.GetFields(BindingFlags.Instance | BindingFlags.Public));
+            writer.Write(fields.Length);
+            foreach (var field in fields)
+            {
+                if (GD.TypeToVariantType(field.FieldType) == Variant.Type.Nil)
+                    return false;
+                writer.Write(field.Name);
+                using var fieldValue = RuntimeTypeConversionHelper.ConvertToVariant(field.GetValue(@delegate.Target));
+                NativeFuncs.godotsharp_var_to_bytes(fieldValue, godot_bool.True, out var bytes);
+                using (bytes)
+                {
+                    writer.Write(bytes.Size);
+                    writer.Write(new ReadOnlySpan<byte>(bytes.Buffer, bytes.Size));
+                }
+            }
+            return true;
         }
 
         private static bool TrySerializeMethodInfo(BinaryWriter writer, MethodInfo methodInfo)
@@ -263,7 +230,7 @@ namespace Godot
             if (hasReturn)
                 SerializeType(writer, returnType);
 
-            ParameterInfo[] parameters = methodInfo.GetParameters();
+            ParameterInfo[] parameters = CallbackParameters.GetValue(methodInfo, static m => m.GetParameters());
 
             writer.Write(parameters.Length);
 
@@ -359,46 +326,46 @@ namespace Godot
         internal static bool TryDeserializeDelegate(Collections.Array serializedData,
             [MaybeNullWhen(false)] out Delegate @delegate)
         {
+            return TryRestoreList(serializedData, 0, out @delegate);
+        }
+
+        private static bool TryRestoreElement(in Variant element, int depth, [MaybeNullWhen(false)] out Delegate callback)
+        {
+            callback = null;
+            if (element.VariantType == Variant.Type.PackedByteArray)
+                return TryDeserializeSingleDelegate(element.AsByteArray(), out callback);
+            // Multicast delegates are flattened by the writer. Bound recursion for cyclic arrays.
+            if (element.VariantType != Variant.Type.Array || depth >= 32)
+                return false;
+            using var nested = element.AsGodotArray();
+            return TryRestoreList(nested, depth + 1, out callback);
+        }
+
+        private static bool TryRestoreList(Collections.Array serializedData, int depth,
+            [MaybeNullWhen(false)] out Delegate @delegate)
+        {
             @delegate = null;
-
-            if (serializedData.Count == 1)
+            int length = serializedData.Count;
+            if (length == 1)
             {
-                var elem = serializedData[0].Obj;
-
-                if (elem == null)
-                    return false;
-
-                if (elem is Collections.Array multiCastData)
-                    return TryDeserializeDelegate(multiCastData, out @delegate);
-
-                return TryDeserializeSingleDelegate((byte[])elem, out @delegate);
+                using var element = serializedData[0];
+                return TryRestoreElement(element, depth, out @delegate);
             }
 
-            var delegates = new List<Delegate>(serializedData.Count);
-
-            foreach (Variant variantElem in serializedData)
+            using var buffer = new NativeCallBuffer<Delegate>(length, 0);
+            var delegates = buffer.Span;
+            int count = 0;
+            for (int i = 0; i < length; i++)
             {
-                var elem = variantElem.Obj;
-
-                if (elem == null)
-                    continue;
-
-                if (elem is Collections.Array multiCastData)
-                {
-                    if (TryDeserializeDelegate(multiCastData, out Delegate? oneDelegate))
-                        delegates.Add(oneDelegate);
-                }
-                else
-                {
-                    if (TryDeserializeSingleDelegate((byte[])elem, out Delegate? oneDelegate))
-                        delegates.Add(oneDelegate);
-                }
+                using var element = serializedData[i];
+                if (TryRestoreElement(element, depth, out var callback))
+                    delegates[count++] = callback;
             }
 
-            if (delegates.Count <= 0)
+            if (count <= 0)
                 return false;
 
-            @delegate = delegates.Count == 1 ? delegates[0] : Delegate.Combine(CollectionsMarshal.AsSpan(delegates))!;
+            @delegate = count == 1 ? delegates[0] : Delegate.Combine(delegates[..count])!;
             return true;
         }
 
@@ -468,18 +435,24 @@ namespace Godot
 
                         object recreatedTarget = Activator.CreateInstance(targetType)!;
 
+                        var fields = ClosureFields.GetValue(targetType,
+                            static t => t.GetFields(BindingFlags.Instance | BindingFlags.Public));
                         for (int i = 0; i < fieldCount; i++)
                         {
                             string name = reader.ReadString();
                             int valueBufferLength = reader.ReadInt32();
-                            byte[] valueBuffer = reader.ReadBytes(valueBufferLength);
+                            if ((uint)valueBufferLength > stream.Length - stream.Position)
+                                return false;
+                            var valueBuffer = buffer.AsSpan((int)stream.Position, valueBufferLength);
+                            stream.Position += valueBufferLength;
 
-                            FieldInfo? fieldInfo = targetType.GetField(name,
-                                BindingFlags.Instance | BindingFlags.Public);
+                            FieldInfo? fieldInfo = i < fields.Length && fields[i].Name == name
+                                ? fields[i]
+                                : targetType.GetField(name, BindingFlags.Instance | BindingFlags.Public);
 
                             if (fieldInfo != null)
                             {
-                                var variantValue = GD.BytesToVarWithObjects(valueBuffer);
+                                using var variantValue = GD.BytesToVarWithObjects(valueBuffer);
                                 object? managedValue = RuntimeTypeConversionHelper.ConvertToObjectOfType(
                                     (godot_variant)variantValue.NativeVar, fieldInfo.FieldType);
                                 fieldInfo.SetValue(recreatedTarget, managedValue);

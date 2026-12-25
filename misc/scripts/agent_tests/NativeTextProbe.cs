@@ -15,7 +15,9 @@ public partial class NativeTextProbe : SceneTree
         var expected = Read(value);
         if (expected != Input) throw new Exception(expected);
         for (int i = 0; i < 100; i++) Read(value);
-        for (int trial = 0; trial < 3; trial++)
+        // Include one full warm-up pass so tiered JIT and stopwatch initialization
+        // are reported separately from steady-state allocations.
+        for (int trial = -1; trial < 3; trial++)
         {
             var start = GC.GetAllocatedBytesForCurrentThread();
             var stamp = Stopwatch.GetTimestamp();
@@ -23,7 +25,13 @@ public partial class NativeTextProbe : SceneTree
             for (int i = 0; i < 100000; i++) sum += Read(value).Length;
             var elapsed = Stopwatch.GetElapsedTime(stamp);
             long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
-            if (allocated != 0 || sum != 100000 * expected.Length) throw new Exception();
+            if (sum != 100000 * expected.Length) throw new Exception("native text length");
+            if (trial == -1)
+            {
+                GD.Print($"NATIVE_TEXT_WARMUP {value.GetType().Name} {allocated}");
+                continue;
+            }
+            if (allocated != 0) throw new Exception($"native text allocated {allocated} bytes");
             GD.Print($"NATIVE_TEXT {value.GetType().Name} {trial} {elapsed.TotalMilliseconds:F3} {allocated}");
         }
     }
