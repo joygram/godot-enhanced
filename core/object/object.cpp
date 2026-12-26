@@ -1327,7 +1327,8 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 
 	Error err = OK;
 
-	const Variant *inline_args[8];
+	constexpr int INLINE_ARG_COUNT = 8;
+	const Variant *inline_args[INLINE_ARG_COUNT];
 	LocalVector<const Variant *> overflow_args;
 	const Variant **args_mem = inline_args;
 	int previous_source_index = -1;
@@ -1354,7 +1355,7 @@ Error Object::emit_signalp(const StringName &p_name, const Variant **p_args, int
 			if (source_index >= 0) {
 				// Connections with the same unbind count share the argument layout.
 				if (previous_source_index != source_index) {
-					if (previous_source_index < 0 && p_argcount >= int(std::size(inline_args))) {
+					if (previous_source_index < 0 && p_argcount >= INLINE_ARG_COUNT) {
 						overflow_args.resize(uint32_t(p_argcount) + 1);
 						args_mem = overflow_args.ptr();
 					}
