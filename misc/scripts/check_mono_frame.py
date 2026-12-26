@@ -71,7 +71,7 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
             if rejected and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
                 raise RuntimeError("Scene loading stopped after the rejected startup")
             if not rejected:
-                for required in ("MONO_DISPATCH_OK", "MONO_COLLECTIONS_OK", "MONO_MATH_BATCH_OK", "MONO_INTEROP_OK"):
+                for required in ("MONO_NODE_BATCH_OK", "MONO_DISPATCH_OK", "MONO_COLLECTIONS_OK", "MONO_MATH_BATCH_OK", "MONO_INTEROP_OK"):
                     if not any(required in line for line in logs):
                         raise RuntimeError(f"Missing check: {required}")
             if args.wrong_binding and not any("GE binding mismatch" in line and alternate in line for line in logs):

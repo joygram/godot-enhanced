@@ -9,6 +9,7 @@ public partial class FrameTest
         using var script = GD.Load<GDScript>("res://web_compare.gd");
         using var instance = script.New();
         using var gd = instance.As<Node2D>();
+        CompareNodeBatches(gd);
         using var cs = new Node2D();
         using var spatialNode = new Node3D();
         using var method = new StringName("measure");

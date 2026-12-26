@@ -19,7 +19,7 @@ def build(args, work):
         ET.SubElement(sources, "add", key="ge-fixture", value=str(feed))
         ET.ElementTree(config).write(work / "NuGet.Config", encoding="utf-8")
 
-    for name in ("FrameTest.cs", "MatrixChecks.cs", "WebCompare.cs", "pack_mono_frame.gd"):
+    for name in ("FrameTest.cs", "MatrixChecks.cs", "WebCompare.cs", "NodeBatchProbe.cs", "pack_mono_frame.gd"):
         shutil.copy(TESTS / name, work)
     (work / "FrameTest.csproj").write_text(f"""<Project Sdk="Godot.NET.Sdk/{args.sdk}">
 <PropertyGroup>

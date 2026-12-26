@@ -26,6 +26,7 @@ public partial class FrameTest : Node
         CheckMathBatches();
         CheckInterop();
         CheckDirectCalls();
+        CheckNodeBatches();
         VerifyNodeRoute(typeof(Node2D), generic);
         VerifyNodeRoute(typeof(Node3D), generic);
         CheckDispatch();
