@@ -70,6 +70,9 @@ def check_web_struct_returns(module_dir):
 
 
 def configure(env, env_mono):
+    from build_scripts.build_assemblies import generate_sdk_package_versions
+
+    generate_sdk_package_versions()
     if env.editor_build:
         if not module_supports_tools_on(env["platform"]):
             raise RuntimeError("This module does not currently support building for this platform for editor builds.")
@@ -94,11 +97,6 @@ def configure(env, env_mono):
         except FileNotFoundError:
             # It's fine if this directory doesn't exist.
             pass
-
-        # Refresh the GE identity even when the worker reuses an earlier checkout.
-        from build_scripts.build_assemblies import generate_sdk_package_versions
-
-        generate_sdk_package_versions()
 
         if env["dotnet_web_runtime"] == "coreclr12":
             from build_scripts import coreclr_mt

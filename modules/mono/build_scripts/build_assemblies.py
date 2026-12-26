@@ -319,6 +319,36 @@ def generate_sdk_package_versions():
     if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", enhanced):
         raise ValueError("Expected a numeric GE release in ENHANCED_VERSION")
     ge_identity = f"ge-{godotsharp_version_str}-{enhanced}"
+
+    # Workers use both CRLF and LF. Include the actual bridge declarations and
+    # native implementation so same-release table changes cannot share an API.
+    import hashlib
+    import json
+    from pathlib import Path
+
+    module = Path(script_path).parent
+    digest = hashlib.sha256()
+    for relative in (
+        "glue/runtime_interop.cpp",
+        "interop_types.h",
+        "mono_gd/gd_mono_cache.h",
+        "glue/GodotSharp/GodotSharp/Core/NativeInterop/NativeFuncs.cs",
+        "glue/GodotSharp/GodotSharp/Core/NativeInterop/InteropStructs.cs",
+        "glue/GodotSharp/GodotSharp/Core/Bridge/ManagedCallbacks.cs",
+    ):
+        digest.update((module / relative).read_text(encoding="utf-8").encode("utf-8"))
+        digest.update(bytes(1))
+    revision = digest.hexdigest()[:24]
+    versions = json.loads((module / "binding_versions.json").read_text(encoding="utf-8"))
+    if ge_identity in versions and versions[ge_identity] != revision:
+        raise ValueError(
+            f"{ge_identity} is already assigned to a different .NET bridge. "
+            "Bump ENHANCED_VERSION before building the new bindings."
+        )
+    binding = f"{ge_identity}-abi-{revision}"
+    assembly_version = f"{enhanced}.0"
+    write_file_if_different(str(module / "ge_binding_identity.gen.h"), f'#define GE_BINDING_IDENTITY "{binding}"\n')
+
     # NuGet ignores build metadata (+suffix) for package resolution.
     separator = "-" if "-" not in godotsharp_version_str else "."
     godotsharp_version_str += f"{separator}ge.{enhanced}"
@@ -337,6 +367,8 @@ def generate_sdk_package_versions():
     props = f"""<Project>
   <PropertyGroup>
     <GodotEnhancedIdentity>{ge_identity}</GodotEnhancedIdentity>
+    <GodotEnhancedBinding>{binding}</GodotEnhancedBinding>
+    <GodotEnhancedAssemblyVersion>{assembly_version}</GodotEnhancedAssemblyVersion>
     <PackageVersion_GodotSharp>{godotsharp_version_str}</PackageVersion_GodotSharp>
     <PackageVersion_Godot_NET_Sdk>{godotsharp_version_str}</PackageVersion_Godot_NET_Sdk>
     <PackageVersion_Godot_SourceGenerators>{godotsharp_version_str}</PackageVersion_Godot_SourceGenerators>

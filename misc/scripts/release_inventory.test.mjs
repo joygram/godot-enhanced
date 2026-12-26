@@ -27,8 +27,8 @@ test("drafts, incomplete uploads and prereleases do not pass publication", () =>
 	assert.ok(!inspect(version,releases.map(r=>({...r,prerelease:true})),tags).publicReady);
 });
 
-test("GE 1.6 ships only Mono for Web in both configurations", () => {
-    const names = assets("4.8.0-1.6.0").csharp;
+test("GE 1.7 ships only Mono for Web in both configurations", () => {
+    const names = assets("4.8.0-1.7.0").csharp;
     assert.equal(new Set(names).size, 7);
     assert.ok(!names.some(name => /coreclr/i.test(name)));
     for (const mode of ["debug", "release"])

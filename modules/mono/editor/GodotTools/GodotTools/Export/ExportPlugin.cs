@@ -321,7 +321,7 @@ namespace GodotTools.Export
                         // All packs share a RID. Reusing linked DLLs across packs can silently disable threads.
                         bool threaded = (bool)GetOption("variant/thread_support");
                         string pack = threaded ? "mono-threads" : "mono-single";
-                        string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, GeneratedGodotNupkgsVersions.EnhancedIdentity, pack, buildConfig, runtimeIdentifier);
+                        string root = Path.Combine(GodotSharpDirs.ProjectBaseOutputPath, GeneratedGodotNupkgsVersions.EnhancedBinding, pack, buildConfig, runtimeIdentifier);
                         extraProperties.Add($"IntermediateOutputPath={Path.Combine(root, "obj")}/");
                         extraProperties.Add($"OutputPath={Path.Combine(root, "bin")}/");
                         extraProperties.Add($"GodotWebThreads={(threaded ? "true" : "false")}");
@@ -358,7 +358,8 @@ namespace GodotTools.Export
                         throw new InvalidOperationException("Failed to build project. Check MSBuild panel for details.");
                     }
 
-                    if (platform == OS.Platforms.Web)
+                    if (platform == OS.Platforms.Web ||
+                        System.IO.File.Exists(Path.Combine(publishOutputDir, "godotEnhancedSharp.dll")))
                     {
                         string api = Path.Combine(publishOutputDir, "godotEnhancedSharp.dll");
                         if (System.IO.File.Exists(Path.Combine(publishOutputDir, "GodotSharp.dll")) ||
@@ -626,6 +627,7 @@ namespace GodotTools.Export
                 using var contents = entry.Open();
                 var props = System.Xml.Linq.XElement.Load(contents);
                 if ((string?)props.Element("PropertyGroup")?.Element("GodotEnhancedIdentity") == identity &&
+                    (string?)props.Element("PropertyGroup")?.Element("GodotEnhancedBinding") == GeneratedGodotNupkgsVersions.EnhancedBinding &&
                     zip.GetEntry("godot.wasm") is { } wasm && HasRuntimeBanner(wasm, runtime))
                     return ProjectSettings.GlobalizePath(template.Trim());
             }
@@ -637,15 +639,19 @@ namespace GodotTools.Export
         {
             using var stream = wasm.Open();
             byte[] marker = Encoding.ASCII.GetBytes($".{runtime}.enhanced-");
+            byte[] binding = Encoding.ASCII.GetBytes(GeneratedGodotNupkgsVersions.EnhancedBinding + "-f32");
+            bool hasRuntime = false, hasBinding = false;
             byte[] buffer = new byte[65536];
             int carry = 0;
             int read;
             while ((read = stream.Read(buffer, carry, buffer.Length - carry)) > 0)
             {
                 var chunk = buffer.AsSpan(0, carry + read);
-                if (chunk.IndexOf(marker) >= 0)
+                hasRuntime |= chunk.IndexOf(marker) >= 0;
+                hasBinding |= chunk.IndexOf(binding) >= 0;
+                if (hasRuntime && hasBinding)
                     return true;
-                carry = Math.Min(chunk.Length, marker.Length - 1);
+                carry = Math.Min(chunk.Length, Math.Max(marker.Length, binding.Length) - 1);
                 chunk[^carry..].CopyTo(buffer);
             }
             return false;
@@ -658,8 +664,10 @@ namespace GodotTools.Export
             using var pe = new PEReader(stream);
             var metadata = pe.GetMetadataReader();
             return metadata.StringComparer.Equals(metadata.GetAssemblyDefinition().Name, "godotEnhancedSharp") &&
+                metadata.GetAssemblyDefinition().Version.ToString() == GeneratedGodotNupkgsVersions.EnhancedAssemblyVersion &&
                 metadata.ManifestResources.Any(handle => metadata.StringComparer.Equals(
-                    metadata.GetManifestResource(handle).Name, GeneratedGodotNupkgsVersions.EnhancedIdentity));
+                    metadata.GetManifestResource(handle).Name, GeneratedGodotNupkgsVersions.EnhancedBinding +
+                        (System.Runtime.CompilerServices.Unsafe.SizeOf<Vector2>() == 16 ? "-f64" : "-f32")));
         }
 
         private static void RecursePublishContents(string path, Func<string, bool> filterDir,

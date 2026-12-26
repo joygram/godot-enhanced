@@ -1,6 +1,6 @@
 # Godot Enhanced C# 웹 런타임
 
-**GE 1.6.0 웹 빌드와 배포는 Mono 전용이다.** 단일·멀티스레드의 Debug 및 Release 템플릿을 사용한다. 기존 프로젝트의 CoreCLR 사용자 지정 템플릿 경로를 비운다.
+**GE 1.7.0 웹 빌드와 배포는 Mono 전용이다.** 단일·멀티스레드의 Debug 및 Release 템플릿을 사용한다. 기존 프로젝트의 CoreCLR 사용자 지정 템플릿 경로를 비운다.
 
 아래는 이전 실험의 기록이다. CoreCLR 빌드 명령과 내보내기 옵션은 현재 버전에서 사용할 수 없다. [현재 측정과 결정 근거](dotnet-binding-audit.md#browser-matrix)
 

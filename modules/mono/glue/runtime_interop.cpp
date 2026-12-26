@@ -31,6 +31,7 @@
 #include "runtime_interop.h"
 
 #include "../csharp_script.h"
+#include "../ge_binding_identity.gen.h"
 #include "../interop_types.h"
 #include "../managed_callable.h"
 #include "../mono_gd/gd_mono_cache.h"
@@ -125,6 +126,14 @@ static Error append_math_values(Array *p_array, const void *p_data, int32_t p_co
 }
 
 extern "C" {
+
+const char *godotsharp_binding_identity() {
+#ifdef REAL_T_IS_DOUBLE
+	return GE_BINDING_IDENTITY "-f64";
+#else
+	return GE_BINDING_IDENTITY "-f32";
+#endif
+}
 
 Error godotsharp_array_append_math(Array *p_array, const void *p_data, int32_t p_count, int32_t p_type, int32_t p_stride) {
 	ERR_FAIL_COND_V(!p_data || p_count <= 0, ERR_INVALID_PARAMETER);
@@ -1928,6 +1937,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_math_method,
 	(void *)godotsharp_array_append_math,
 	(void *)godotsharp_string_new_with_utf16_length,
+	(void *)godotsharp_binding_identity,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

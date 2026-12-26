@@ -32,9 +32,18 @@ namespace Godot.NativeInterop
                 throw new ArgumentNullException(nameof(unmanagedCallbacks));
 
             if (unmanagedCallbacksSize != sizeof(UnmanagedCallbacks))
-                throw new ArgumentException("Unmanaged callbacks size mismatch.", nameof(unmanagedCallbacksSize));
+                throw new ArgumentException($"GE binding mismatch: engine has {unmanagedCallbacksSize / IntPtr.Size} slots, " +
+                    $"godotEnhancedSharp.dll expects {sizeof(UnmanagedCallbacks) / IntPtr.Size}. Rebuild with the matching GE kit.");
 
-            _unmanagedCallbacks = Unsafe.AsRef<UnmanagedCallbacks>((void*)unmanagedCallbacks);
+            ref readonly var callbacks = ref Unsafe.AsRef<UnmanagedCallbacks>((void*)unmanagedCallbacks);
+            // Bootstrap is the final slot. Validate before publishing any callable API.
+            string expected = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(callbacks.godotsharp_binding_identity());
+            using var marker = typeof(NativeFuncs).Assembly.GetManifestResourceStream(expected);
+            if (marker == null)
+            {
+                throw new InvalidOperationException($"GE binding mismatch: engine requires {expected}. Restore godotEnhancedSharp.dll from the matching GE kit.");
+            }
+            _unmanagedCallbacks = callbacks;
             initialized = true;
         }
 
@@ -667,5 +676,7 @@ namespace Godot.NativeInterop
 
         internal static partial void godotsharp_string_new_with_utf16_length(out godot_string destination,
             char* contents, int length);
+
+        internal static partial IntPtr godotsharp_binding_identity();
     }
 }

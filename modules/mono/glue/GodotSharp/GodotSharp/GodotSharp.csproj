@@ -21,8 +21,12 @@
     <Authors>Godot Engine contributors</Authors>
 
     <PackageId>godotEnhancedSharp</PackageId>
-    <InformationalVersion>$(GodotEnhancedIdentity)</InformationalVersion>
+    <InformationalVersion>$(GodotEnhancedBinding)</InformationalVersion>
+    <_GePrecision>f32</_GePrecision>
+    <_GePrecision Condition="'$(GodotFloat64)' == 'true'">f64</_GePrecision>
     <Version>4.8.0</Version>
+    <AssemblyVersion>$(GodotEnhancedAssemblyVersion)</AssemblyVersion>
+    <FileVersion>$(GodotEnhancedAssemblyVersion)</FileVersion>
     <PackageVersion>$(PackageVersion_GodotSharp)</PackageVersion>
     <RepositoryUrl>https://github.com/godotengine/godot/tree/master/modules/mono/glue/GodotSharp/GodotSharp</RepositoryUrl>
     <PackageProjectUrl>$(RepositoryUrl)</PackageProjectUrl>
@@ -36,6 +40,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="$(GodotSdkPackageVersionsFilePath)" LogicalName="$(GodotEnhancedIdentity)" />
+    <EmbeddedResource Include="../../../ge_binding_identity.gen.h" LogicalName="$(GodotEnhancedBinding)-$(_GePrecision)" WithCulture="false" />
     <!-- SdkPackageVersions.props for easy access -->
     <None Include="$(GodotSdkPackageVersionsFilePath)">
       <Link>SdkPackageVersions.props</Link>

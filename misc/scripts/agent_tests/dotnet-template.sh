@@ -14,11 +14,16 @@ name="godot.web.$target.wasm32$suffix.$runtime"
 python3 - "bin/$name.zip" "$(git rev-parse HEAD)" <<'PY'
 import sys
 from zipfile import ZipFile
+from xml.etree import ElementTree
 
 with ZipFile(sys.argv[1]) as archive:
     if archive.read("godotEnhancedSharp.props") != open("modules/mono/SdkPackageVersions.props", "rb").read():
         sys.exit("GE template package identity mismatch")
-    if sys.argv[2].encode() not in archive.read("godot.wasm"):
+    binding = ElementTree.fromstring(archive.read("godotEnhancedSharp.props")).findtext("PropertyGroup/GodotEnhancedBinding")
+    wasm = archive.read("godot.wasm")
+    if not binding or not any((binding + precision).encode() in wasm for precision in ("-f32", "-f64")):
+        sys.exit("GE template binary binding mismatch")
+    if sys.argv[2].encode() not in wasm:
         sys.exit("Web template does not match the requested commit")
     if not archive.read("godot.js"):
         sys.exit("Missing Godot web loader")

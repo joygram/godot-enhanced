@@ -33,7 +33,7 @@ def check_return(name, native, managed):
     aliases = {
         "Error": ("int",), "int": ("int",), "int32_t": ("int",), "uint32_t": ("uint",),
         "int64_t": ("long", "Int64", "Error"), "bool": ("godot_bool", "bool"),
-        "GCHandleIntPtr": ("IntPtr",), "Object *": ("IntPtr",), "const MethodBind *": ("IntPtr",),
+        "const char *": ("IntPtr",), "GCHandleIntPtr": ("IntPtr",), "Object *": ("IntPtr",), "const MethodBind *": ("IntPtr",),
         "Variant::PTRBuiltInMethod": ("IntPtr",), "String *": ("godot_string*",),
         "godot_variant *": ("godot_variant*",),
         "godotsharp_class_creation_func": ("delegate* unmanaged<godot_bool, IntPtr>",),

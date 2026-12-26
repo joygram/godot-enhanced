@@ -40,6 +40,19 @@
     <Error Text="The project or one of its dependencies references Godot .NET packages which are incompatible with the active Godot C# bindings. The active C# bindings is GodotSharp." Condition="$([System.String]::Copy('%(Reference.Identity)').Contains('Godot.Bindings.dll'))" />
   </Target>
 
+  <!-- Check the resolved PE, including explicit HintPath references and stale NuGet caches. -->
+  <Target Name="CheckEnhancedApiIdentity" AfterTargets="ResolveReferences" BeforeTargets="CoreCompile"
+          Condition="'$(EnableGodotDotNetPreview)' != 'true' and '$(DesignTimeBuild)' != 'true'">
+    <ItemGroup>
+      <_GeApis Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'godotEnhancedSharp' or '%(ReferencePath.Filename)' == 'GodotSharpEditor' or '%(ReferencePath.Filename)' == 'GodotSharp'" />
+    </ItemGroup>
+    <GetAssemblyIdentity AssemblyFiles="@(_GeApis)" Condition="'@(_GeApis)' != ''">
+      <Output TaskParameter="Assemblies" ItemName="_GeResolvedApi" />
+    </GetAssemblyIdentity>
+    <Error Condition="'%(_GeResolvedApi.Identity)' != '' and ('%(_GeResolvedApi.Version)' != '$(GodotEnhancedAssemblyVersion)' or '%(_GeResolvedApi.Name)' == 'GodotSharp')"
+           Text="GE binding mismatch for $(GodotEnhancedIdentity). Expected $(GodotEnhancedAssemblyVersion), found %(_GeResolvedApi.Identity). Restore the matching GE SDK and API packages." />
+  </Target>
+
   <!-- Godot .NET references -->
   <ItemGroup Condition=" '$(EnableGodotDotNetPreview)' == 'true' ">
     <PackageReference Include="Godot" IsImplicitlyDefined="true" Version="$(PackageVersion_GodotDotNet)" />

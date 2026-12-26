@@ -55,7 +55,7 @@ Use the local GE SDK package feed, the matching Release API in `bin/GodotSharp/A
 
 ```powershell
 $editor = "bin/godot.windows.editor.x86_64.console.exe"
-$sdk = "4.8.0-ge.1.6.0"
+$sdk = "4.8.0-ge.1.7.0"
 python misc/scripts/build_mono_frame.py $editor $sdk bin/st.pck
 python misc/scripts/build_mono_frame.py $editor $sdk bin/mt.pck --threads
 python misc/scripts/build_mono_frame.py $editor $sdk bin/no-runtime.pck --missing-feature
