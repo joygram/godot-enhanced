@@ -80,11 +80,54 @@ public partial class FrameTest
         if (a.Position != v2[0] || !a.Scale.IsEqualApprox(skewed.Scale))
             throw new Exception("Lost cached scale or translation");
 
+        var canvasIds = new[] { a.GetInstanceId(), trigger.GetInstanceId() };
+        bool[] visibility = { false, true };
+        CanvasItem.SetVisibleBatch(canvasIds, visibility);
+        bool[] readVisible = { true, false, true };
+        CanvasItem.IsVisibleBatch(canvasIds, readVisible);
+        if (readVisible[0] || !readVisible[1] || !readVisible[2]) throw new Exception("Visibility transfer");
+        CanvasItem.SetVisibleBatch(canvasIds, new[] { true, true });
+        var colors = new[] { Colors.Red, Colors.Blue };
+        CanvasItem.SetModulateBatch(canvasIds, colors);
+        var readColors = new Color[2];
+        CanvasItem.GetModulateBatch(canvasIds, readColors);
+        if (readColors[0] != Colors.Red || readColors[1] != Colors.Blue) throw new Exception("Color transfer");
+        Node.SetProcessPriorityBatch(canvasIds, new[] { -57, 101 });
+        int[] priorities = new int[2];
+        Node.GetProcessPriorityBatch(canvasIds, priorities);
+        if (priorities[0] != -57 || priorities[1] != 101) throw new Exception("Signed property transfer");
+        Node2D.SetRotationBatch(canvasIds, new[] { 0.25f, -0.5f });
+        var angles = new float[2];
+        Node2D.GetRotationBatch(canvasIds, angles);
+        if (angles[0] != 0.25f || angles[1] != -0.5f) throw new Exception("Real property transfer");
+        Node3D.SetTransformBatch(ids3, t3);
+        var matrix = new Transform3D[1];
+        Node3D.GetTransformBatch(ids3, matrix);
+        if (!t3[0].IsEqualApprox(matrix[0])) throw new Exception("3D property transfer");
+        using (var body = new CharacterBody2D())
+        {
+            CharacterBody2D.SetVelocityBatch(new[] { body.GetInstanceId() }, new[] { Vector2.Left });
+            if (body.Velocity != Vector2.Left) throw new Exception("Velocity transfer");
+            body.Free();
+        }
+        using (var audio = new AudioStreamPlayer())
+        {
+            AudioStreamPlayer.SetPitchScaleBatch(new[] { audio.GetInstanceId() }, new[] { 0.75f });
+            if (audio.PitchScale != 0.75f) throw new Exception("Audio transfer");
+            audio.Free();
+        }
+        try
+        {
+            CanvasItem.SetVisibleBatch(ids3, visibility);
+            throw new Exception("Accepted incorrect property receiver");
+        }
+        catch (InvalidOperationException) { }
+        GD.Print("MONO_PROPERTY_BATCH_OK");
         trigger.SetNotifyLocalTransform(true);
         trigger.Victim = a;
         try
         {
-            NodeTransformBatch.SetPositions(new[] { trigger.GetInstanceId(), ids2[0] },
+            Node2D.SetPositionBatch(new[] { trigger.GetInstanceId(), ids2[0] },
                 new[] { Vector2.One, Vector2.Zero });
             throw new Exception("Accepted a node freed by an earlier notification");
         }

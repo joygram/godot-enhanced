@@ -11,7 +11,7 @@
 <p align="center"><strong>The Godot you know. More power to build, playtest, and ship.</strong><br>
 <strong>Godot의 강점은 그대로. 게임 제작부터 출시까지 더 강력하게.</strong></p>
 
-<p align="center"><strong>GE 1.7.6 preview · 개발 중 · C# on desktop and Mono Web</strong><br>
+<p align="center"><strong>GE 1.7.7 preview · 개발 중 · C# on desktop and Mono Web</strong><br>
 <strong>41.7× faster C# dictionary traversal · 6.0× faster array traversal</strong><br>
 <strong>C# 사전 순회 41.7배 · 배열 순회 6.0배 빨라졌어요</strong><br>
 Windows x64 · GE 1.5 → 1.6 · .NET 11 · 1,024 items × 50<br>
@@ -66,7 +66,11 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 
 <a id="csharp-en"></a>
 
-### C# bindings in GE 1.7.6
+### C# bindings in GE 1.7.7
+
+The generator now emits **2,960 batch accessors across 209 types**. For example, pass reusable instance ID and value buffers to `CanvasItem.SetVisibleBatch(ids, flags)` or `CanvasItem.GetModulateBatch(ids, colors)`. Keep the IDs in the same order as the values. Run on the main thread. A setter can trigger callbacks and an error leaves earlier writes in place.
+
+Both Mono Web Release variants passed three runs each with representative property tests and rejected a 1.7.6 assembly in separate checks. The timings below cover **1.7.6 position and transform work**. They do not measure the new property accessors.
 
 [NodeTransformBatch usage and measurements](patches/ge-1.7.6-node-batches.md) · Read or write a span of positions or transforms with one native call. Individual Node2D position updates also preserve the existing basis without recomputing it. These measurements cover 1,024 detached nodes over 20 passes, with setup excluded. The separate immediate write/read test still favors GD.
 
@@ -88,7 +92,7 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 | MT | Node2D | 1.6450 | 3.6015 | 3.2055 | 11.0% | 1.95× | 0 |
 | MT | Node3D | 1.6155 | 3.3330 | 2.9705 | 10.9% | 1.84× | 0 |
 
-For development builds, use `Godot.NET.Sdk/4.8.0-ge.1.7.6` with the 1.7.6 editor and 1.7.6 Mono templates. Restore the packages and rebuild the game. The loader checks the version and binding identity inside `godotEnhancedSharp.dll`. Renaming a 1.6 DLL cannot make it compatible.
+For development builds, use `Godot.NET.Sdk/4.8.0-ge.1.7.7` with the 1.7.7 editor and 1.7.7 Mono templates. Restore the packages and rebuild the game. The loader checks the version and binding identity inside `godotEnhancedSharp.dll`. Renaming a 1.6 DLL cannot make it compatible.
 
 #### GE 1.7.3 generated calls
 
@@ -146,7 +150,7 @@ For repeated copies of a `PackedInt32Array`, allocate a large enough `int[]` onc
 
 In the [0.3.0 comparison](ENHANCED_HISTORY.md), Enhanced C# transferred **12.2 MB** versus **21.8 MB** for Unity WebGL. Unity reached the first screen sooner, **3.10 s** versus **4.44 s**. These are medians of three uncached runs of this game.
 
-**GE 1.7.6 C# Web uses Mono only.** The 1.7.6 tests cover single-threaded and multithreaded Release templates. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
+**GE 1.7.7 C# Web uses Mono only.** The 1.7.7 tests cover single-threaded and multithreaded Release templates. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
 
 Standalone browser tests reproduced a gap in string comparison and hashing without Godot. [Runtime measurements](patches/dotnet-web-runtimes.md#runtime-isolation) · [Research TODO](TODO.md)
 
@@ -321,7 +325,11 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 
 <a id="csharp-ko"></a>
 
-### GE 1.7.6 C# 바인딩
+### GE 1.7.7 C# 바인딩
+
+**209개 타입에 일괄 접근 함수 2,960개**를 생성해요. 예를 들어 여러 노드의 표시 상태를 바꿀 때는 `CanvasItem.SetVisibleBatch(ids, flags)`, 색상을 읽을 때는 `CanvasItem.GetModulateBatch(ids, colors)`를 호출하세요. 인스턴스 ID와 값 버퍼는 같은 순서로 관리하고 재사용하세요. 메인 스레드에서 호출해야 해요. 쓰기 도중 콜백이 실행될 수 있고, 오류가 발생하면 앞에서 적용한 값은 유지돼요.
+
+Mono 웹 Release 두 구성에서 대표 속성 검사를 각각 3회 통과했고, 별도 검사에서 1.7.6 DLL을 모두 거부했어요. 아래 시간은 **1.7.6 위치·변환 테스트** 결과예요. 신규 속성별 속도는 측정하지 않았어요.
 
 [일괄 호출 사용 예제와 실측표](patches/ge-1.7.6-node-batches.md) · Node2D의 위치만 바뀔 때 회전·크기·기울기를 다시 계산하지 않아요. C#에서 여러 노드를 다룰 때는 `NodeTransformBatch`로 위치와 변환을 한꺼번에 읽거나 쓸 수 있어요. 장면 트리 밖의 노드 1,024개를 20회 처리하는 테스트에서 네이티브 호출이 40,960회에서 40회로 줄었어요. 노드 하나에 쓰고 곧바로 읽는 테스트에서는 GD가 여전히 빨랐어요.
 
@@ -329,7 +337,7 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 
 [같은 빌드에서 비교한 노드 호출 시간](patches/ge-1.7.4-node.md) · Node2D 10개와 Node3D 24개 접근자가 C++ 함수를 직접 호출해요. 위치를 2만 번 쓰고 읽는 작업을 측정했고, GD가 여전히 빨랐어요.
 
-개발 빌드는 편집기와 Mono 템플릿을 모두 1.7.6으로 맞추고 프로젝트에서 `Godot.NET.Sdk/4.8.0-ge.1.7.6`을 사용하세요. 패키지를 복원한 뒤 게임을 다시 빌드하세요. 런타임은 `godotEnhancedSharp.dll` 내부의 버전과 바인딩 식별자를 검사해요. 1.6 DLL의 파일명만 바꿔서는 사용할 수 없어요.
+개발 빌드는 편집기와 Mono 템플릿을 모두 1.7.7으로 맞추고 프로젝트에서 `Godot.NET.Sdk/4.8.0-ge.1.7.7`을 사용하세요. 패키지를 복원한 뒤 게임을 다시 빌드하세요. 런타임은 `godotEnhancedSharp.dll` 내부의 버전과 바인딩 식별자를 검사해요. 1.6 DLL의 파일명만 바꿔서는 사용할 수 없어요.
 
 #### GE 1.7.3 생성 코드
 
@@ -364,7 +372,7 @@ Windows x64 헤드리스에서 최적화한 .NET 11 코드로 측정한 중앙�
 
 [0.3.0 당시 측정](ENHANCED_HISTORY.md)에서 전송량은 Enhanced C# **12.2 MB**, Unity WebGL **21.8 MB**였어요. 첫 화면까지는 각각 **4.44초**, **3.10초**로 Unity가 빨랐어요. 같은 게임을 캐시 없이 세 번 실행한 중앙값이에요.
 
-**GE 1.7.6 C# 웹 빌드는 Mono만 사용해요.** 1.7.6에서는 단일·멀티스레드 Release 템플릿을 검증했어요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
+**GE 1.7.7 C# 웹 빌드는 Mono만 사용해요.** 1.7.7에서는 단일·멀티스레드 Release 템플릿을 검증했어요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
 
 Godot 없이 같은 DLL을 브라우저에서 실행해도 문자열 비교와 해싱에서 성능 차이가 나타났어요. [런타임 단독 측정](patches/dotnet-web-runtimes.md#runtime-isolation) · [연구 TODO](TODO.md)
 

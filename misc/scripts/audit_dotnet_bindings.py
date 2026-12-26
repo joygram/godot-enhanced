@@ -130,6 +130,8 @@ def generated():
                                           body.count("ConvertStringToNative"), body.count("InteropUtils.UnmanagedGetManaged"))
         classes.extend(sorted((folder / "GodotObjects").glob("*.cs")))
     seen = set()
+    batch_types = Counter()
+    batch_classes = set()
     expected_direct = {
         (kind, method)
         for kind in ("Node2D", "Node3D")
@@ -181,11 +183,26 @@ def generated():
             direct.add(field)
             expected_direct.discard((path.stem, fields[field]))
             yield path.stem, fields[field], "direct", "direct_ptrcall", 0, 0, 0
+        batches = re.findall(
+            r"public static void (\w+)Batch\(ReadOnlySpan<ulong> ids, (ReadOnlySpan|Span)<(\w+)> values\)"
+            r" => NodeTransformBatch\.(Read|Write)\((MethodBind\d+), ids, values\);", code)
+        if len(batches) != code.count("=> NodeTransformBatch."):
+            raise ValueError(f"Unparsed generated node batch in {path}")
+        for method, span, value, mode, field in batches:
+            if (field not in direct or fields[field] != method or
+                    (span == "Span") != (mode == "Read") or
+                    method.startswith("Set") != (mode == "Write")):
+                raise ValueError(f"Invalid generated batch in {path} {method}")
+            batch_classes.add(path.stem)
+            batch_types[value] += 1
         if len(direct) != code.count("NativeFuncs.godotsharp_method_bind_ptrcall("):
             raise ValueError(f"Unparsed direct binding in {path}")
         if fields.keys() != direct | {field for _, field in calls}:
             raise ValueError(f"Unlinked method bindings in {path}")
     print(f"{len(classes)} generated files, {len(seen)}/{len(bodies)} stubs referenced")
+    print(f"{sum(batch_types.values())} generated batches on {len(batch_classes)} classes: {dict(batch_types)}")
+    if not {"Node2D", "Node3D", "CanvasItem", "AudioStreamPlayer", "CharacterBody2D"} <= batch_classes:
+        raise ValueError("Missing generated batch classes")
     if expected_direct:
         raise ValueError(f"Missing direct ptrcalls {sorted(expected_direct)}")
     if seen != bodies.keys():
