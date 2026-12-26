@@ -14,6 +14,7 @@ public partial struct Variant : IDisposable
     // Struct copies share an owner. Never read a stale pointer from a disposed copy.
     private godot_variant.movable _inline;
     internal readonly godot_variant.movable NativeVar => _disposer is null ? _inline : _disposer.Value;
+    internal readonly object? NativeOwner => _disposer;
     private object? _obj;
     private Disposer? _disposer;
 

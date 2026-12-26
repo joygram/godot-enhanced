@@ -7,6 +7,54 @@ namespace Godot.NativeInterop;
 
 public partial class VariantUtils
 {
+    // For synchronous, non-retaining input parameters only. Native containers
+    // copy on insertion. Slots that take ownership must still use CreateFrom.
+    internal ref struct Input<[MustBeVariant] T>
+    {
+        private readonly object? _owner;
+        internal godot_variant Value;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal Input(scoped in T item)
+        {
+            if (typeof(T) == typeof(Variant))
+            {
+                ref readonly Variant variant = ref Unsafe.As<T, Variant>(ref Unsafe.AsRef(in item));
+                _owner = variant.NativeOwner;
+                Value = (godot_variant)variant.NativeVar;
+            }
+            else
+            {
+                _owner = null;
+                Value = CreateFrom(item);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Dispose()
+        {
+            if (typeof(T) == typeof(Variant))
+                GC.KeepAlive(_owner);
+            else
+                Value.Dispose();
+        }
+    }
+
+    // Consume exactly one owned return value, never a borrowed array element.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static T TakeResult<[MustBeVariant] T>(ref godot_variant value)
+    {
+        var owned = value;
+        value = default;
+        if (typeof(T) == typeof(Variant))
+        {
+            var result = Variant.CreateTakingOwnershipOfDisposableValue(owned);
+            return Unsafe.As<Variant, T>(ref result);
+        }
+        using (owned)
+            return ConvertTo<T>(owned);
+    }
+
     private static InvalidOperationException UnsupportedType<T>() => new InvalidOperationException(
         $"The type is not supported for conversion to/from Variant: '{typeof(T).FullName}'");
 

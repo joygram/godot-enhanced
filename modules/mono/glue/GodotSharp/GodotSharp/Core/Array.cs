@@ -567,9 +567,9 @@ namespace Godot.Collections
             foreach (var item in collection)
             {
                 ThrowIfReadOnly();
-                using var value = VariantUtils.CreateFrom(item);
+                using var value = new VariantUtils.Input<T>(item);
                 var self = (godot_array)NativeValue;
-                _ = NativeFuncs.godotsharp_array_add(ref self, value);
+                _ = NativeFuncs.godotsharp_array_add(ref self, value.Value);
             }
         }
 
@@ -1339,9 +1339,9 @@ namespace Godot.Collections
         {
             ThrowIfReadOnly();
 
-            using var variantValue = VariantUtils.CreateFrom(value);
+            using var variantValue = new VariantUtils.Input<T>(value);
             var self = (godot_array)_underlyingArray.NativeValue;
-            NativeFuncs.godotsharp_array_fill(ref self, variantValue);
+            NativeFuncs.godotsharp_array_fill(ref self, variantValue.Value);
         }
 
         /// <summary>
@@ -1609,9 +1609,9 @@ namespace Godot.Collections
                 return -1;
             }
 
-            using var variantValue = VariantUtils.CreateFrom(item);
+            using var variantValue = new VariantUtils.Input<T>(item);
             var self = (godot_array)_underlyingArray.NativeValue;
-            return NativeFuncs.godotsharp_array_index_of(ref self, variantValue);
+            return NativeFuncs.godotsharp_array_index_of(ref self, variantValue.Value);
         }
 
         /// <summary>
@@ -1634,9 +1634,9 @@ namespace Godot.Collections
                 return -1;
             }
 
-            using var variantValue = VariantUtils.CreateFrom(item);
+            using var variantValue = new VariantUtils.Input<T>(item);
             var self = (godot_array)_underlyingArray.NativeValue;
-            return NativeFuncs.godotsharp_array_index_of(ref self, variantValue, index);
+            return NativeFuncs.godotsharp_array_index_of(ref self, variantValue.Value, index);
         }
 
         /// <summary>
@@ -1679,9 +1679,9 @@ namespace Godot.Collections
             if (index < 0 || index > Count)
                 throw new ArgumentOutOfRangeException(nameof(index));
 
-            using var variantValue = VariantUtils.CreateFrom(item);
+            using var variantValue = new VariantUtils.Input<T>(item);
             var self = (godot_array)_underlyingArray.NativeValue;
-            NativeFuncs.godotsharp_array_insert(ref self, index, variantValue);
+            NativeFuncs.godotsharp_array_insert(ref self, index, variantValue.Value);
         }
 
         /// <summary>
@@ -1738,9 +1738,9 @@ namespace Godot.Collections
         {
             ThrowIfReadOnly();
 
-            using var variantValue = VariantUtils.CreateFrom(item);
+            using var variantValue = new VariantUtils.Input<T>(item);
             var self = (godot_array)_underlyingArray.NativeValue;
-            _ = NativeFuncs.godotsharp_array_add(ref self, variantValue);
+            _ = NativeFuncs.godotsharp_array_add(ref self, variantValue.Value);
         }
 
         /// <summary>
@@ -1825,9 +1825,9 @@ namespace Godot.Collections
                 return -1;
             }
 
-            using var variantValue = VariantUtils.CreateFrom(item);
+            using var variantValue = new VariantUtils.Input<T>(item);
             var self = (godot_array)_underlyingArray.NativeValue;
-            return NativeFuncs.godotsharp_array_binary_search(ref self, index, count, variantValue);
+            return NativeFuncs.godotsharp_array_binary_search(ref self, index, count, variantValue.Value);
         }
 
         /// <summary>
@@ -1918,7 +1918,7 @@ namespace Godot.Collections
                     array[arrayIndex + i] = this[i];
                 return;
             }
-            CopyTo(array.AsSpan(arrayIndex, count));
+            CopyElements(array.AsSpan(arrayIndex, count));
         }
 
         /// <summary>Copies all elements into caller-owned storage and returns the number written.</summary>
@@ -1928,6 +1928,12 @@ namespace Godot.Collections
             int count = Count;
             if (destination.Length < count)
                 throw new ArgumentException("The destination is too short.", nameof(destination));
+            return CopyElements(destination[..count]);
+        }
+
+        private unsafe int CopyElements(Span<T> destination)
+        {
+            int count = destination.Length;
             if (count == 0)
                 return 0;
 

@@ -321,3 +321,11 @@ Historical invocation with two archived assemblies. MathTiming now rejects non-M
 ```powershell
 python misc/scripts/compare_math_routes.py bin/matrix/mathcompare/old/godotEnhancedSharp.dll bin/matrix/mathcompare/before/godotEnhancedSharp.dll patches/native-math-recheck.csv
 ```
+
+### Collection argument and result ownership
+
+The C# wrappers now borrow existing Variant inputs for synchronous typed array and dictionary calls. The scoped input keeps the native owner alive until the call returns. Other types continue to dispose their temporary conversions. Array slots that take ownership still get independent copies. Callers must not dispose a borrowed argument during a call.
+
+The native dictionary lookup constructs an owned result. Typed indexers, TryGetValue and mutable enumeration transfer that result directly when TValue is Variant. Other result types convert and release it. Frozen snapshots still copy borrowed elements. Array copy into an existing managed array also reuses the count validated by the caller.
+
+The browser probe requires MONO_COLLECTIONS_OK. It disposes the input strings, removes the native entries, releases the cursor, forces collection and checks the returned values. It also verifies a typed copy with a nonzero offset and sentinel elements. This exercises ownership and bounds, without measuring throughput or GC frequency.

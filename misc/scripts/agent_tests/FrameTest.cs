@@ -7,6 +7,7 @@ public partial class FrameTest : Node
         if (Type.GetType("Mono.RuntimeStructs") == null && Type.GetType("Mono.Runtime") == null)
             throw new Exception("Expected Mono");
         MatrixChecks.Run();
+        CheckCollections();
         AddChild(victim);
         victim.QueueFree();
         if (!victim.IsQueuedForDeletion()) throw new Exception("QueueFree");
@@ -30,6 +31,51 @@ public partial class FrameTest : Node
         GD.Print("MONO_NATIVE_MATRIX_OK");
         RenderingServer.RequestFrameDrawnCallback(Callable.From(OnDraw));
     }
+
+    private static void CheckCollections()
+    {
+        var array = new Godot.Collections.Array<Variant>();
+        var map = new Godot.Collections.Dictionary<Variant, Variant>();
+        using var arrayOwner = (Godot.Collections.Array)array;
+        using var mapOwner = (Godot.Collections.Dictionary)map;
+        using (Variant source = "payload")
+        using (Variant key = "key")
+        {
+            array.Add(source);
+            array.Insert(0, source);
+            array.Fill(source);
+            map.Add(key, source);
+            map[key] = source;
+            if (!map.ContainsKey(key) || array.IndexOf(source, 1) != 1 || array.BinarySearch(source) < 0)
+                throw new Exception("Borrowed collection argument");
+        }
+
+        using Variant lookup = "key";
+        using var indexed = map[lookup];
+        if (!map.TryGetValue(lookup, out var found)) throw new Exception("Missing owned result");
+        using var result = found;
+        using var element = array[1];
+        array.Clear();
+        using var cursor = map.GetEnumerator();
+        if (!cursor.MoveNext()) throw new Exception("Missing dictionary pair");
+        using var pairKey = cursor.Current.Key;
+        using var pairValue = cursor.Current.Value;
+        if (!map.Remove(lookup) || map.TryGetValue(lookup, out _)) throw new Exception("Key removal");
+        cursor.Dispose();
+        GC.Collect();
+        if (indexed.AsString() != "payload" || result.AsString() != "payload" ||
+            element.AsString() != "payload" || pairKey.AsString() != "key" || pairValue.AsString() != "payload")
+            throw new Exception("Collection result lifetime");
+
+        var ints = new Godot.Collections.Array<int>(new[] { 5, 8 });
+        using var intsOwner = (Godot.Collections.Array)ints;
+        int[] output = { -1, -1, -1, -1 };
+        ints.CopyTo(output, 1);
+        if (output[0] != -1 || output[1] != 5 || output[2] != 8 || output[3] != -1)
+            throw new Exception("Typed copy range");
+        GD.Print("MONO_COLLECTIONS_OK");
+    }
+
     private readonly ShaderMaterial spatial = new();
     private readonly Node victim = new();
     private int draws;

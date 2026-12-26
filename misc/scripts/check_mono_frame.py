@@ -44,7 +44,7 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
             page.on("pageerror", lambda error: logs.append("PAGE_ERROR " + str(error)))
             marker = "Cannot reload C# script" if args.missing_feature else "MONO_WEB_FRAME_OK"
             try:
-                with page.expect_console_message(predicate=lambda msg: marker in msg.text or "START_FAILED" in msg.text, timeout=60000):
+                with page.expect_console_message(predicate=lambda msg: marker in msg.text or "START_FAILED" in msg.text or ("ERROR:" in msg.text and not args.missing_feature), timeout=60000):
                     page.goto(f"http://127.0.0.1:{server.server_port}")
                 if args.missing_feature:
                     page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))")
@@ -58,6 +58,8 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
                 raise RuntimeError("Browser reported an engine failure")
             if args.missing_feature and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
                 raise RuntimeError("Scene loading stopped after the missing feature diagnostic")
+            if not args.missing_feature and not any("MONO_COLLECTIONS_OK" in line for line in logs):
+                raise RuntimeError("Missing Mono collection checks")
             if args.missing_feature == any("MONO_NATIVE_MATRIX_OK" in line for line in logs):
                 raise RuntimeError("Unexpected managed initialization state")
         finally:
