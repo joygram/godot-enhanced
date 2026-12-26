@@ -4,12 +4,21 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 TESTS = Path(__file__).resolve().parent / "agent_tests"
 
 
 def build(args, work):
+    # SDK resolution precedes project restore. Scope the local feed to this fixture.
+    feed = ROOT / "bin/nuget"
+    if (feed / f"Godot.NET.Sdk.{args.sdk}.nupkg").is_file():
+        config = ET.Element("configuration")
+        sources = ET.SubElement(config, "packageSources")
+        ET.SubElement(sources, "add", key="ge-fixture", value=str(feed))
+        ET.ElementTree(config).write(work / "NuGet.Config", encoding="utf-8")
+
     for name in ("FrameTest.cs", "MatrixChecks.cs", "WebCompare.cs", "pack_mono_frame.gd"):
         shutil.copy(TESTS / name, work)
     (work / "FrameTest.csproj").write_text(f"""<Project Sdk="Godot.NET.Sdk/{args.sdk}">

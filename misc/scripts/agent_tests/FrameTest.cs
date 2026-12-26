@@ -23,6 +23,7 @@ public partial class FrameTest : Node
         CheckCollections();
         CheckMathBatches();
         CheckInterop();
+        CheckDirectCalls();
         CheckDispatch();
         Dispatcher.SynchronizationContext.Post(_ => framePostRan = true, null);
         using var scriptValue = GetScript();
@@ -173,6 +174,37 @@ public partial class FrameTest : Node
             throw new Exception($"Math batch copy {typeof(T)}");
         if (!source[1].Equals(default(T)) || !source[2].Equals(value))
             throw new Exception($"Math batch append {typeof(T)}");
+    }
+
+    private static void CheckDirectCalls()
+    {
+        var item = RenderingServer.CanvasItemCreate();
+        if (!item.IsValid) throw new Exception("Invalid canvas RID");
+        try
+        {
+            RenderingServer.CanvasItemSetVisible(item, false);
+            RenderingServer.CanvasItemSetTransform(item, Transform2D.Identity);
+        }
+        finally
+        {
+            RenderingServer.FreeRid(item);
+        }
+
+        var node = new Node2D();
+        node.Position = new Vector2(-3, 7);
+        node.ProcessPriority = -17;
+        node.ProcessMode = ProcessModeEnum.Disabled;
+        if (node.Position != new Vector2(-3, 7) || node.ProcessPriority != -17 ||
+            node.ProcessMode != ProcessModeEnum.Disabled)
+            throw new Exception("Direct value round trip");
+        node.Free();
+        try
+        {
+            _ = node.Position;
+            throw new Exception("Disposed receiver survived direct call");
+        }
+        catch (ObjectDisposedException) { }
+        GD.Print("MONO_DIRECT_CALLS_OK");
     }
 
     private static void CheckInterop()

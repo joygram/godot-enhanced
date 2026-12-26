@@ -5088,6 +5088,7 @@ void BindingsGenerator::_populate_builtin_type_interfaces() {
 	// RID
 	itype = TypeInterface();
 	itype.name = "RID";
+	itype.direct_value = true;
 	itype.cname = itype.name;
 	itype.proxy_name = "Rid";
 	itype.cs_type = itype.proxy_name;
