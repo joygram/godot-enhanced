@@ -93,7 +93,7 @@ C# 순서:
 - 동적 조합·외부 설정으로 찾는 메서드는 `[System.Reflection.Obfuscation(Exclude = true)]` 부여 후 호출 검증
 - 원본 C# 스크립트와 게시 폴더의 디버그 심볼 제외. IL 본문·문자열은 여전히 분석 가능. 비밀값 저장 금지
 - 로컬 매핑 = `.godot/mono/release-maps/<게임 DLL SHA256>.json`. 오류 분석용으로 빌드별 보관, 배포 제외
-- 검증 = Python Playwright와 Chromium 설치 후 저장소 루트에서 `python misc/scripts/agent_tests/web_release_protection.py <.NET 편집기> <web_release.zip>` 실행
+- 검증 = Python Playwright와 Chromium 설치 후 저장소 루트에서 `python misc/scripts/agent_tests/web_release_protection.py <.NET 편집기> <web_mono_release.zip>` 실행
 - 통과 기준 = 보호 켬·끔 PCK 비교, Chromium의 시그널·리플렉션 계산 결과 43, 일반판 → 확장판 → 일반판 저장값 41 → 42 → 43, `WEB_RELEASE_PROTECTION_OK`
 
 Linux arm64:
@@ -156,7 +156,7 @@ C# 브리지 규격을 변경할 때는 먼저 `ENHANCED_VERSION`을 올리고 �
 
 ### Unified release version
 
-The current release pairs Godot 4.8.0 with Enhanced 1.5.0. Use `npm run release:versions` to compare published tags, drafts, commits and required assets. The historical installer mapping for editor 1.3.0 remains available to existing users.
+The current release pairs Godot 4.8.0 with Enhanced 1.7.7. Use `npm run release:versions` to compare published tags, drafts, commits and required assets. The historical installer mapping for editor 1.3.0 remains available to existing users.
 
 ## 5. 릴리스 (관리자)
 

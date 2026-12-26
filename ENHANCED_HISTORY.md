@@ -2,7 +2,12 @@
 
 Patched build of [Godot Engine](https://github.com/godotengine/godot) [`4.8-stable`](https://github.com/godotengine/godot/commit/6b1d9928daae3867beddb1110a99468b4b09cf34). See the [current guide](README.md) for the source version. The 1.3.0 editor uses the published 1.2.0 web templates. The [1.3.0 C# kit](https://github.com/joygram/godot-enhanced/releases/tag/dotnet-web-4.8.0-1.3.0) includes SQLite in its web templates.
 
-## 4.8.0-1.7.0 (unreleased)
+## 4.8.0-1.7.7
+
+- The editor, GDX, web templates and C# kits share [5724fe4494](https://github.com/joygram/godot-enhanced/commit/5724fe449485fa14aec042b0120f852a127ff353). Use `Godot.NET.Sdk/4.8.0-ge.1.7.7` and rebuild C# projects.
+- Batch 2D and 3D transforms and use 2,960 generated accessors across 209 types. [Measurements](patches/ge-1.7.7-node-batches.csv) · [YangVil](patches/yangvil-177.md) · [Open work](TODO.md#ge177-next)
+
+## 4.8.0-1.7.0 (development history)
 
 - Use Godot.NET.Sdk/4.8.0-ge.1.7.0, the 1.7.0 editor and matching Mono Web templates together. The API assembly version is 1.7.0.0. The SDK, export plugin and runtime reject stale C# bindings.
 - Batch Transform2D, Transform3D, Basis, Projection and Aabb array writes. Reuse native storage and streamline managed callbacks, script construction and string conversion.

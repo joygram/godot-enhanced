@@ -8,10 +8,16 @@ import sys
 import tempfile
 import threading
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 
 from playwright.sync_api import sync_playwright
 
 editor, template = [pathlib.Path(arg).resolve() for arg in sys.argv[1:]]
+with zipfile.ZipFile(template) as archive:
+    sdk_version = ET.fromstring(archive.read("godotEnhancedSharp.props")).findtext("PropertyGroup/PackageVersion_Godot_NET_Sdk")
+if not sdk_version:
+    raise ValueError("The template does not specify the Godot.NET.Sdk version")
 scratch = tempfile.TemporaryDirectory(dir="bin", prefix="web-protection-")
 root = pathlib.Path(scratch.name).resolve()
 game = root / "game"
@@ -80,7 +86,7 @@ public partial class Main : Node {
     }
 }
 ''')
-write("ProtectTest.csproj", '''<Project Sdk="Godot.NET.Sdk/4.8.0">
+write("ProtectTest.csproj", f'''<Project Sdk="Godot.NET.Sdk/{sdk_version}">
 <PropertyGroup>
 <TargetFramework>net11.0</TargetFramework>
 <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
