@@ -59,7 +59,7 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
             if args.missing_feature and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
                 raise RuntimeError("Scene loading stopped after the missing feature diagnostic")
             if not args.missing_feature:
-                for required in ("MONO_DISPATCH_OK", "MONO_COLLECTIONS_OK", "MONO_MATH_BATCH_OK"):
+                for required in ("MONO_DISPATCH_OK", "MONO_COLLECTIONS_OK", "MONO_MATH_BATCH_OK", "MONO_INTEROP_OK"):
                     if not any(required in line for line in logs):
                         raise RuntimeError(f"Missing check: {required}")
             if args.missing_feature == any("MONO_NATIVE_MATRIX_OK" in line for line in logs):

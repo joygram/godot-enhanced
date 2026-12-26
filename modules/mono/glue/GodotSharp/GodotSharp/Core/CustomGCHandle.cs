@@ -81,7 +81,10 @@ public static class CustomGCHandle
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static GCHandle AllocStrong(object value)
     {
-        if (AlcReloadCfg.IsAlcReloadingEnabled && value is Delegate callback)
+        if (!AlcReloadCfg.IsAlcReloadingEnabled)
+            return GCHandle.Alloc(value, GCHandleType.Normal);
+
+        if (value is Delegate callback)
         {
             foreach (var entry in Delegate.EnumerateInvocationList(callback))
             {

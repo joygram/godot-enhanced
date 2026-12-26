@@ -661,7 +661,8 @@ namespace Godot.NativeInterop
 
         internal static partial IntPtr godotsharp_math_method(int type, scoped in godot_string_name name, uint hash);
 
-        internal static partial Error godotsharp_array_append_math(scoped ref godot_array array,
+        // C++ Error has a 32-bit ABI. The generated C# Error enum is 64-bit.
+        internal static partial int godotsharp_array_append_math(scoped ref godot_array array,
             void* data, int count, int type, int stride);
 
         internal static partial void godotsharp_string_new_with_utf16_length(out godot_string destination,

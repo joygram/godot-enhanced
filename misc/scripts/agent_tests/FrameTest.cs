@@ -6,6 +6,15 @@ using System.Threading.Tasks;
 
 public partial class FrameTest : Node
 {
+    private readonly bool constructed;
+
+    public FrameTest() { }
+
+    public FrameTest(int number, bool enabled, string name, Vector2 direction, Node owner)
+    {
+        constructed = number == 71 && enabled && name == "생성자" && direction == Vector2.Up && owner != null;
+    }
+
     public override void _Ready()
     {
         if (Type.GetType("Mono.RuntimeStructs") == null && Type.GetType("Mono.Runtime") == null)
@@ -13,7 +22,18 @@ public partial class FrameTest : Node
         MatrixChecks.Run();
         CheckCollections();
         CheckMathBatches();
+        CheckInterop();
         CheckDispatch();
+        Dispatcher.SynchronizationContext.Post(_ => framePostRan = true, null);
+        using var scriptValue = GetScript();
+        var script = scriptValue.As<CSharpScript>();
+        for (int i = 0; i < 2; i++)
+        {
+            using var created = script.New(71, true, "생성자", Vector2.Up, this);
+            var node = created.As<FrameTest>();
+            if (node == null || !node.constructed) throw new Exception("Constructor arguments");
+            node.Free();
+        }
         AddChild(victim);
         victim.QueueFree();
         if (!victim.IsQueuedForDeletion()) throw new Exception("QueueFree");
@@ -44,6 +64,7 @@ public partial class FrameTest : Node
     [Rpc]
     public void ProbeRpc(int value) { }
 
+    private bool framePostRan;
     private bool deferredRan;
 
     private static void ReadLast(object callback, NativeVariantPtrArgs args, out godot_variant result)
@@ -135,6 +156,12 @@ public partial class FrameTest : Node
 
     private static void CheckBatch<[MustBeVariant] T>(T value) where T : struct, IEquatable<T>
     {
+        using var untyped = new Godot.Collections.Array();
+        untyped.Add(13);
+        untyped.AddRange<T>(new T[] { value, default });
+        using var untypedValue = untyped[1];
+        if (untyped.Count != 3 || untyped[0].AsInt32() != 13 || !untypedValue.As<T>().Equals(value))
+            throw new Exception($"Untyped append {typeof(T)}");
         var source = new Godot.Collections.Array<T>();
         using var owner = (Godot.Collections.Array)source;
         source.Add(value);
@@ -146,6 +173,46 @@ public partial class FrameTest : Node
             throw new Exception($"Math batch copy {typeof(T)}");
         if (!source[1].Equals(default(T)) || !source[2].Equals(value))
             throw new Exception($"Math batch append {typeof(T)}");
+    }
+
+    private static void CheckInterop()
+    {
+        foreach (var text in new[] { "", "ASCII", "한글日本語", "A🍀끝", "가\0나", "\uFEFFhello" })
+        {
+            using Variant variant = text;
+            string expected = text switch { "가\0나" => "가", "\uFEFFhello" => "hello", _ => text };
+            if (variant.AsString() != expected)
+                throw new Exception("UTF-16 conversion");
+        }
+
+        using var map = new Godot.Collections.Dictionary();
+        using Variant first = "first";
+        using Variant removed = "removed";
+        using Variant last = "last";
+        map.Add(first, 1);
+        map.Add(removed, 2);
+        map.Add(last, 3);
+        using (var cursor = map.GetEnumerator())
+        {
+            if (!cursor.MoveNext()) throw new Exception("Initial key");
+            using var initial = cursor.Current.Key;
+            map.Remove(removed);
+            map[last] = 8;
+            if (!cursor.MoveNext()) throw new Exception("Live key");
+            using var final = cursor.Current.Key;
+            if (initial.AsString() != "first" || final.AsString() != "last" ||
+                cursor.Current.Value.AsInt32() != 8 || cursor.MoveNext())
+                throw new Exception("Live dictionary mutation");
+        }
+        map.MakeReadOnly();
+        int total = 0;
+        foreach (var pair in map)
+        {
+            using var key = pair.Key;
+            total += pair.Value.AsInt32();
+        }
+        if (total != 9) throw new Exception("Frozen dictionary");
+        GD.Print("MONO_INTEROP_OK");
     }
 
     private static void CheckCollections()
@@ -215,6 +282,7 @@ public partial class FrameTest : Node
             var pixel = image.GetPixel(16, 16);
             if (pixel.R < 0.9f || pixel.G > 0.1f || pixel.B > 0.1f)
                 throw new Exception($"Unexpected canvas pixel {pixel}");
+            if (!framePostRan) throw new Exception("Default scheduler lost a frame callback");
             if (!deferredRan) throw new Exception("Deferred zero-argument callback");
             GD.Print("MONO_WEB_FRAME_OK");
         }

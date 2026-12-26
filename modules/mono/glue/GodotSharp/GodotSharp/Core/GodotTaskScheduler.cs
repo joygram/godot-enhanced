@@ -93,8 +93,10 @@ namespace Godot
         /// </summary>
         public void Activate()
         {
-            ExecuteQueuedTasks();
-            Context.ExecutePendingContinuations();
+            if (_hasTasks)
+                ExecuteQueuedTasks();
+            if (Context.HasPending)
+                Context.ExecutePendingContinuations();
         }
 
         /// <summary>

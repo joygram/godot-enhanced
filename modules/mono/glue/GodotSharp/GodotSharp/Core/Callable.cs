@@ -91,47 +91,46 @@ namespace Godot
         public unsafe Variant Call(params ReadOnlySpan<Variant> args)
         {
             int argc = args.Length;
+            bool managed = _delegate != null && _trampoline != null;
             if (argc == 0)
-                return InvokePrepared(null, 0);
+                return managed ? InvokeManaged(null, 0) : InvokeNative(null, 0);
 
             using var owners = new NativeArgumentBuffer.Owners(args);
-            int words = NativeArgumentBuffer.WordCount(argc, argc);
+            int words = NativeArgumentBuffer.WordCount(argc, managed ? 0 : argc);
             using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);
             Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;
             fixed (long* buffer = storage)
             {
                 var varargs = (godot_variant*)buffer;
-                var argsPtr = (IntPtr*)(varargs + argc);
                 for (int i = 0; i < argc; i++)
-                {
                     varargs[i] = (godot_variant)args[i].NativeVar;
-                    argsPtr[i] = new IntPtr(&varargs[i]);
-                }
+                if (managed)
+                    return InvokeManaged(varargs, argc);
 
-                return InvokePrepared((godot_variant**)argsPtr, argc);
+                var argsPtr = (godot_variant**)(varargs + argc);
+                for (int i = 0; i < argc; i++)
+                    argsPtr[i] = varargs + i;
+                return InvokeNative(argsPtr, argc);
             }
         }
 
-        private unsafe Variant InvokePrepared(godot_variant** argsPtr, int argc)
+        private unsafe Variant InvokeManaged(godot_variant* values, int argc)
         {
-            // A synchronous managed callback already has a rooted delegate and a
-            // typed trampoline. Deferred calls still need native ownership.
-            if (_delegate != null && _trampoline != null)
+            _ = GodotObject.GetPtr(_target);
+            try
             {
-                _ = GodotObject.GetPtr(_target);
-                try
-                {
-                    _trampoline(_delegate, new NativeVariantPtrArgs(argsPtr, argc),
-                        out godot_variant result);
-                    return Variant.CreateTakingOwnershipOfDisposableValue(result);
-                }
-                catch (Exception e)
-                {
-                    ExceptionUtils.LogException(e);
-                    return default;
-                }
+                _trampoline(_delegate, new NativeVariantPtrArgs(values, argc), out godot_variant result);
+                return Variant.CreateTakingOwnershipOfDisposableValue(result);
             }
+            catch (Exception e)
+            {
+                ExceptionUtils.LogException(e);
+                return default;
+            }
+        }
 
+        private unsafe Variant InvokeNative(godot_variant** argsPtr, int argc)
+        {
             using godot_callable callable = Marshaling.ConvertCallableToNative(this);
             godot_variant ret = NativeFuncs.godotsharp_callable_call(callable,
                 argsPtr, argc, out godot_variant_call_error vcall_error);

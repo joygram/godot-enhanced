@@ -8,11 +8,21 @@ namespace Godot.NativeInterop
     public unsafe ref struct NativeVariantPtrArgs
     {
         private godot_variant** _args;
+        private godot_variant* _packed;
         private int _argc;
 
         internal NativeVariantPtrArgs(godot_variant** args, int argc)
         {
             _args = args;
+            _packed = null;
+            _argc = argc;
+        }
+
+        // Synchronous managed calls already have contiguous borrowed values.
+        internal NativeVariantPtrArgs(godot_variant* packed, int argc)
+        {
+            _args = null;
+            _packed = packed;
             _argc = argc;
         }
 
@@ -32,7 +42,9 @@ namespace Godot.NativeInterop
             {
                 if ((uint)index >= (uint)_argc)
                     throw new System.IndexOutOfRangeException();
-                return ref *_args[index];
+                if (_args != null)
+                    return ref *_args[index];
+                return ref _packed[index];
             }
         }
     }

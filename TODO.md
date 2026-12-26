@@ -20,7 +20,7 @@
 - [x] 렌더 제출 번호별 콜백, 재등록, 분리 렌더 스레드 장치 반환, Vulkan 일반·분리 모드 2D 및 3D 픽셀 검사
 - [x] 뷰포트 타임스탬프 수명, 캔버스 조회, 화면 전송 목록, 3D 가시성 마스크 조회 경로 수정
 - [x] Mono browser-wasm 독립 실행에서 2D·3D 변환과 투영 행렬 성분, 동일 버퍼, 역방향 곱셈 검사
-- [x] Mono 웹 엔진 999c30761d 단일·멀티 스레드 × 디버그·릴리즈 4종에서 C# 연동, 2D·3D 픽셀, 객체 해제 및 런타임 초기화 누락 검사 통과. [검증 조건](patches/engine-dispatch-review.md#integrated-mono-web-frame-check)
+- [x] Mono 웹 엔진 bfcdfdf29a와 반환형 수정 DLL(239개 호출) 단일·멀티 스레드 × 디버그·릴리즈 4종에서 C# 연동, 2D·3D 픽셀, 객체 해제 및 런타임 초기화 누락 검사 통과. [검증 조건](patches/engine-dispatch-review.md#integrated-mono-web-frame-check)
 - [ ] 렌더 및 객체 수명 검토가 끝난 뒤 Mono만 대상으로 성능과 메모리 측정. Windows 에디터의 CoreCLR 기록은 적용하지 않는다.
 
 ### 이번 소스 변경 · [GE 버전별 GDScript 및 C# 비교](patches/dotnet-binding-audit.md#ge-language-comparison)

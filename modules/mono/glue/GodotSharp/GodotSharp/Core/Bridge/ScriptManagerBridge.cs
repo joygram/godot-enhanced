@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using Godot.NativeInterop;
+using ArgumentConverter = Godot.DelegateUtils.RuntimeTypeConversionHelper.ConvertToSystemObjectFunc;
 
 namespace Godot.Bridge
 {
@@ -176,22 +177,31 @@ namespace Godot.Bridge
 
         // ConstructorInfo retains its declaring type. A weak key lets the editor unload
         // the entire script assembly and its constructor metadata together.
-        private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, Type[] Parameters)>>
+        private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, ArgumentConverter[] Convert)>>
             ScriptConstructors = new();
 
-        private static Dictionary<int, (MethodInvoker, Type[])> CollectConstructors(Type type)
+        private static Dictionary<int, (MethodInvoker, ArgumentConverter[])> CollectConstructors(Type type)
         {
-            var result = new Dictionary<int, (MethodInvoker, Type[])>();
+            var result = new Dictionary<int, (MethodInvoker, ArgumentConverter[])>();
             foreach (var constructor in type.GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
             {
                 var parameters = constructor.GetParameters();
                 // Preserve the first match for overloads with the same arity.
                 if (parameters.Length == 0 || result.ContainsKey(parameters.Length))
                     continue;
-                var types = new Type[parameters.Length];
+                var converters = new ArgumentConverter[parameters.Length];
                 for (int i = 0; i < parameters.Length; i++)
-                    types[i] = parameters[i].ParameterType;
-                result.Add(types.Length, (MethodInvoker.Create(constructor), types));
+                {
+                    var parameterType = parameters[i].ParameterType;
+                    if (parameterType == typeof(int))
+                        converters[i] = static (in godot_variant value) => ConstructorValues.Box(VariantUtils.ConvertToInt32(value));
+                    else if (parameterType == typeof(bool))
+                        converters[i] = static (in godot_variant value) =>
+                            VariantUtils.ConvertToBool(value) ? ConstructorValues.True : ConstructorValues.False;
+                    else
+                        converters[i] = DelegateUtils.RuntimeTypeConversionHelper.BindParameter(parameterType);
+                }
+                result.Add(converters.Length, (MethodInvoker.Create(constructor), converters));
             }
             return result;
         }
@@ -222,7 +232,7 @@ namespace Godot.Bridge
                         $"The class '{scriptType.FullName}' does not define a constructor that takes {argCount} parameters.");
 
                 var obj = (GodotObject)RuntimeHelpers.GetUninitializedObject(scriptType);
-                var parameters = binding.Parameters;
+                var parameters = binding.Convert;
                 int paramCount = parameters.Length;
 
                 SmallArguments small = default;
@@ -230,15 +240,7 @@ namespace Godot.Bridge
                 Span<object?> invokeParams = paramCount <= 4 ? ((Span<object?>)small)[..paramCount] : rented.Span;
 
                 for (int i = 0; i < paramCount; i++)
-                {
-                    var type = parameters[i];
-                    if (type == typeof(int))
-                        invokeParams[i] = ConstructorValues.Box(VariantUtils.ConvertToInt32(*args[i]));
-                    else if (type == typeof(bool))
-                        invokeParams[i] = VariantUtils.ConvertToBool(*args[i]) ? ConstructorValues.True : ConstructorValues.False;
-                    else
-                        invokeParams[i] = DelegateUtils.RuntimeTypeConversionHelper.ConvertToObjectOfType(*args[i], type);
-                }
+                    invokeParams[i] = parameters[i](*args[i]);
 
                 obj.NativePtr = godotObject;
 

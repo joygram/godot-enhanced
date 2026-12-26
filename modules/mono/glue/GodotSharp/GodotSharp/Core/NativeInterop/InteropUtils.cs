@@ -72,7 +72,7 @@ namespace Godot.NativeInterop
             if (type == nativeType)
                 return;
 
-            var strongGCHandle = CustomGCHandle.AllocStrong(managed);
+            var strongGCHandle = CustomGCHandle.AllocStrong(managed, type);
             try
             {
                 NativeFuncs.godotsharp_internal_tie_managed_to_unmanaged_with_pre_setup(

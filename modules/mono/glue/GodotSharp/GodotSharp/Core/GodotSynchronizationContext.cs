@@ -9,6 +9,8 @@ namespace Godot
     public sealed class GodotSynchronizationContext : SynchronizationContext, IDisposable
     {
         private readonly ConcurrentQueue<(SendOrPostCallback Callback, object State, TaskCompletionSource Reply)> _queue = new();
+        private volatile bool _pending;
+        internal bool HasPending => _pending;
         private volatile bool _disposed;
 
         private void Enqueue(SendOrPostCallback callback, object state, TaskCompletionSource reply)
@@ -17,6 +19,7 @@ namespace Godot
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 _queue.Enqueue((callback, state, reply));
+                _pending = true;
             }
         }
 
@@ -39,6 +42,12 @@ namespace Godot
         /// <summary>Run queued continuations without holding the queue lock during callbacks.</summary>
         public void ExecutePendingContinuations()
         {
+            if (!_pending)
+                return;
+
+            // Clear before draining: a racing producer can leave a harmless extra
+            // wakeup but cannot have its notification overwritten at the end.
+            _pending = false;
             // Producers synchronize with shutdown. Draining does not take the
             // producer lock, and a reentrant Post still runs in FIFO order.
             while (_queue.TryDequeue(out var item))
@@ -68,6 +77,7 @@ namespace Godot
             lock (_queue)
             {
                 _disposed = true;
+                _pending = false;
                 // Send waits synchronously. Wake every unstarted sender during shutdown.
                 while (_queue.TryDequeue(out var item))
                     item.Reply?.TrySetException(new ObjectDisposedException(nameof(GodotSynchronizationContext)));

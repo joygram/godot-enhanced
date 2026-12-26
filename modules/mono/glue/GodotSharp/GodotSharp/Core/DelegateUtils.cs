@@ -807,7 +807,7 @@ namespace Godot
                 return new godot_variant();
             }
 
-            private delegate object? ConvertToSystemObjectFunc(in godot_variant managed);
+            internal delegate object? ConvertToSystemObjectFunc(in godot_variant managed);
 
             private static readonly System.Collections.Generic.Dictionary<Type, ConvertToSystemObjectFunc>
                 _toSystemObjectFuncByType = new()
@@ -865,6 +865,20 @@ namespace Godot
                         (in godot_variant variant) => VariantUtils.ConvertTo<Godot.Collections.Array>(variant),
                     [typeof(Variant)] = (in godot_variant variant) => VariantUtils.ConvertTo<Variant>(variant),
                 };
+
+            // Store the conversion on the weakly keyed script binding. Avoid
+            // dictionary lookups on every parameter of every scene instance.
+            internal static ConvertToSystemObjectFunc BindParameter(Type type)
+            {
+                if (_toSystemObjectFuncByType.TryGetValue(type, out var convert))
+                    return convert;
+                if (typeof(GodotObject).IsAssignableFrom(type))
+                    return static (in godot_variant value) => VariantUtils.ConvertToGodotObject(value);
+                return BindUncommonParameter(type);
+            }
+
+            private static ConvertToSystemObjectFunc BindUncommonParameter(Type type) =>
+                (in godot_variant value) => ConvertToObjectOfType(value, type);
 
             public static object? ConvertToObjectOfType(in godot_variant variant, Type type)
             {

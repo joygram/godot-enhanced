@@ -236,7 +236,8 @@ namespace Godot.Collections
             internal bool Next([NotNullWhen(true)] out Array? keys, out int index)
             {
                 index = _index;
-                if (index >= _count || _snapshot == null || _snapshot.Generation != _generation)
+                if (index >= _count || _snapshot == null || _snapshot.Generation != _generation ||
+                    !_snapshot.Keys.NativeValue.DangerousSelfRef.IsAllocated)
                 {
                     keys = null;
                     return false;
@@ -573,18 +574,39 @@ namespace Godot.Collections
             {
                 while (_cursor.Next(out var keys, out int index))
                 {
-                    if (_cursor.HasValues)
+                    // The cursor validates the generation and bounds of the private snapshot.
+                    // A deleted key must not allocate a disposable wrapper just to skip it.
+                    keys.GetVariantBorrowElementAtUnchecked(index, out var key);
+                    try
                     {
-                        Current = new(keys[index], keys[index + 1]);
-                        return true;
+                        if (_cursor.HasValues)
+                        {
+                            keys.GetVariantBorrowElementAtUnchecked(index + 1, out var value);
+                            Current = new(Variant.CreateCopyingBorrowed(key), Variant.CreateCopyingBorrowed(value));
+                            return true;
+                        }
+                        var self = (godot_dictionary)_owner.NativeValue;
+                        if (NativeFuncs.godotsharp_dictionary_try_get_value(ref self, key, out var live).ToBool())
+                        {
+                            Variant managedKey;
+                            try
+                            {
+                                managedKey = Variant.CreateCopyingBorrowed(key);
+                            }
+                            catch
+                            {
+                                live.Dispose();
+                                throw;
+                            }
+                            Current = new(managedKey, Variant.CreateTakingOwnershipOfDisposableValue(live));
+                            return true;
+                        }
                     }
-                    Variant key = keys[index];
-                    if (_owner.TryGetValue(key, out var value))
+                    finally
                     {
-                        Current = new(key, value);
-                        return true;
+                        GC.KeepAlive(keys);
+                        GC.KeepAlive(_owner);
                     }
-                    key.Dispose();
                 }
                 Dispose();
                 return false;
@@ -892,10 +914,13 @@ namespace Godot.Collections
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         private bool TryReadPair(Array keys, int index, out KeyValuePair<TKey, TValue> pair)
         {
-            keys.GetVariantBorrowElementAt(index, out godot_variant key);
+            keys.GetVariantBorrowElementAtUnchecked(index, out godot_variant key);
             var self = (godot_dictionary)_underlyingDict.NativeValue;
-            if (!NativeFuncs.godotsharp_dictionary_try_get_value(ref self, key, out godot_variant value).ToBool())
+            bool found = NativeFuncs.godotsharp_dictionary_try_get_value(ref self, key, out godot_variant value).ToBool();
+            GC.KeepAlive(_underlyingDict);
+            if (!found)
             {
+                GC.KeepAlive(keys);
                 pair = default;
                 return false;
             }
@@ -1144,8 +1169,8 @@ namespace Godot.Collections
                 {
                     if (_cursor.HasValues)
                     {
-                        keys.GetVariantBorrowElementAt(index, out var key);
-                        keys.GetVariantBorrowElementAt(index + 1, out var value);
+                        keys.GetVariantBorrowElementAtUnchecked(index, out var key);
+                        keys.GetVariantBorrowElementAtUnchecked(index + 1, out var value);
                         Current = new(VariantUtils.ConvertTo<TKey>(key), VariantUtils.ConvertTo<TValue>(value));
                         GC.KeepAlive(keys);
                         return true;

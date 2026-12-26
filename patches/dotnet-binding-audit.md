@@ -344,8 +344,19 @@ Run the [integrated Mono check](engine-dispatch-review.md#integrated-mono-web-fr
 
 ### Typed array math batches
 
-Array<T>.AddRange(ReadOnlySpan<T>) and CopyTo(Span<T>) now select the converter once per batch for bool, Vector2I, Vector3I, Vector4, Vector4I, Quaternion, Rect2, Rect2I and Plane. The copy path also reads Transform2D, Basis, Transform3D, Projection and Aabb directly through their typed converters. Creating the latter five still involves native construction per value. Object conversions retain the indexer fallback because constructing a managed wrapper may reenter user code.
+Array<T>.AddRange(ReadOnlySpan<T>) and CopyTo(Span<T>) now select the converter once per batch for bool, Vector2I, Vector3I, Vector4, Vector4I, Quaternion, Rect2, Rect2I and Plane. The copy path also reads Transform2D, Basis, Transform3D, Projection and Aabb directly through their typed converters. The following native batch update replaces the earlier per-value construction path for these five types. Object conversions retain the indexer fallback because constructing a managed wrapper may reenter user code.
 
 The Mono browser test requires MONO_MATH_BATCH_OK for all 14 types, including append to a nonempty array, default values, indexed reads and copying into a slice with sentinel elements. On 2026-12-26 the rebuilt Release API and engine templates 999c30761d passed all four positive and four missing-feature cases. These checks establish functional behavior only.
 
 Other recurring work remains. Mutable dictionary enumeration still snapshots keys and queries live values per step so deletion and replacement during iteration remain observable. CopyTo takes a pair snapshot when live updates are unnecessary. Generated varargs still copy the argument descriptors and construct a pointer table. Neither the pattern counts nor this test establish the relative cost of those paths.
+
+
+### Native math writes and Mono dispatch
+
+Use the native engine from `bfcdfdf29a` with the corrected managed API from the subsequent binding commit. The two new callbacks bring the runtime table to 239 entries. An older 237-entry engine or DLL cannot be mixed into this build. The intermediate managed declaration at the engine commit returned a 64-bit enum for a 32-bit C++ Error and failed on WebAssembly. Build both sides from current main. The ABI checker now validates return representations in addition to order and arity for runtime and editor calls. A deliberate reversal to the old return declaration is rejected.
+
+For Transform2D, Transform3D, Basis, Projection and Aabb, a pinned source span now crosses into C++ once. The engine checks stride, type and size before resizing. Typed arrays overwrite the default math storage allocated by resize. Untyped arrays receive owning Variants. BMP text is widened directly. Leading byte-order marks, surrogates and embedded nulls use the existing Godot decoder.
+
+Managed-only synchronous calls pass a contiguous buffer to the trampoline, eliminating its pointer table. Native and deferred calls still use native pointers. Script bindings retain parameter converters with the cached constructor. The frame scheduler checks for pending work before polling the continuation queue. In non-reloading builds strong handles bypass the type lookup. Mutable dictionary traversal checks for live entries before allocating key wrappers. It still queries the current value because changes during enumeration are observable.
+
+The browser fixture adds untyped math batches, mixed text, deleted and updated keys during iteration, a frozen dictionary, repeated five-argument script construction and a posted continuation on the default frame scheduler. No timing or throughput conclusions follow from these functional checks.

@@ -622,7 +622,7 @@ namespace Godot.Collections
                     ref T data = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(span);
                     fixed (byte* source = &Unsafe.As<T, byte>(ref data))
                     {
-                        var error = NativeFuncs.godotsharp_array_append_math(ref array, source, span.Length,
+                        var error = (Error)NativeFuncs.godotsharp_array_append_math(ref array, source, span.Length,
                             (int)type, Unsafe.SizeOf<T>());
                         GC.KeepAlive(this);
                         if (error != Error.Ok)
