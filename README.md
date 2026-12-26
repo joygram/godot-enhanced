@@ -68,6 +68,15 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 
 ### C# bindings in GE 1.7.3
 
+[Generated API dispatch and Web Mono results](patches/ge-1.7.3-dispatch.md) · 13,288 generated call sites now skip the shared C# forwarding stub. Node position timings fell 9.3–10.5% from the earlier measurements. Typed GDScript remained faster.
+
+| 20k position writes and reads | GD ms | C# Mono ms | Earlier C# ms |
+|---|---:|---:|---:|
+| Node2D single | 1.605 | 2.965 | 3.270 |
+| Node3D single | 1.598 | 2.750 | 3.063 |
+| Node2D threaded | 1.643 | 3.642 | 4.020 |
+| Node3D threaded | 1.678 | 3.360 | 3.755 |
+
 [Web Mono vector and position measurements](patches/ge-web-vector-ab.md) · The managed candidate reduced elapsed time by 34–35% for Vector2 addition and 21–22% for Vector3 addition on fixed 1.7.0 templates. Typed GDScript remained faster in both tests.
 
 For development builds, use `Godot.NET.Sdk/4.8.0-ge.1.7.3` with the 1.7.3 editor and 1.7.3 Mono templates. Restore the packages and rebuild the game. The loader checks the version and binding identity inside `godotEnhancedSharp.dll`. Renaming a 1.6 DLL cannot make it compatible.
@@ -291,6 +300,8 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 <a id="csharp-ko"></a>
 
 ### GE 1.7.3 C# 바인딩
+
+[생성 코드 적용 범위와 웹 측정 결과](patches/ge-1.7.3-dispatch.md) · 13,288개 호출 지점에서 C# 중간 함수를 제거했어요. Node2D와 Node3D의 위치를 2만 회 쓰고 읽는 시간은 이전 측정보다 9.3~10.5% 줄었고, 같은 조건에서 GD가 여전히 빨랐어요. GPU 렌더링은 이 수치에 포함되지 않아요.
 
 [Mono 웹 벡터·노드 비교표](patches/ge-web-vector-ab.md) · 1.7.0 템플릿을 고정하고 관리 코드 변경을 비교했어요. Vector2 덧셈 시간은 34~35%, Vector3 덧셈 시간은 약 21% 줄었어요. 두 항목 모두 타입을 지정한 GDScript가 여전히 빨랐어요.
 

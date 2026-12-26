@@ -130,6 +130,14 @@ def generated():
                                           body.count("ConvertStringToNative"), body.count("InteropUtils.UnmanagedGetManaged"))
         classes.extend(sorted((folder / "GodotObjects").glob("*.cs")))
     seen = set()
+    expected_direct = {
+        (kind, method)
+        for kind in ("Node2D", "Node3D")
+        for method in ("GetPosition", "SetPosition")
+    }
+    expected_direct.update(("RenderingServer", name) for name in (
+        "CanvasItemCreate", "CanvasItemSetTransform", "CanvasItemSetVisible", "FreeRid",
+    ))
     for path in classes:
         code = path.read_text(encoding="utf-8-sig")
         fields = dict(re.findall(r"(MethodBind\d+) = (?:GodotObject\.)?ClassDB_get_method_with_compatibility\(NativeName, MethodName\.(@?\w+),", code))
@@ -165,12 +173,15 @@ def generated():
                 if not storage or indices != list(range(int(storage[1]))):
                     raise ValueError(f"Incomplete direct arguments in {path} {field}")
             direct.add(field)
+            expected_direct.discard((path.stem, fields[field]))
             yield path.stem, fields[field], "direct", "direct_ptrcall", 0, 0, 0
         if len(direct) != code.count("NativeFuncs.godotsharp_method_bind_ptrcall("):
             raise ValueError(f"Unparsed direct binding in {path}")
         if fields.keys() != direct | {field for _, field in calls}:
             raise ValueError(f"Unlinked method bindings in {path}")
     print(f"{len(classes)} generated files, {len(seen)}/{len(bodies)} stubs referenced")
+    if expected_direct:
+        raise ValueError(f"Missing direct ptrcalls {sorted(expected_direct)}")
     if seen != bodies.keys():
         raise ValueError(f"Unlinked stubs {sorted(bodies.keys() - seen)}")
 
