@@ -1,5 +1,6 @@
 using System;
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 #nullable enable
 
@@ -34,6 +35,22 @@ internal readonly ref struct NativeCallBuffer<T>
 // owns the borrowed values. The table follows the last Variant, including on wasm32.
 internal static class NativeArgumentBuffer
 {
+    // A copied native Variant does not root its managed owner. Passing the
+    // original span to a non-inlined call keeps it live through reentrant GC.
+    internal readonly ref struct Owners
+    {
+        private readonly ReadOnlySpan<Variant> _arguments;
+
+        internal Owners(ReadOnlySpan<Variant> arguments) => _arguments = arguments;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public void Dispose()
+        {
+            if (!_arguments.IsEmpty)
+                GC.KeepAlive(_arguments[0].NativeOwner);
+        }
+    }
+
     internal const int StackWords = 64;
 
     internal static unsafe int WordCount(int values, int pointers)

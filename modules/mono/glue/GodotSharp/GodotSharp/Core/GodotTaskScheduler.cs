@@ -54,6 +54,15 @@ namespace Godot
         {
             lock (_tasks)
             {
+                if (!_tasks.TryPeek(out var first))
+                    return false;
+                if (ReferenceEquals(first, task))
+                {
+                    _tasks.Dequeue();
+                    _hasTasks = _tasks.Count != 0;
+                    return true;
+                }
+
                 // Arbitrary removal is rare. Rotate once, preserving FIFO order,
                 // instead of allocating a linked-list node for every scheduled task.
                 bool removed = false;

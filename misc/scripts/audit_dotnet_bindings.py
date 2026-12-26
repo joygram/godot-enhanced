@@ -118,6 +118,8 @@ def generated():
                     indices = [int(i) for i in re.findall(r"call_args\[(\d+)\] =", body)]
                     if f"CallArgs{arity} arguments;" not in body or indices != list(range(arity)):
                         raise ValueError(f"Incomplete native pointer table in {name}")
+            if calls == ["call"] and body.count("new NativeArgumentBuffer.Owners(") != 1:
+                raise ValueError(f"Missing borrowed argument lifetime guard in {name}")
             if calls == ["call"] and body.count("new NativeCallBuffer<long>") != 1:
                 raise ValueError(f"Expected one shared argument buffer in {name}")
             if calls == ["call"] and ("new IntPtr[" in body or "new godot_variant.movable[" in body):

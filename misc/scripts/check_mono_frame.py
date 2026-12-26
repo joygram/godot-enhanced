@@ -26,9 +26,9 @@ def check(args, root):
             if name.startswith("godot.") and Path(name).name == name and name.endswith((".js", ".wasm")):
                 (root / name.replace("godot.", "index.", 1)).write_bytes(archive.read(name))
     shutil.copyfile(args.pack, root / "index.pck")
-    (root / "index.html").write_text("""<!doctype html><meta charset="utf-8"><canvas id="canvas"></canvas>
+    (root / "index.html").write_text("""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><canvas id="canvas"></canvas>
 <script src="index.js"></script><script>
-const engine = new Engine({args:['--verbose'], executable:'index', canvas:document.querySelector('canvas'),
+const engine = new Engine({args:['--verbose', '--audio-driver', 'Dummy'], executable:'index', canvas:document.querySelector('canvas'),
     godotPoolSize:4, emscriptenPoolSize:16, onPrint:console.log, onPrintError:console.error});
 engine.startGame().catch(e => console.error('START_FAILED', e.stack));
 </script>""", encoding="utf-8")
@@ -58,6 +58,8 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
                 raise RuntimeError("Browser reported an engine failure")
             if args.missing_feature and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
                 raise RuntimeError("Scene loading stopped after the missing feature diagnostic")
+            if not args.missing_feature and not any("MONO_DISPATCH_OK" in line for line in logs):
+                raise RuntimeError("Missing Mono dispatch checks")
             if not args.missing_feature and not any("MONO_COLLECTIONS_OK" in line for line in logs):
                 raise RuntimeError("Missing Mono collection checks")
             if args.missing_feature == any("MONO_NATIVE_MATRIX_OK" in line for line in logs):

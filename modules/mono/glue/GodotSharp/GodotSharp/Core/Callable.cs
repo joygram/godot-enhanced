@@ -91,7 +91,10 @@ namespace Godot
         public unsafe Variant Call(params ReadOnlySpan<Variant> args)
         {
             int argc = args.Length;
+            if (argc == 0)
+                return InvokePrepared(null, 0);
 
+            using var owners = new NativeArgumentBuffer.Owners(args);
             int words = NativeArgumentBuffer.WordCount(argc, argc);
             using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);
             Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;
@@ -105,30 +108,35 @@ namespace Godot
                     argsPtr[i] = new IntPtr(&varargs[i]);
                 }
 
-                // A synchronous managed callback already has a rooted delegate and a
-                // typed trampoline. Deferred calls still need native ownership.
-                if (_delegate != null && _trampoline != null)
-                {
-                    _ = GodotObject.GetPtr(_target);
-                    try
-                    {
-                        _trampoline(_delegate, new NativeVariantPtrArgs((godot_variant**)argsPtr, argc),
-                            out godot_variant result);
-                        return Variant.CreateTakingOwnershipOfDisposableValue(result);
-                    }
-                    catch (Exception e)
-                    {
-                        ExceptionUtils.LogException(e);
-                        return default;
-                    }
-                }
-
-                using godot_callable callable = Marshaling.ConvertCallableToNative(this);
-                godot_variant ret = NativeFuncs.godotsharp_callable_call(callable,
-                    (godot_variant**)argsPtr, argc, out godot_variant_call_error vcall_error);
-                ExceptionUtils.DebugCheckCallError(callable, (godot_variant**)argsPtr, argc, vcall_error);
-                return Variant.CreateTakingOwnershipOfDisposableValue(ret);
+                return InvokePrepared((godot_variant**)argsPtr, argc);
             }
+        }
+
+        private unsafe Variant InvokePrepared(godot_variant** argsPtr, int argc)
+        {
+            // A synchronous managed callback already has a rooted delegate and a
+            // typed trampoline. Deferred calls still need native ownership.
+            if (_delegate != null && _trampoline != null)
+            {
+                _ = GodotObject.GetPtr(_target);
+                try
+                {
+                    _trampoline(_delegate, new NativeVariantPtrArgs(argsPtr, argc),
+                        out godot_variant result);
+                    return Variant.CreateTakingOwnershipOfDisposableValue(result);
+                }
+                catch (Exception e)
+                {
+                    ExceptionUtils.LogException(e);
+                    return default;
+                }
+            }
+
+            using godot_callable callable = Marshaling.ConvertCallableToNative(this);
+            godot_variant ret = NativeFuncs.godotsharp_callable_call(callable,
+                argsPtr, argc, out godot_variant_call_error vcall_error);
+            ExceptionUtils.DebugCheckCallError(callable, argsPtr, argc, vcall_error);
+            return Variant.CreateTakingOwnershipOfDisposableValue(ret);
         }
 
         /// <inheritdoc cref="CallDeferred(ReadOnlySpan{Variant})"/>
@@ -147,7 +155,13 @@ namespace Godot
             using godot_callable callable = Marshaling.ConvertCallableToNative(this);
 
             int argc = args.Length;
+            if (argc == 0)
+            {
+                NativeFuncs.godotsharp_callable_call_deferred(callable, null, 0);
+                return;
+            }
 
+            using var owners = new NativeArgumentBuffer.Owners(args);
             int words = NativeArgumentBuffer.WordCount(argc, argc);
             using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);
             Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;

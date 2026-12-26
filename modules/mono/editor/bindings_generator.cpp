@@ -3685,6 +3685,7 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 
 			r_output << INDENT2 "int vararg_length = " << vararg_arg << ".Length;\n"
 					 << INDENT2 "int total_length = checked(" << real_argc_str << " + vararg_length);\n"
+					 << INDENT2 "using var owners = new NativeArgumentBuffer.Owners(" << vararg_arg << ");\n"
 					 << INDENT2 "int words = NativeArgumentBuffer.WordCount(vararg_length, total_length);\n"
 					 << INDENT2 "using var lease = new NativeCallBuffer<long>(words, NativeArgumentBuffer.StackWords);\n"
 					 << INDENT2 "Span<long> storage = words <= NativeArgumentBuffer.StackWords ? stackalloc long[words] : lease.Span;\n"

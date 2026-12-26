@@ -329,3 +329,15 @@ The C# wrappers now borrow existing Variant inputs for synchronous typed array a
 The native dictionary lookup constructs an owned result. Typed indexers, TryGetValue and mutable enumeration transfer that result directly when TValue is Variant. Other result types convert and release it. Frozen snapshots still copy borrowed elements. Array copy into an existing managed array also reuses the count validated by the caller.
 
 The browser probe requires MONO_COLLECTIONS_OK. It disposes the input strings, removes the native entries, releases the cursor, forces collection and checks the returned values. It also verifies a typed copy with a nonzero offset and sentinel elements. This exercises ownership and bounds, without measuring throughput or GC frequency.
+
+### Managed dispatch and argument lifetime
+
+The binding generator keeps the original Variant span alive through native vararg calls. The nine generated vararg stubs and the synchronous and deferred Callable wrappers copy borrowed native values, which by themselves do not keep managed disposers alive. A scoped owner guard covers nested calls and exception unwinding. Zero-argument Callable dispatch skips the argument buffer and pointer table. Calls with arguments keep independent stack or pooled leases.
+
+The script bridge resolves parameterless constructors separately using a weak type key. The first scene instance no longer builds invokers for the parameterized overloads. Each script metadata update lazily creates up to eleven unique dictionary keys on the native side and reuses them across methods, properties, RPCs and signals. The stack-local cache releases its references on exit. Signal registration uses the existing native try-add operation to preserve the first entry.
+
+The synchronization context synchronizes producers with shutdown and drains a concurrent FIFO without taking the producer lock per continuation. Inline Send checks disposal. Removing the head of the task scheduler queue no longer rotates all other tasks. Callback ordering is preserved, including a nested Post during the same activation.
+
+Run the [integrated Mono check](engine-dispatch-review.md#integrated-mono-web-frame-check) with fresh fixture packs after rebuilding glue and assemblies. MONO_DISPATCH_OK covers reentrant callbacks with 2 and 40 arguments, forced collection, zero-argument invocation, captured and ignored signal arguments, scheduler ordering and disposed Send. MONO_WEB_FRAME_OK also requires completion of a deferred callback. The fixture uses the dummy audio driver. It does not test audio, concurrent producer stress, editor hot reload or unloading a script assembly. The binding audit checks for the argument owner guard on every generated vararg stub.
+
+2026-12-26 verification paired the rebuilt Release API with unchanged Mono engine templates at 999c30761d. All four engine configurations passed the normal and missing-feature browser checks (8/8). The audit resolved 1,597 of 1,597 generated stubs and matched 237 runtime, 34 editor and 43 managed callback slots.

@@ -15,6 +15,7 @@ def build(args, work):
     (work / "FrameTest.csproj").write_text(f"""<Project Sdk="Godot.NET.Sdk/{args.sdk}">
 <PropertyGroup>
   <TargetFramework>net11.0</TargetFramework>
+  <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   <OutputType>Exe</OutputType>
   <EnableDynamicLoading>true</EnableDynamicLoading>
   <InvariantGlobalization>true</InvariantGlobalization>

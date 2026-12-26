@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot.NativeInterop;
@@ -8,9 +8,8 @@ namespace Godot
 {
     public sealed class GodotSynchronizationContext : SynchronizationContext, IDisposable
     {
-        private readonly Queue<(SendOrPostCallback Callback, object State, TaskCompletionSource Reply)> _queue = new();
-        private volatile bool _pending;
-        private bool _disposed;
+        private readonly ConcurrentQueue<(SendOrPostCallback Callback, object State, TaskCompletionSource Reply)> _queue = new();
+        private volatile bool _disposed;
 
         private void Enqueue(SendOrPostCallback callback, object state, TaskCompletionSource reply)
         {
@@ -18,12 +17,12 @@ namespace Godot
             {
                 ObjectDisposedException.ThrowIf(_disposed, this);
                 _queue.Enqueue((callback, state, reply));
-                _pending = true;
             }
         }
 
         public override void Send(SendOrPostCallback d, object state)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
             if (Current == this)
             {
                 d(state);
@@ -40,14 +39,14 @@ namespace Godot
         /// <summary>Run queued continuations without holding the queue lock during callbacks.</summary>
         public void ExecutePendingContinuations()
         {
-            while (_pending)
+            // Producers synchronize with shutdown. Draining does not take the
+            // producer lock, and a reentrant Post still runs in FIFO order.
+            while (_queue.TryDequeue(out var item))
             {
-                (SendOrPostCallback Callback, object State, TaskCompletionSource Reply) item;
-                lock (_queue)
+                if (_disposed)
                 {
-                    if (!_queue.TryDequeue(out item))
-                        return;
-                    _pending = _queue.Count != 0;
+                    item.Reply?.TrySetException(new ObjectDisposedException(nameof(GodotSynchronizationContext)));
+                    continue;
                 }
                 try
                 {
@@ -69,7 +68,6 @@ namespace Godot
             lock (_queue)
             {
                 _disposed = true;
-                _pending = false;
                 // Send waits synchronously. Wake every unstarted sender during shutdown.
                 while (_queue.TryDequeue(out var item))
                     item.Reply?.TrySetException(new ObjectDisposedException(nameof(GodotSynchronizationContext)));

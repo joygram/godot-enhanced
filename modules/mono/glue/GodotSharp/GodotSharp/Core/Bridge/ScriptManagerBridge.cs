@@ -160,6 +160,20 @@ namespace Godot.Bridge
             }
         }
 
+        // Ordinary scene creation needs only the parameterless constructor.
+        // Avoid building parameter arrays and invokers for unrelated overloads.
+        private static readonly ConditionalWeakTable<Type, MethodInvoker> DefaultConstructors = new();
+
+        private static MethodInvoker GetDefaultConstructor(Type type)
+        {
+            var constructor = type.GetConstructor(BindingFlags.Public | BindingFlags.NonPublic |
+                BindingFlags.Instance | BindingFlags.ExactBinding, null, Type.EmptyTypes, null);
+            if (constructor == null)
+                throw new MissingMemberException(
+                    $"Cannot create script instance. The class '{type.FullName}' does not define a parameterless constructor.");
+            return MethodInvoker.Create(constructor);
+        }
+
         // ConstructorInfo retains its declaring type. A weak key lets the editor unload
         // the entire script assembly and its constructor metadata together.
         private static readonly ConditionalWeakTable<Type, Dictionary<int, (MethodInvoker Constructor, Type[] Parameters)>>
@@ -172,9 +186,9 @@ namespace Godot.Bridge
             {
                 var parameters = constructor.GetParameters();
                 // Preserve the first match for overloads with the same arity.
-                if (result.ContainsKey(parameters.Length))
+                if (parameters.Length == 0 || result.ContainsKey(parameters.Length))
                     continue;
-                var types = parameters.Length == 0 ? Type.EmptyTypes : new Type[parameters.Length];
+                var types = new Type[parameters.Length];
                 for (int i = 0; i < parameters.Length; i++)
                     types[i] = parameters[i].ParameterType;
                 result.Add(types.Length, (MethodInvoker.Create(constructor), types));
@@ -194,29 +208,20 @@ namespace Godot.Bridge
                 Debug.Assert(!scriptType.IsAbstract,
                     $"Cannot create script instance. The class '{scriptType.FullName}' is abstract.");
 
-                if (!ScriptConstructors.GetValue(scriptType, CollectConstructors).TryGetValue(argCount, out var binding))
-                {
-                    if (argCount == 0)
-                    {
-                        throw new MissingMemberException(
-                            $"Cannot create script instance. The class '{scriptType.FullName}' does not define a parameterless constructor.");
-                    }
-                    else
-                    {
-                        throw new MissingMemberException(
-                            $"The class '{scriptType.FullName}' does not define a constructor that takes {argCount} parameters.");
-                    }
-                }
-
-                var obj = (GodotObject)RuntimeHelpers.GetUninitializedObject(scriptType);
-
                 if (argCount == 0)
                 {
-                    obj.NativePtr = godotObject;
-                    binding.Constructor.Invoke(obj);
+                    var constructor = DefaultConstructors.GetValue(scriptType, GetDefaultConstructor);
+                    var instance = (GodotObject)RuntimeHelpers.GetUninitializedObject(scriptType);
+                    instance.NativePtr = godotObject;
+                    constructor.Invoke(instance);
                     return godot_bool.True;
                 }
 
+                if (!ScriptConstructors.GetValue(scriptType, CollectConstructors).TryGetValue(argCount, out var binding))
+                    throw new MissingMemberException(
+                        $"The class '{scriptType.FullName}' does not define a constructor that takes {argCount} parameters.");
+
+                var obj = (GodotObject)RuntimeHelpers.GetUninitializedObject(scriptType);
                 var parameters = binding.Parameters;
                 int paramCount = parameters.Length;
 
@@ -975,15 +980,52 @@ namespace Godot.Bridge
 
         private static readonly Dictionary<string, RpcAttribute> EmptyRpcMethods = new(StringComparer.Ordinal);
 
-        // Metadata never escapes to managed user code. Keep native temporaries on the stack
-        // and release each owned value after the container takes its own reference.
-        private static void SetMetadata(scoped in godot_dictionary destination, string key, godot_variant value)
+        // One independent stack cache per script update, including nested updates.
+        // Native dictionaries retain their own key references.
+        private enum MetadataKey { Name, Type, Usage, ClassName, ReturnVal, Params, Flags, RpcMode, CallLocal, TransferMode, Channel, Count }
+
+        private readonly ref struct MetadataKeys
         {
-            using (value)
+            private readonly Span<godot_variant.movable> _names;
+
+            internal MetadataKeys(Span<godot_variant.movable> names)
             {
-                using var name = VariantUtils.CreateFromString(key);
-                var self = destination;
-                NativeFuncs.godotsharp_dictionary_set_value(ref self, name, value);
+                names.Clear();
+                _names = names;
+            }
+
+            internal void Set(scoped in godot_dictionary destination, MetadataKey key, godot_variant value)
+            {
+                using (value)
+                {
+                    ref var name = ref _names[(int)key].DangerousSelfRef;
+                    if (name.Type == Variant.Type.Nil)
+                    {
+                        name = VariantUtils.CreateFromString(key switch
+                        {
+                            MetadataKey.Name => "name",
+                            MetadataKey.Type => "type",
+                            MetadataKey.Usage => "usage",
+                            MetadataKey.ClassName => "class_name",
+                            MetadataKey.ReturnVal => "return_val",
+                            MetadataKey.Params => "params",
+                            MetadataKey.Flags => "flags",
+                            MetadataKey.RpcMode => "rpc_mode",
+                            MetadataKey.CallLocal => "call_local",
+                            MetadataKey.TransferMode => "transfer_mode",
+                            MetadataKey.Channel => "channel",
+                            _ => throw new ArgumentOutOfRangeException(nameof(key)),
+                        });
+                    }
+                    var self = destination;
+                    NativeFuncs.godotsharp_dictionary_set_value(ref self, name, value);
+                }
+            }
+
+            public void Dispose()
+            {
+                foreach (ref var name in _names)
+                    name.DangerousSelfRef.Dispose();
             }
         }
 
@@ -996,23 +1038,23 @@ namespace Godot.Bridge
             }
         }
 
-        private static godot_variant PropertyMetadata(in PropertyInfo property)
+        private static godot_variant PropertyMetadata(scoped in MetadataKeys keys, in PropertyInfo property)
         {
             using var info = NativeFuncs.godotsharp_dictionary_new();
-            SetMetadata(info, "name", VariantUtils.CreateFromStringName(property.Name));
-            SetMetadata(info, "type", VariantUtils.CreateFromInt((int)property.Type));
-            SetMetadata(info, "usage", VariantUtils.CreateFromInt((int)property.Usage));
+            keys.Set(info, MetadataKey.Name, VariantUtils.CreateFromStringName(property.Name));
+            keys.Set(info, MetadataKey.Type, VariantUtils.CreateFromInt((int)property.Type));
+            keys.Set(info, MetadataKey.Usage, VariantUtils.CreateFromInt((int)property.Usage));
             if (property.ClassName != null)
-                SetMetadata(info, "class_name", VariantUtils.CreateFromStringName(property.ClassName));
+                keys.Set(info, MetadataKey.ClassName, VariantUtils.CreateFromStringName(property.ClassName));
             return VariantUtils.CreateFromDictionary(info);
         }
 
-        private static godot_variant ArgumentMetadata(List<PropertyInfo>? arguments)
+        private static godot_variant ArgumentMetadata(scoped in MetadataKeys keys, List<PropertyInfo>? arguments)
         {
             using var parameters = NativeFuncs.godotsharp_array_new();
             if (arguments != null)
                 foreach (var argument in arguments)
-                    AppendMetadata(parameters, PropertyMetadata(argument));
+                    AppendMetadata(parameters, PropertyMetadata(keys, argument));
             return VariantUtils.CreateFromArray(parameters);
         }
 
@@ -1031,16 +1073,17 @@ namespace Godot.Bridge
 
                 Type native = GodotObject.InternalGetClassNativeBase(scriptType);
 
+                using var keys = new MetadataKeys(stackalloc godot_variant.movable[(int)MetadataKey.Count]);
                 var methods = *outMethodsDest;
                 if (scriptType != native && GetMethodListForType(scriptType) is { } methodList)
                 {
                     foreach (var method in methodList)
                     {
                         using var info = NativeFuncs.godotsharp_dictionary_new();
-                        SetMetadata(info, "name", VariantUtils.CreateFromStringName(method.Name));
-                        SetMetadata(info, "return_val", PropertyMetadata(method.ReturnVal));
-                        SetMetadata(info, "params", ArgumentMetadata(method.Arguments));
-                        SetMetadata(info, "flags", VariantUtils.CreateFromInt((int)method.Flags));
+                        keys.Set(info, MetadataKey.Name, VariantUtils.CreateFromStringName(method.Name));
+                        keys.Set(info, MetadataKey.ReturnVal, PropertyMetadata(keys, method.ReturnVal));
+                        keys.Set(info, MetadataKey.Params, ArgumentMetadata(keys, method.Arguments));
+                        keys.Set(info, MetadataKey.Flags, VariantUtils.CreateFromInt((int)method.Flags));
                         AppendMetadata(methods, VariantUtils.CreateFromDictionary(info));
                     }
                 }
@@ -1049,24 +1092,25 @@ namespace Godot.Bridge
                 foreach (var (methodName, rpcAttr) in RpcMethods.GetValue(scriptType, CollectRpcMethods))
                 {
                     using var config = NativeFuncs.godotsharp_dictionary_new();
-                    SetMetadata(config, "rpc_mode", VariantUtils.CreateFromInt((long)rpcAttr.Mode));
-                    SetMetadata(config, "call_local", VariantUtils.CreateFromBool(rpcAttr.CallLocal));
-                    SetMetadata(config, "transfer_mode", VariantUtils.CreateFromInt((long)rpcAttr.TransferMode));
-                    SetMetadata(config, "channel", VariantUtils.CreateFromInt(rpcAttr.TransferChannel));
-                    SetMetadata(rpcFunctions, methodName, VariantUtils.CreateFromDictionary(config));
+                    keys.Set(config, MetadataKey.RpcMode, VariantUtils.CreateFromInt((long)rpcAttr.Mode));
+                    keys.Set(config, MetadataKey.CallLocal, VariantUtils.CreateFromBool(rpcAttr.CallLocal));
+                    keys.Set(config, MetadataKey.TransferMode, VariantUtils.CreateFromInt((long)rpcAttr.TransferMode));
+                    keys.Set(config, MetadataKey.Channel, VariantUtils.CreateFromInt(rpcAttr.TransferChannel));
+                    using var rpcName = VariantUtils.CreateFromString(methodName);
+                    using var rpcConfig = VariantUtils.CreateFromDictionary(config);
+                    NativeFuncs.godotsharp_dictionary_set_value(ref rpcFunctions, rpcName, rpcConfig);
                 }
 
                 var signals = *outEventSignalsDest;
                 if (scriptType != native && GetSignalListForType(scriptType) is { } signalList)
                 {
-                    var self = signals;
                     foreach (var signal in signalList)
                     {
                         using var name = VariantUtils.CreateFromString(signal.Name);
-                        if (NativeFuncs.godotsharp_dictionary_contains_key(ref self, name).ToBool())
-                            continue;
-                        using var parameters = ArgumentMetadata(signal.Arguments);
-                        NativeFuncs.godotsharp_dictionary_set_value(ref self, name, parameters);
+                        using var parameters = ArgumentMetadata(keys, signal.Arguments);
+                        scoped godot_dictionary self = signals;
+                        // Preserve the first declaration with one managed/native crossing.
+                        _ = NativeFuncs.godotsharp_dictionary_try_add(ref self, name, parameters);
                     }
                 }
 
