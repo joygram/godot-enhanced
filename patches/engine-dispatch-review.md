@@ -1,4 +1,4 @@
-# Shared engine dispatch review for GE 1.6
+# Shared engine dispatch review for GE 1.7.0
 
 ## Scope and references
 
@@ -51,7 +51,7 @@ The first check uses a native-only GE build. Vulkan safe and separate modes cove
 
 A pack containing C# resources but missing the export feature `dotnet` previously reached the uninitialized `ScriptManagerBridge_AddScriptBridge` pointer. The browser reported a null function in `CSharpScript::reload`. Engine commit `999c30761d` returns `ERR_UNCONFIGURED` before clearing the reload flag. The script cannot run until the runtime is available. The negative test expects a diagnostic and no managed execution.
 
-Use the local GE SDK package feed, the matching Release API in `bin/GodotSharp/Api/Release`, .NET 11 WASM tools, a native GE editor, Python Playwright and installed Chrome. The fixture builds an ExportRelease game for both debug and release **engine** templates. It packages the local API DLL, bypasses editor export and uses a fresh browser profile. It does not check SDK distribution, editor export or cache upgrades.
+Use the local GE SDK package feed, the matching Release API in `bin/GodotSharp/Api/Release`, .NET 11 WASM tools, a native GE editor, Python Playwright and installed Chrome. The fixture builds an ExportRelease game for both debug and release **engine** templates. It packages the API selected by the SDK without replacing the DLL, bypasses editor export and uses a fresh browser profile. It does not check SDK distribution, editor export or cache upgrades.
 
 ```powershell
 $editor = "bin/godot.windows.editor.x86_64.console.exe"
@@ -63,6 +63,10 @@ python misc/scripts/build_mono_frame.py $editor $sdk bin/no-runtime.pck --missin
 python misc/scripts/check_mono_frame.py $template bin/st.pck $sha
 # For threaded templates use bin/mt.pck in the previous command.
 python misc/scripts/check_mono_frame.py $template bin/no-runtime.pck $sha --missing-feature
+python misc/scripts/check_mono_frame.py $template bin/st.pck $sha --wrong-binding
+# Use a real earlier GE pack and API as negative controls.
+python misc/scripts/check_mono_frame.py $template $oldPack $sha --stale-api
+python misc/scripts/check_ge_sdk_version.py $oldApiDll
 ```
 
 The scene checks the Mono runtime, matrix transforms, native Vector3 dot product, one-shot signal removal, three distinct draw callbacks, queued node disposal and red canvas readback at (16, 16). A 3D box must render red on the first submitted frame and blue on both subsequent frames after the callback changes the shader uniform. The negative pack deliberately omits the feature, so the engine never loads its assemblies. WebGL in headless Chrome is a correctness check. Hardware GPU performance, sustained memory use and production gameplay are outside this fixture.
@@ -70,3 +74,5 @@ The scene checks the Mono runtime, matrix transforms, native Vector3 dot product
 2026-12-26 at engine revision `999c30761d`, DeukBuilder verified all four Mono templates. Single-thread debug, single-thread release, multithread debug and multithread release each passed both browser cases (8/8). Each valid pack printed `MONO_NATIVE_MATRIX_OK` and `MONO_WEB_FRAME_OK`. Each missing-feature pack reported the initialization failure and completed scene loading without executing managed code.
 
 2026-12-26 rerun using the 239-slot NativeFuncs table and corrected managed return type with native templates bfcdfdf29a passed 8/8. DeukBuilder verified four Mono templates. Each normal pack logged MONO_COLLECTIONS_OK, MONO_MATH_BATCH_OK, MONO_INTEROP_OK, MONO_DISPATCH_OK, MONO_NATIVE_MATRIX_OK and MONO_WEB_FRAME_OK. Each missing-feature pack completed scene loading after the expected diagnostic. See [binding compatibility](dotnet-binding-audit.md#native-math-writes-and-mono-dispatch).
+
+2026-12-26 GE 1.7.0 at 99166b6103 passed 16/16 browser checks on the 240-slot bridge. Each Mono thread mode and template configuration accepted a matching pack and rejected a missing feature, a real 239-slot 1.6 assembly and a simulated same-size binding mismatch. The SDK also rejected a renamed old DLL. [Web timing and allocation measurements](ge-1.7-web.md).

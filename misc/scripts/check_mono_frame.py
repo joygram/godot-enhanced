@@ -6,6 +6,7 @@ import shutil
 import tempfile
 import threading
 import zipfile
+from xml.etree import ElementTree
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -20,11 +21,21 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
 def check(args, root):
     with zipfile.ZipFile(args.template) as archive:
-        if args.commit.encode() not in archive.read("godot.wasm"):
+        wasm = archive.read("godot.wasm")
+        if args.commit.encode() not in wasm:
             raise ValueError("Template commit mismatch")
+        props = ElementTree.fromstring(archive.read("godotEnhancedSharp.props"))
+        marker = props.findtext("PropertyGroup/GodotEnhancedBinding")
+        if not marker or marker.encode() not in wasm:
+            raise ValueError("Missing template binding identity")
+        if args.wrong_binding:
+            # Change only the identity in the isolated test copy, preserving
+            # WASM section lengths and the complete callback table.
+            alternate = marker[:-1] + ("0" if marker[-1] != "0" else "1")
+            wasm = wasm.replace(marker.encode(), alternate.encode())
         for name in archive.namelist():
             if name.startswith("godot.") and Path(name).name == name and name.endswith((".js", ".wasm")):
-                (root / name.replace("godot.", "index.", 1)).write_bytes(archive.read(name))
+                (root / name.replace("godot.", "index.", 1)).write_bytes(wasm if name == "godot.wasm" else archive.read(name))
     shutil.copyfile(args.pack, root / "index.pck")
     (root / "index.html").write_text("""<!doctype html><meta charset="utf-8"><link rel="icon" href="data:,"><canvas id="canvas"></canvas>
 <script src="index.js"></script><script>
@@ -42,27 +53,34 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
             logs = []
             page.on("console", lambda msg: logs.append(msg.text))
             page.on("pageerror", lambda error: logs.append("PAGE_ERROR " + str(error)))
-            marker = "Cannot reload C# script" if args.missing_feature else "MONO_WEB_FRAME_OK"
+            rejected = args.missing_feature or args.stale_api or args.wrong_binding
+            marker = "Cannot reload C# script" if rejected else "MONO_WEB_FRAME_OK"
             try:
-                with page.expect_console_message(predicate=lambda msg: marker in msg.text or "START_FAILED" in msg.text or ("ERROR:" in msg.text and not args.missing_feature), timeout=60000):
+                with page.expect_console_message(predicate=lambda msg: marker in msg.text or "START_FAILED" in msg.text or ("ERROR:" in msg.text and not rejected), timeout=60000):
                     page.goto(f"http://127.0.0.1:{server.server_port}")
-                if args.missing_feature:
+                if rejected:
                     page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))")
             finally:
                 browser.close()
                 print("\n".join(logs))
             fatal = ["RuntimeError:", "PAGE_ERROR", "START_FAILED", "Unhandled exception"]
-            if not args.missing_feature:
+            if not rejected:
                 fatal.append("ERROR:")
             if any(token in line for line in logs for token in fatal):
                 raise RuntimeError("Browser reported an engine failure")
-            if args.missing_feature and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
-                raise RuntimeError("Scene loading stopped after the missing feature diagnostic")
-            if not args.missing_feature:
+            if rejected and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
+                raise RuntimeError("Scene loading stopped after the rejected startup")
+            if not rejected:
                 for required in ("MONO_DISPATCH_OK", "MONO_COLLECTIONS_OK", "MONO_MATH_BATCH_OK", "MONO_INTEROP_OK"):
                     if not any(required in line for line in logs):
                         raise RuntimeError(f"Missing check: {required}")
-            if args.missing_feature == any("MONO_NATIVE_MATRIX_OK" in line for line in logs):
+            if args.wrong_binding and not any("GE binding mismatch" in line and alternate in line for line in logs):
+                raise RuntimeError("An incompatible same-size binding was not rejected")
+            if args.stale_api and not any("callbacks size mismatch" in line or "GE binding mismatch" in line for line in logs):
+                raise RuntimeError("Stale API did not reach the binding version check")
+            if rejected and any("MONO_" in line and "_OK" in line for line in logs):
+                raise RuntimeError("Rejected pack executed a managed probe")
+            if rejected == any("MONO_NATIVE_MATRIX_OK" in line for line in logs):
                 raise RuntimeError("Unexpected managed initialization state")
         finally:
             server.shutdown()
@@ -74,6 +92,9 @@ if __name__ == "__main__":
     parser.add_argument("template", type=Path)
     parser.add_argument("pack", type=Path)
     parser.add_argument("commit")
-    parser.add_argument("--missing-feature", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--missing-feature", action="store_true")
+    mode.add_argument("--stale-api", action="store_true")
+    mode.add_argument("--wrong-binding", action="store_true")
     with tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[2] / "bin") as tmp:
         check(parser.parse_args(), Path(tmp))

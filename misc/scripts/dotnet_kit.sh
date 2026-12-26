@@ -100,18 +100,43 @@ for template in Path(sys.argv[1]).glob("web_*.zip"):
 PY
 fi
 
+# Incremental editor builds can leave older SDK feeds and legacy API files behind.
+stage_managed() {
+	"$py" - "$1" "$d/nuget" <<'PY'
+from pathlib import Path
+import shutil
+import sys
+
+dest, feed = map(Path, sys.argv[1:])
+source = Path("bin/GodotSharp")
+
+
+def ignore(folder, names):
+    relative = Path(folder).relative_to(source)
+    if relative == Path("Tools"):
+        return ["nupkgs"]
+    if relative.parent == Path("Api"):
+        return [name for name in names if name.startswith("GodotSharp.")]
+    return []
+
+
+shutil.copytree(source, dest, ignore=ignore)
+shutil.copytree(feed, dest / "Tools/nupkgs")
+PY
+}
+
 if [ "$os" = macos ]; then
 	app="$d/Godot.app"
 	cp -R misc/dist/macos_tools.app "$app"
 	mkdir -p "$app/Contents/MacOS"
 	cp "$exe" "$app/Contents/MacOS/Godot"; chmod +x "$app/Contents/MacOS/Godot"
-	cp -R bin/GodotSharp "$app/Contents/Resources/GodotSharp"
+	stage_managed "$app/Contents/Resources/GodotSharp"
 	codesign --force --deep --sign - "$app"
 	(cd "$work" && ditto -c -k --keepParent "$name" "$name.zip")
 else
 	cp bin/godot.$plat.editor.$arch.mono* "$d/"
 	rm -f "$d"/*.pdb "$d"/*.lib "$d"/*.exp
-	cp -r bin/GodotSharp "$d/GodotSharp"
+	stage_managed "$d/GodotSharp"
 	if [ "$os" = windows ]; then (cd "$work" && powershell -NoProfile -Command "Compress-Archive -Path '$name' -DestinationPath '$name.zip' -Force"); else (cd "$work" && zip -qr -9 "$name.zip" "$name"); fi
 fi
 ls -la "$work/$name.zip"

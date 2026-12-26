@@ -284,6 +284,7 @@ public partial class FrameTest : Node
                 throw new Exception($"Unexpected canvas pixel {pixel}");
             if (!framePostRan) throw new Exception("Default scheduler lost a frame callback");
             if (!deferredRan) throw new Exception("Deferred zero-argument callback");
+            CompareWeb();
             GD.Print("MONO_WEB_FRAME_OK");
         }
     }

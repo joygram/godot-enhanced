@@ -11,7 +11,7 @@
 <p align="center"><strong>The Godot you know. More power to build, playtest, and ship.</strong><br>
 <strong>Godot의 강점은 그대로. 게임 제작부터 출시까지 더 강력하게.</strong></p>
 
-<p align="center"><strong>GE 1.6 preview · 개발 중 · C# on desktop and Mono Web</strong><br>
+<p align="center"><strong>GE 1.7.0 preview · 개발 중 · C# on desktop and Mono Web</strong><br>
 <strong>41.7× faster C# dictionary traversal · 6.0× faster array traversal</strong><br>
 <strong>C# 사전 순회 41.7배 · 배열 순회 6.0배 빨라졌어요</strong><br>
 Windows x64 · GE 1.5 → 1.6 · .NET 11 · 1,024 items × 50<br>
@@ -66,11 +66,29 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 
 <a id="csharp-en"></a>
 
-### Faster C# bindings in GE 1.6
+### C# bindings in GE 1.7.0
+
+For development builds, use `Godot.NET.Sdk/4.8.0-ge.1.7.0` with the 1.7.0 editor and 1.7.0 Mono templates. Restore the packages and rebuild the game. The loader checks the version and binding identity inside `godotEnhancedSharp.dll`. Renaming a 1.6 DLL cannot make it compatible.
 
 [2D, 3D, shaders, lights and particles](patches/ge-render-comparison.md) · [2,048-node process loops and signal lifetime](patches/dotnet-binding-audit.md#current-ge-desktop-verification)
 
-These results and new APIs apply to development builds from main. The published kits are GE 1.5.0.
+**GE 1.7.0 Web Release · typed GDScript vs C# Mono** · [Method, memory and throughput](patches/ge-1.7-web.md) · [Raw CSV](patches/ge-1.7-web.csv)
+
+| Workload | Single GD / C# (ms) | C# throughput vs GD | Threaded GD / C# (ms) | C# throughput vs GD |
+|---|---:|---:|---:|---:|
+| Integer sum · 500k | 6.303 / 3.728 | 1.69× | 6.091 / 4.027 | 1.51× |
+| Vector2 addition · 200k | 3.310 / 7.568 | 0.44× | 3.380 / 8.280 | 0.41× |
+| Node2D position write + read · 20k | 1.510 / 3.745 | 0.40× | 1.648 / 4.572 | 0.36× |
+| Allocate, fill and sum · 100k int32 | 2.530 / 1.250 | 2.02× | 2.493 / 1.643 | 1.52× |
+| Reuse, fill and sum · 100k int32 | 2.493 / 1.175 | 2.12× | 2.464 / 1.586 | 1.55× |
+
+C# led on integers and arrays. GDScript led on vectors and node access. Reusing the C# array cut median managed allocation from 400,016 B to 0 B per batch. These are single-worker loops in both templates. Whole-game FPS depends on the workload.
+
+웹에서 정수 합산과 배열 처리는 C#이, 벡터 덧셈과 노드 위치 접근은 GDScript가 빨랐습니다. 같은 배열을 재사용하면 C#의 배치당 관리 힙 할당량이 400,016바이트에서 0으로 줄었습니다.
+
+#### Earlier desktop results
+
+The following measurements are from the GE 1.6 development snapshot. The published kits are GE 1.5.0.
 
 Existing C# `foreach` loops and array joins benefit from the updated engine bindings. Typed arrays read native slots directly and dictionaries reuse key buffers. Both traversal tests recorded **zero managed bytes** on the calling thread.
 
@@ -95,7 +113,7 @@ For repeated copies of a `PackedInt32Array`, allocate a large enough `int[]` onc
 
 In the [0.3.0 comparison](ENHANCED_HISTORY.md), Enhanced C# transferred **12.2 MB** versus **21.8 MB** for Unity WebGL. Unity reached the first screen sooner, **3.10 s** versus **4.44 s**. These are medians of three uncached runs of this game.
 
-**GE 1.6 C# Web uses Mono only.** Single-threaded and multithreaded templates are available for Debug and Release builds. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
+**GE 1.7.0 C# Web uses Mono only.** Single-threaded and multithreaded templates are available for Debug and Release builds. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
 
 Standalone browser tests reproduced a gap in string comparison and hashing without Godot. [Runtime measurements](patches/dotnet-web-runtimes.md#runtime-isolation) · [Research TODO](TODO.md)
 
@@ -270,11 +288,13 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 
 <a id="csharp-ko"></a>
 
-### GE 1.6에서 빨라진 C# 바인딩
+### GE 1.7.0 C# 바인딩
+
+개발 빌드는 편집기와 Mono 템플릿을 모두 1.7.0으로 맞추고 프로젝트에서 `Godot.NET.Sdk/4.8.0-ge.1.7.0`을 사용하세요. 패키지를 복원한 뒤 게임을 다시 빌드하세요. 런타임은 `godotEnhancedSharp.dll` 내부의 버전과 바인딩 식별자를 검사해요. 1.6 DLL의 파일명만 바꿔서는 사용할 수 없어요.
 
 [2D·3D 셰이더·조명·파티클 비교](patches/ge-render-comparison.md) · [노드 2,048개 처리와 시그널 수명 검사](patches/dotnet-binding-audit.md#current-ge-desktop-verification)
 
-아래 수치와 신규 API는 main의 개발 빌드 기준이에요. 현재 공개된 키트는 GE 1.5.0이에요.
+아래 수치는 GE 1.6 개발 빌드의 측정 기록이에요. 현재 공개된 키트는 GE 1.5.0이에요.
 
 기존 C# 코드에서 쓰던 `foreach`와 배열 결합에 개선된 엔진 바인딩이 적용돼요. 정수 배열을 순회할 때 네이티브 저장소를 직접 읽고, 사전은 키 버퍼를 재사용해요. 이번 측정에서 두 순회 모두 호출 스레드의 관리 힙 할당이 **0바이트**였어요.
 
@@ -299,7 +319,7 @@ Windows x64 헤드리스에서 최적화한 .NET 11 코드로 측정한 중앙�
 
 [0.3.0 당시 측정](ENHANCED_HISTORY.md)에서 전송량은 Enhanced C# **12.2 MB**, Unity WebGL **21.8 MB**였어요. 첫 화면까지는 각각 **4.44초**, **3.10초**로 Unity가 빨랐어요. 같은 게임을 캐시 없이 세 번 실행한 중앙값이에요.
 
-**GE 1.6 C# 웹 빌드는 Mono만 사용해요.** 단일·멀티스레드 각각 Debug와 Release를 지원해요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
+**GE 1.7.0 C# 웹 빌드는 Mono만 사용해요.** 단일·멀티스레드 각각 Debug와 Release를 지원해요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
 
 Godot 없이 같은 DLL을 브라우저에서 실행해도 문자열 비교와 해싱에서 성능 차이가 나타났어요. [런타임 단독 측정](patches/dotnet-web-runtimes.md#runtime-isolation) · [연구 TODO](TODO.md)
 

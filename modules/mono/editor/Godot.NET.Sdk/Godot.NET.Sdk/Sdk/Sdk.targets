@@ -44,7 +44,7 @@
   <Target Name="CheckEnhancedApiIdentity" AfterTargets="ResolveReferences" BeforeTargets="CoreCompile"
           Condition="'$(EnableGodotDotNetPreview)' != 'true' and '$(DesignTimeBuild)' != 'true'">
     <ItemGroup>
-      <_GeApis Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'godotEnhancedSharp' or '%(ReferencePath.Filename)' == 'GodotSharpEditor' or '%(ReferencePath.Filename)' == 'GodotSharp'" />
+      <_GeApis Include="@(ReferencePath)" Condition="'%(ReferencePath.Filename)' == 'godotEnhancedSharp' or '%(ReferencePath.Filename)' == 'GodotSharpEditor' or '%(ReferencePath.Filename)' == 'GodotSharp' or $([System.Text.RegularExpressions.Regex]::IsMatch('%(ReferencePath.FusionName)', '(?i)^(godotEnhancedSharp|GodotSharpEditor|GodotSharp),'))" />
     </ItemGroup>
     <GetAssemblyIdentity AssemblyFiles="@(_GeApis)" Condition="'@(_GeApis)' != ''">
       <Output TaskParameter="Assemblies" ItemName="_GeResolvedApi" />

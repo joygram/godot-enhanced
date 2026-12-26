@@ -8,7 +8,14 @@
 - [x] 최적화 검증 후 DeukBuilder로 에디터 5개, 웹 템플릿 4개, C# 템플릿 4개와 키트 3개를 같은 버전으로 빌드한다.
 - [x] 설치와 내보내기, 웹 시작, SQLite, 저장 복원, GDX C# 비동기 미리보기를 검사하고 공개 후 태그와 커밋을 다시 확인한다.
 
-## GE 1.6.0 C# 바인딩 개선 및 검증
+## GE 1.7.0 C# 버전 분리
+
+- [x] Mono 웹 4종에서 정상 실행과 잘못된 패키지 3종 차단을 검증했다(16/16). [GD와 C# 비교](patches/ge-1.7-web.md)
+
+- [x] 편집기, SDK, NuGet 패키지와 API DLL 버전을 함께 올리고 1.6.0 DLL의 일반 참조와 이름을 바꾼 참조를 차단했다.
+- [x] 1.7.0으로 등록한 .NET 브리지 지문을 다른 규격에 재사용하면 버전 생성 단계에서 거부한다.
+
+## GE 1.6.0 C# 바인딩 개선 및 검증 기록
 
 `python misc/scripts/audit_dotnet_bindings.py` 실행 후 `bin/interop-audit/bindings.tsv`에서 생성 호출 위치를, `patterns.tsv`에서 추가 검토 후보를 확인한다. 성능과 관리 할당은 [Windows 측정 기록](patches/dotnet-binding-audit.md#integrated-windows-check)에서 확인한다.
 
@@ -83,4 +90,4 @@
 - [x] f7c920ba1e의 [Mono 웹 4종](patches/dotnet-binding-audit.md#mono-web-recheck-after-frame-and-signal-changes)에서 브라우저 12회, 신호 결과와 전투 2,880프레임을 검증했다. 멀티스레드 Debug 처리 시간과 단일 스레드 Release 최종 선형 메모리 증가도 기록했다.
 <!-- release-optimizations:end -->
 
-[보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.6.0의 빌드·배포 범위에서 제외한다.
+[보류한 CoreCLR 연구](patches/dotnet-binding-audit.md#deferred-coreclr-work)는 1.7.0의 빌드·배포 범위에서 제외한다.

@@ -10,7 +10,7 @@ TESTS = Path(__file__).resolve().parent / "agent_tests"
 
 
 def build(args, work):
-    for name in ("FrameTest.cs", "MatrixChecks.cs", "pack_mono_frame.gd"):
+    for name in ("FrameTest.cs", "MatrixChecks.cs", "WebCompare.cs", "pack_mono_frame.gd"):
         shutil.copy(TESTS / name, work)
     (work / "FrameTest.csproj").write_text(f"""<Project Sdk="Godot.NET.Sdk/{args.sdk}">
 <PropertyGroup>
@@ -40,6 +40,8 @@ project/assembly_name="FrameTest"
 [rendering]
 renderer/rendering_method="gl_compatibility"
 """
+    if args.benchmark:
+        shutil.copy(TESTS / "web_compare.gd", work)
     if args.missing_feature:
         settings = settings.replace('_custom_features="dotnet"\n', "")
     (work / "project.godot").write_text(settings)
@@ -48,7 +50,9 @@ renderer/rendering_method="gl_compatibility"
         "--self-contained", "true", "-p:UseMonoRuntime=true", "-p:GodotTargetPlatform=web",
         f"-p:GodotWebThreads={str(args.threads).lower()}", "-o", "publish",
     ], cwd=work, check=True)
-    shutil.copy(ROOT / "bin/GodotSharp/Api/Release/godotEnhancedSharp.dll", work / "publish")
+    # Test the assembly actually resolved by the SDK. Replacing it here hides stale packages.
+    if not (work / "publish/godotEnhancedSharp.dll").is_file():
+        raise RuntimeError("The SDK did not publish the GE API")
     # Fresh Chrome profile per run. Only cache identity matters for this fixture.
     (work / "publish/.dotnet-publish-manifest").write_text(work.name)
     subprocess.run([
@@ -62,6 +66,7 @@ if __name__ == "__main__":
     parser.add_argument("editor", type=Path)
     parser.add_argument("sdk")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--threads", action="store_true")
     parser.add_argument("--missing-feature", action="store_true")
     with tempfile.TemporaryDirectory(dir=ROOT / "bin", prefix="mono-frame-") as tmp:

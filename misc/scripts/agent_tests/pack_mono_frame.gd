@@ -17,6 +17,8 @@ func _initialize() -> void:
 	for file in ["project.godot", "main.tscn", "FrameTest.cs"]:
 		if err == OK:
 			err = pack.add_file("res://" + file, "res://" + file)
+	if err == OK and FileAccess.file_exists("res://web_compare.gd"):
+		err = pack.add_file("res://web_compare.gd", "res://web_compare.gd")
 	for file in DirAccess.get_files_at(args[0]):
 		if err == OK and (file.ends_with(".dll") or file == ".dotnet-publish-manifest"):
 			err = pack.add_file("res://.godot/mono/publish/wasm32/" + file, args[0].path_join(file))

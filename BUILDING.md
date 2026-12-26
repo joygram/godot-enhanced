@@ -112,6 +112,9 @@ Linux arm64:
 
 **제품 버전은 저장소 루트의 [ENHANCED_VERSION](ENHANCED_VERSION) 하나만 사용해요.** 표기 예시는 Godot Enhanced 1.0.1 (Godot 4.8)이에요. `version.py`는 기반 Godot 식별에 사용해요. 에디터, 내보내기 템플릿, C# 키트, 번들 GDX에 독립적인 제품 버전을 부여하지 않아요. 설치 파일의 `4.8.0-1.0.1`에서 앞부분은 기반 Godot, 뒷부분은 Enhanced 버전이에요.
 
+C# 브리지 규격을 변경할 때는 먼저 `ENHANCED_VERSION`을 올리고 편집기, 글루, SDK, API DLL과 템플릿을 같은 버전으로 빌드해요. 이미 등록한 제품 버전에 다른 브리지 지문을 넣으면 빌드가 중단돼요. 새 버전의 `modules/mono/SdkPackageVersions.props`에서 `GodotEnhancedBinding`을 확인하고 `-abi-` 앞의 식별자와 뒤의 지문을 `modules/mono/binding_versions.json`에 새 항목으로 등록해요. 이전 항목은 보존해요. `python misc/scripts/check_ge_sdk_version.py <이전_API_DLL_경로>`로 새 패키지와 이전 DLL 거부를 확인해요.
+
+
 ### 버전을 올리는 기준
 
 **작은 변경도 사용자에게 배포하면 PATCH를 올려요.** 에디터, GDX CLI, 기본 스킬 중 하나만 바뀌어도 적용해요. 여러 수정을 한 번에 배포할 때는 가장 높은 변경 단계로 한 번만 올려요.
