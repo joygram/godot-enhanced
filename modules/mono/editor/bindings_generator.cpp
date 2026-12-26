@@ -3258,6 +3258,25 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 			if (_can_use_node_accessor(p_itype, p_imethod, *return_type)) {
 				p_output << INDENT1 "private static readonly IntPtr " << method_bind_field << "Accessor = NativeFuncs.ResolveNodeAccessor(" << method_bind_field << ");\n";
 			}
+			// Expose strongly typed batches for plain node properties only. Never
+			// reinterpret object, enum, resource or container ownership as raw data.
+			if (direct && !p_imethod.is_static && !p_imethod.is_compat && !p_imethod.is_internal && !p_imethod.is_deprecated &&
+					p_itype.api_type == ClassDB::API_CORE && ClassDB::is_parent_class(p_itype.cname, SNAME("Node"))) {
+				const bool write = p_imethod.arguments.size() == 1 && return_type->cname == name_cache.type_void && p_imethod.name.begins_with("set_");
+				const bool read = p_imethod.arguments.is_empty() && (p_imethod.name.begins_with("get_") || p_imethod.name.begins_with("is_"));
+				if (write || read) {
+					const TypeInterface *value = write ? _get_type_or_null(p_imethod.arguments.front()->get().type) : return_type;
+					const String &type = value->cs_type;
+					if (!value->is_enum && (type == "bool" || type == "int" || type == "long" || type == "float" || type == "double" ||
+							type == "Vector2" || type == "Vector3" || type == "Vector4" || type == "Rect2" || type == "Color" ||
+							type == "Basis" || type == "Quaternion" || type == "Transform2D" || type == "Transform3D")) {
+						p_output << MEMBER_BEGIN "/// <summary>Main-thread batch in ID order. Invalid IDs stop at the failing index without rollback.</summary>\n"
+								 << INDENT1 "public static void " << p_imethod.proxy_name << "Batch(ReadOnlySpan<ulong> ids, "
+								 << (write ? "ReadOnlySpan<" : "Span<") << type << "> values) => NodeTransformBatch."
+								 << (write ? "Write" : "Read") << "(" << method_bind_field << ", ids, values);\n";
+					}
+				}
+			}
 		}
 
 		if (p_imethod.method_doc && p_imethod.method_doc->description.size()) {

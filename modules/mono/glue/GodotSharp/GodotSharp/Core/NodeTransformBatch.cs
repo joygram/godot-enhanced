@@ -16,8 +16,29 @@ namespace Godot
         {
             if (processed == count) return;
             if (processed == -1) throw new InvalidOperationException("Node batches require the main thread.");
+            if (processed == -3) throw new InvalidOperationException("Invalid node property binding or element size.");
             if (processed == -2) throw new PlatformNotSupportedException("3D is disabled in this engine.");
             throw new InvalidOperationException($"Node batch stopped at index {processed}. Check the ID, type, tree and thread group.");
+        }
+
+        internal static void Read<T>(IntPtr method, ReadOnlySpan<ulong> ids, Span<T> values) where T : unmanaged
+        {
+            if (values.Length < ids.Length) throw new ArgumentException("Buffer too short.", nameof(values));
+            if (ids.IsEmpty) return;
+            ExceptionUtils.ThrowIfMethodUnavailable(method);
+            fixed (ulong* id = ids)
+            fixed (T* data = values)
+                Check(NativeFuncs.godotsharp_node_property_batch(method, id, data, ids.Length, sizeof(T), godot_bool.False), ids.Length);
+        }
+
+        internal static void Write<T>(IntPtr method, ReadOnlySpan<ulong> ids, ReadOnlySpan<T> values) where T : unmanaged
+        {
+            if (values.Length < ids.Length) throw new ArgumentException("Buffer too short.", nameof(values));
+            if (ids.IsEmpty) return;
+            ExceptionUtils.ThrowIfMethodUnavailable(method);
+            fixed (ulong* id = ids)
+            fixed (T* data = values)
+                Check(NativeFuncs.godotsharp_node_property_batch(method, id, data, ids.Length, sizeof(T), godot_bool.True), ids.Length);
         }
 
         /// <summary>Read 2D positions with one native call. The first ids.Length elements are used.</summary>

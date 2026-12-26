@@ -167,6 +167,38 @@ static int32_t node_transfer(const uint64_t *p_ids, TValue *p_values, int32_t p_
 	return p_count;
 }
 
+// ptrcall stores integer and real scalars at full width. The public spans
+// keep the C# element width. Load and store with memcpy for unaligned slices.
+template <typename TStorage, typename TNative = TStorage>
+static int32_t node_property_batch(MethodBind *p_method, const uint64_t *p_ids, uint8_t *p_data, int32_t p_count, int32_t p_stride, bool p_write) {
+	if (p_stride != int32_t(sizeof(TStorage))) {
+		return -3;
+	}
+	const StringName owner = p_method->get_instance_class();
+	for (int32_t i = 0; i < p_count; ++i, p_data += sizeof(TStorage)) {
+		uint64_t id;
+		memcpy(&id, p_ids + i, sizeof(id));
+		Node *node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(id)));
+		if (!node || !node->is_class(owner) || (p_write ? !node->is_accessible_from_caller_thread() : !node->is_readable_from_caller_thread())) {
+			return i;
+		}
+		// Never cache a node pointer across callbacks or iterations.
+		if (p_write) {
+			TStorage value;
+			memcpy(&value, p_data, sizeof(value));
+			TNative argument = value;
+			const void *ptr = &argument;
+			p_method->ptrcall(node, &ptr, nullptr);
+		} else {
+			TNative result{};
+			p_method->ptrcall(node, nullptr, &result);
+			TStorage value = static_cast<TStorage>(result);
+			memcpy(p_data, &value, sizeof(value));
+		}
+	}
+	return p_count;
+}
+
 extern "C" {
 
 const char *godotsharp_binding_identity() {
@@ -661,6 +693,39 @@ float godotsharp_color_get_ok_hsl_l(const Color *p_self) {
 // on both desktop and wasm. Always call the actual node methods so thread
 // checks, lazy transforms, interpolation and notifications stay intact.
 using ge_node_accessor_func = void (*)(Object *, void *);
+
+int32_t godotsharp_node_property_batch(MethodBind *p_method, const uint64_t *p_ids, uint8_t *p_data, int32_t p_count, int32_t p_stride, bool p_write) {
+	if (!Thread::is_main_thread()) {
+		return -1;
+	}
+	if (!p_method || p_method->is_static() || p_method->is_vararg() || p_method->has_return() == p_write ||
+			p_method->get_argument_count() != (p_write ? 1 : 0)) {
+		return -3;
+	}
+	switch (p_method->get_argument_type(p_write ? 0 : -1)) {
+		case Variant::BOOL: return node_property_batch<uint8_t>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::INT:
+			if (p_stride == 4) {
+				return node_property_batch<int32_t, int64_t>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+			}
+			return node_property_batch<int64_t>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::FLOAT:
+			if (p_stride == 4) {
+				return node_property_batch<float, double>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+			}
+			return node_property_batch<double>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::VECTOR2: return node_property_batch<Vector2>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::VECTOR3: return node_property_batch<Vector3>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::VECTOR4: return node_property_batch<Vector4>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::RECT2: return node_property_batch<Rect2>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::COLOR: return node_property_batch<Color>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::QUATERNION: return node_property_batch<Quaternion>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::TRANSFORM2D: return node_property_batch<Transform2D>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::TRANSFORM3D: return node_property_batch<Transform3D>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		case Variant::BASIS: return node_property_batch<Basis>(p_method, p_ids, p_data, p_count, p_stride, p_write);
+		default: return -3;
+	}
+}
 
 int32_t godotsharp_node2d_positions(const uint64_t *p_ids, Vector2 *p_values, int32_t p_count, bool p_write, bool p_global) {
 	return node_transfer<Node2D, Vector2, false>(p_ids, p_values, p_count, p_write, p_global);
@@ -2056,6 +2121,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_node2d_transforms,
 	(void *)godotsharp_node3d_positions,
 	(void *)godotsharp_node3d_transforms,
+	(void *)godotsharp_node_property_batch,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

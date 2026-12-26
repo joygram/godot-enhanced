@@ -689,6 +689,9 @@ namespace Godot.NativeInterop
 
         internal static partial int godotsharp_node3d_transforms(ulong* ids, Transform3D* values, int count, godot_bool write, godot_bool global);
 
+        internal static partial int godotsharp_node_property_batch(IntPtr method, ulong* ids, void* values,
+            int count, int stride, godot_bool write);
+
         internal static IntPtr ResolveNodeAccessor(IntPtr method)
         {
             if (AppContext.TryGetSwitch("Godot.UseGenericNodePtrcall", out bool generic) && generic)
