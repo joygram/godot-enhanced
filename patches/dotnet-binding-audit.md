@@ -249,8 +249,8 @@ CoreCLR Web remains outside the 1.6.0 build and release matrix. Retain the histo
 GE 1.6 development builds generate Godot.NativeMath from the engine's built-in method registry during --generate-mono-glue. The source of truth is modules/mono/editor/bindings_generator.cpp and the runtime lookup lives in modules/mono/glue/runtime_interop.cpp. Rebuild the editor and templates together with the managed packages. The native callback table changed. Earlier templates cannot load these assemblies.
 
 ```csharp
-double dot = NativeMath.Vector3Dot(direction, normal);
-Vector3 cross = NativeMath.Vector3Cross(direction, normal);
+var dot = direction.Dot(normal);
+Vector3 cross = direction.Cross(normal);
 Color tint = NativeMath.ColorHtml("dd7722");
 transform.TransformBatch(positions, positions);
 var signal = new Signal(node, Node.SignalName.Ready);
@@ -259,7 +259,9 @@ Error status = signal.Connect(handler, GodotObject.ConnectFlags.OneShot);
 
 NativeMath takes the receiver first for instance methods and requires explicit values for all arguments. Each generated method resolves its type, name and signature hash once and caches the native function address. The ptrcall ABI widens scalar floats to double and scalar integers to long. Math structs use the engine build's layout. String arguments and string or Variant results use the existing ownership helpers.
 
-The 369 entries cover registered methods on Vector2/3/4, their integer variants, Rect2, Rect2I, Transform2D, Transform3D, Basis, Projection, Quaternion, Plane, Aabb and Color. Operators, constructors, global utility functions and rendering server APIs are separate surfaces. Existing scalar C# methods retain their implementations. Call NativeMath explicitly for direct scalar engine calls. The new Basis.IsConformal, Basis.IsOrthonormal, Transform2D.IsConformal and Transform2D.LookingAt use the engine when initialized.
+The 369 entries cover registered methods on Vector2/3/4, their integer variants, Rect2, Rect2I, Transform2D, Transform3D, Basis, Projection, Quaternion, Plane, Aabb and Color. Operators, constructors, global utility functions and rendering server APIs are separate surfaces. Once native callbacks initialize, 299 ordinary C# methods across these 16 types automatically use the generated engine entry points. This includes 295 newly routed methods and the four previously connected Basis and Transform2D methods. Existing game code can keep calling direction.Dot(normal), direction.Cross(normal), Quaternion.Slerp and Projection.CreatePerspective. Standalone tools retain managed implementations before engine initialization.
+
+The 369 registry entries and 299 automatic routes measure different surfaces. NativeMath remains available for explicit calls. Some C# contracts require separate handling. For example, Vector2.Round retains .NET midpoint-to-even behavior and Vector3.Clamp still throws for reversed limits. Mathf and System.Math are outside this mapping. Calling a native function for a short operation adds a boundary crossing, so this mapping alone makes no speed guarantee. Prefer TransformBatch for arrays.
 
 Transform2D and Transform3D array multiplication now uses the batch bridge in both directions. TransformBatch also accepts Basis with Vector3 and Projection with Vector4. It pins caller storage for one synchronous call, supports identical input/output and rejects partial overlap or short output. The inverse flag uses the right-multiplication convention, including transpose for Projection. Use an explicit affine inverse where required. Standalone math before engine initialization uses managed batch arithmetic.
 
@@ -272,4 +274,4 @@ python misc/scripts/check_ge_api_coverage.py bin/godot.windows.editor.x86_64.mon
 python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mono.console.exe --correctness-only --vulkan
 ```
 
-Windows x86-64 checks matched 369 signatures to the live extension API and resolved all 369 addresses. Value tests sample scalar, vector, string, boolean, Variant intersection, batch transforms, overlap and signal lifecycle. They do not execute every possible argument combination. The web and double-precision configurations have not been verified for this ABI.
+Windows x86-64 checks matched 369 signatures to the live extension API and resolved all 369 addresses. The standalone test runs before engine initialization. The engine test checks ordinary method results and native address caches for all 16 types before direct NativeMath calls. Value tests sample scalar, vector, string, boolean, Variant intersection, batch transforms, overlap and signal lifecycle. They do not execute every possible argument combination. The web and double-precision configurations have not been verified for this ABI.

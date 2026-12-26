@@ -73,6 +73,9 @@ public static class HandleLifetimeProbe
 
     public static void Main()
     {
+        if (Vector3.One.Dot(Vector3.One) != 3 || Vector2I.One.LengthSquared() != 2 ||
+            Basis.Identity.Determinant() != 1 || !Transform3D.Identity.IsFinite())
+            throw new Exception("Standalone math before native initialization");
         AlcReloadCfg.Configure(true);
         for (int n = 0; n < 8; n++)
         {

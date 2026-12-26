@@ -177,6 +177,8 @@ namespace Godot
         /// <returns>The squared distance between the two vectors.</returns>
         public readonly int DistanceSquaredTo(Vector4I to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (int)NativeMath.Vector4IDistanceSquaredTo(this, to);
             return (to - this).LengthSquared();
         }
 
@@ -188,6 +190,8 @@ namespace Godot
         /// <returns>The distance between the two vectors.</returns>
         public readonly real_t DistanceTo(Vector4I to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4IDistanceTo(this, to);
             return (to - this).Length();
         }
 
@@ -198,6 +202,8 @@ namespace Godot
         /// <returns>The length of this vector.</returns>
         public readonly real_t Length()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4ILength(this);
             int x2 = X * X;
             int y2 = Y * Y;
             int z2 = Z * Z;
@@ -214,6 +220,8 @@ namespace Godot
         /// <returns>The squared length of this vector.</returns>
         public readonly int LengthSquared()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (int)NativeMath.Vector4ILengthSquared(this);
             int x2 = X * X;
             int y2 = Y * Y;
             int z2 = Z * Z;
@@ -231,6 +239,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector4I Max(Vector4I with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IMax(this, with);
             return new Vector4I
             (
                 Mathf.Max(X, with.X),
@@ -249,6 +259,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector4I Max(int with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IMaxi(this, with);
             return new Vector4I
             (
                 Mathf.Max(X, with),
@@ -267,6 +279,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector4I Min(Vector4I with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IMin(this, with);
             return new Vector4I
             (
                 Mathf.Min(X, with.X),
@@ -285,6 +299,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector4I Min(int with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IMini(this, with);
             return new Vector4I
             (
                 Mathf.Min(X, with),
@@ -301,6 +317,8 @@ namespace Godot
         /// <returns>The index of the highest axis.</returns>
         public readonly Axis MaxAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector4IMaxAxisIndex(this);
             int max_index = 0;
             int max_value = X;
             for (int i = 1; i < 4; i++)
@@ -321,6 +339,8 @@ namespace Godot
         /// <returns>The index of the lowest axis.</returns>
         public readonly Axis MinAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector4IMinAxisIndex(this);
             int min_index = 0;
             int min_value = X;
             for (int i = 1; i < 4; i++)
@@ -342,6 +362,8 @@ namespace Godot
         /// <returns>A vector with all components as either <c>1</c>, <c>-1</c>, or <c>0</c>.</returns>
         public readonly Vector4I Sign()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4ISign(this);
             return new Vector4I(Mathf.Sign(X), Mathf.Sign(Y), Mathf.Sign(Z), Mathf.Sign(W));
         }
 

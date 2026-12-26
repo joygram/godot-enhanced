@@ -128,6 +128,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Abs(real_t)"/> called on each component.</returns>
         public readonly Vector3 Abs()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Abs(this);
             return new Vector3(Mathf.Abs(X), Mathf.Abs(Y), Mathf.Abs(Z));
         }
 
@@ -138,6 +140,8 @@ namespace Godot
         /// <returns>The unsigned angle between the two vectors, in radians.</returns>
         public readonly real_t AngleTo(Vector3 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3AngleTo(this, to);
             return Mathf.Atan2(Cross(to).Length(), Dot(to));
         }
 
@@ -157,6 +161,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Ceil(real_t)"/> called on each component.</returns>
         public readonly Vector3 Ceil()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Ceil(this);
             return new Vector3(Mathf.Ceil(X), Mathf.Ceil(Y), Mathf.Ceil(Z));
         }
 
@@ -203,6 +209,8 @@ namespace Godot
         /// <returns>The cross product vector.</returns>
         public readonly Vector3 Cross(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Cross(this, with);
             return new Vector3
             (
                 (Y * with.Z) - (Z * with.Y),
@@ -222,6 +230,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector3 CubicInterpolate(Vector3 b, Vector3 preA, Vector3 postB, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3CubicInterpolate(this, b, preA, postB, weight);
             return new Vector3
             (
                 Mathf.CubicInterpolate(X, b.X, preA.X, postB.X, weight),
@@ -246,6 +256,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector3 CubicInterpolateInTime(Vector3 b, Vector3 preA, Vector3 postB, real_t weight, real_t t, real_t preAT, real_t postBT)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3CubicInterpolateInTime(this, b, preA, postB, weight, t, preAT, postBT);
             return new Vector3
             (
                 Mathf.CubicInterpolateInTime(X, b.X, preA.X, postB.X, weight, t, preAT, postBT),
@@ -265,6 +277,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector3 BezierInterpolate(Vector3 control1, Vector3 control2, Vector3 end, real_t t)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3BezierInterpolate(this, control1, control2, end, t);
             return new Vector3
             (
                 Mathf.BezierInterpolate(X, control1.X, control2.X, end.X, t),
@@ -284,6 +298,8 @@ namespace Godot
         /// <returns>The resulting value of the interpolation.</returns>
         public readonly Vector3 BezierDerivative(Vector3 control1, Vector3 control2, Vector3 end, real_t t)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3BezierDerivative(this, control1, control2, end, t);
             return new Vector3(
                 Mathf.BezierDerivative(X, control1.X, control2.X, end.X, t),
                 Mathf.BezierDerivative(Y, control1.Y, control2.Y, end.Y, t),
@@ -298,6 +314,8 @@ namespace Godot
         /// <returns>The direction from this vector to <paramref name="to"/>.</returns>
         public readonly Vector3 DirectionTo(Vector3 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3DirectionTo(this, to);
             return new Vector3(to.X - X, to.Y - Y, to.Z - Z).Normalized();
         }
 
@@ -310,6 +328,8 @@ namespace Godot
         /// <returns>The squared distance between the two vectors.</returns>
         public readonly real_t DistanceSquaredTo(Vector3 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3DistanceSquaredTo(this, to);
             return (to - this).LengthSquared();
         }
 
@@ -321,6 +341,8 @@ namespace Godot
         /// <returns>The distance between the two vectors.</returns>
         public readonly real_t DistanceTo(Vector3 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3DistanceTo(this, to);
             return (to - this).Length();
         }
 
@@ -331,6 +353,8 @@ namespace Godot
         /// <returns>The dot product of the two vectors.</returns>
         public readonly real_t Dot(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3Dot(this, with);
             return (X * with.X) + (Y * with.Y) + (Z * with.Z);
         }
 
@@ -340,6 +364,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Floor(real_t)"/> called on each component.</returns>
         public readonly Vector3 Floor()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Floor(this);
             return new Vector3(Mathf.Floor(X), Mathf.Floor(Y), Mathf.Floor(Z));
         }
 
@@ -349,6 +375,8 @@ namespace Godot
         /// <returns>The inverse of this vector.</returns>
         public readonly Vector3 Inverse()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Inverse(this);
             return new Vector3(1 / X, 1 / Y, 1 / Z);
         }
 
@@ -359,6 +387,8 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3IsFinite(this);
             return Mathf.IsFinite(X) && Mathf.IsFinite(Y) && Mathf.IsFinite(Z);
         }
 
@@ -368,6 +398,8 @@ namespace Godot
         /// <returns>A <see langword="bool"/> indicating whether or not the vector is normalized.</returns>
         public readonly bool IsNormalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3IsNormalized(this);
             return Mathf.IsEqualApprox(LengthSquared(), 1, Mathf.Epsilon);
         }
 
@@ -378,6 +410,8 @@ namespace Godot
         /// <returns>The length of this vector.</returns>
         public readonly real_t Length()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3Length(this);
             real_t x2 = X * X;
             real_t y2 = Y * Y;
             real_t z2 = Z * Z;
@@ -393,6 +427,8 @@ namespace Godot
         /// <returns>The squared length of this vector.</returns>
         public readonly real_t LengthSquared()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3LengthSquared(this);
             real_t x2 = X * X;
             real_t y2 = Y * Y;
             real_t z2 = Z * Z;
@@ -409,6 +445,8 @@ namespace Godot
         /// <returns>The resulting vector of the interpolation.</returns>
         public readonly Vector3 Lerp(Vector3 to, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Lerp(this, to, weight);
             return new Vector3
             (
                 Mathf.Lerp(X, to.X, weight),
@@ -424,6 +462,8 @@ namespace Godot
         /// <returns>The vector with its length limited.</returns>
         public readonly Vector3 LimitLength(real_t length = 1.0f)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3LimitLength(this, length);
             Vector3 v = this;
             real_t l = Length();
 
@@ -445,6 +485,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector3 Max(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Max(this, with);
             return new Vector3
             (
                 Mathf.Max(X, with.X),
@@ -462,6 +504,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector3 Max(real_t with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Maxf(this, with);
             return new Vector3
             (
                 Mathf.Max(X, with),
@@ -479,6 +523,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector3 Min(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Min(this, with);
             return new Vector3
             (
                 Mathf.Min(X, with.X),
@@ -496,6 +542,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector3 Min(real_t with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Minf(this, with);
             return new Vector3
             (
                 Mathf.Min(X, with),
@@ -511,6 +559,8 @@ namespace Godot
         /// <returns>The index of the highest axis.</returns>
         public readonly Axis MaxAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector3MaxAxisIndex(this);
             return X < Y ? (Y < Z ? Axis.Z : Axis.Y) : (X < Z ? Axis.Z : Axis.X);
         }
 
@@ -521,6 +571,8 @@ namespace Godot
         /// <returns>The index of the lowest axis.</returns>
         public readonly Axis MinAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector3MinAxisIndex(this);
             return X < Y ? (X < Z ? Axis.X : Axis.Z) : (Y < Z ? Axis.Y : Axis.Z);
         }
 
@@ -532,6 +584,8 @@ namespace Godot
         /// <returns>The resulting vector.</returns>
         public readonly Vector3 MoveToward(Vector3 to, real_t delta)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3MoveToward(this, to, delta);
             Vector3 v = this;
             Vector3 vd = to - v;
             real_t len = vd.Length();
@@ -547,6 +601,8 @@ namespace Godot
         /// <returns>A normalized version of the vector.</returns>
         public readonly Vector3 Normalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Normalized(this);
             Vector3 v = this;
             v.Normalize();
             return v;
@@ -559,6 +615,8 @@ namespace Godot
         /// <returns>A <see cref="Basis"/> representing the outer product matrix.</returns>
         public readonly Basis Outer(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Outer(this, with);
             return new Basis(
                 X * with.X, X * with.Y, X * with.Z,
                 Y * with.X, Y * with.Y, Y * with.Z,
@@ -576,6 +634,8 @@ namespace Godot
         /// </returns>
         public readonly Vector3 PosMod(real_t mod)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Posmod(this, mod);
             Vector3 v;
             v.X = Mathf.PosMod(X, mod);
             v.Y = Mathf.PosMod(Y, mod);
@@ -593,6 +653,8 @@ namespace Godot
         /// </returns>
         public readonly Vector3 PosMod(Vector3 modv)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Posmodv(this, modv);
             Vector3 v;
             v.X = Mathf.PosMod(X, modv.X);
             v.Y = Mathf.PosMod(Y, modv.Y);
@@ -610,6 +672,8 @@ namespace Godot
         /// <returns>The projected vector.</returns>
         public readonly Vector3 Project(Vector3 onNormal)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Project(this, onNormal);
             return onNormal * (Dot(onNormal) / onNormal.LengthSquared());
         }
 
@@ -626,6 +690,8 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized.", nameof(normal));
             }
 #endif
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Reflect(this, normal);
             return (2.0f * Dot(normal) * normal) - this;
         }
 
@@ -644,6 +710,8 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized.", nameof(axis));
             }
 #endif
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Rotated(this, axis, angle);
             return new Basis(axis, angle) * this;
         }
 
@@ -683,6 +751,8 @@ namespace Godot
         /// <returns>The signed angle between the two vectors, in radians.</returns>
         public readonly real_t SignedAngleTo(Vector3 to, Vector3 axis)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector3SignedAngleTo(this, to, axis);
             Vector3 crossTo = Cross(to);
             real_t unsignedAngle = Mathf.Atan2(crossTo.Length(), Dot(to));
             real_t sign = crossTo.Dot(axis);
@@ -744,6 +814,8 @@ namespace Godot
         /// <returns>The snapped vector.</returns>
         public readonly Vector3 Snapped(Vector3 step)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Snapped(this, step);
             return new Vector3
             (
                 Mathf.Snapped(X, step.X),
@@ -760,6 +832,8 @@ namespace Godot
         /// <returns>The snapped vector.</returns>
         public readonly Vector3 Snapped(real_t step)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3Snappedf(this, step);
             return new Vector3
             (
                 Mathf.Snapped(X, step),
@@ -779,6 +853,8 @@ namespace Godot
         /// <returns>The encoded Vector2.</returns>
         public readonly Vector2 OctahedronEncode()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3OctahedronEncode(this);
             Vector3 n = this;
             n /= Mathf.Abs(n.X) + Mathf.Abs(n.Y) + Mathf.Abs(n.Z);
             Vector2 o;
@@ -804,6 +880,8 @@ namespace Godot
         /// <returns>The decoded normalized Vector3.</returns>
         public static Vector3 OctahedronDecode(Vector2 oct)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3OctahedronDecode(oct);
             var f = new Vector2(oct.X * 2.0f - 1.0f, oct.Y * 2.0f - 1.0f);
             var n = new Vector3(f.X, f.Y, 1.0f - Mathf.Abs(f.X) - Mathf.Abs(f.Y));
             real_t t = Mathf.Clamp(-n.Z, 0.0f, 1.0f);
@@ -1254,6 +1332,8 @@ namespace Godot
         /// <returns>Whether or not the vectors are approximately equal.</returns>
         public readonly bool IsEqualApprox(Vector3 other)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3IsEqualApprox(this, other);
             return Mathf.IsEqualApprox(X, other.X) && Mathf.IsEqualApprox(Y, other.Y) && Mathf.IsEqualApprox(Z, other.Z);
         }
 
@@ -1266,6 +1346,8 @@ namespace Godot
         /// <returns>Whether or not the vector is approximately zero.</returns>
         public readonly bool IsZeroApprox()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector3IsZeroApprox(this);
             return Mathf.IsZeroApprox(X) && Mathf.IsZeroApprox(Y) && Mathf.IsZeroApprox(Z);
         }
 

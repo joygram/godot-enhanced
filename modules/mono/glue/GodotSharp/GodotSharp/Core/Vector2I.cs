@@ -104,6 +104,8 @@ namespace Godot
         /// <returns>The <see cref="X"/> component divided by the <see cref="Y"/> component.</returns>
         public readonly real_t Aspect()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2IAspect(this);
             return X / (real_t)Y;
         }
 
@@ -150,6 +152,8 @@ namespace Godot
         /// <returns>The squared distance between the two vectors.</returns>
         public readonly int DistanceSquaredTo(Vector2I to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (int)NativeMath.Vector2IDistanceSquaredTo(this, to);
             return (to - this).LengthSquared();
         }
 
@@ -161,6 +165,8 @@ namespace Godot
         /// <returns>The distance between the two vectors.</returns>
         public readonly real_t DistanceTo(Vector2I to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2IDistanceTo(this, to);
             return (to - this).Length();
         }
 
@@ -171,6 +177,8 @@ namespace Godot
         /// <returns>The length of this vector.</returns>
         public readonly real_t Length()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2ILength(this);
             int x2 = X * X;
             int y2 = Y * Y;
 
@@ -185,6 +193,8 @@ namespace Godot
         /// <returns>The squared length of this vector.</returns>
         public readonly int LengthSquared()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (int)NativeMath.Vector2ILengthSquared(this);
             int x2 = X * X;
             int y2 = Y * Y;
 
@@ -200,6 +210,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector2I Max(Vector2I with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IMax(this, with);
             return new Vector2I
             (
                 Mathf.Max(X, with.X),
@@ -216,6 +228,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector2I Max(int with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IMaxi(this, with);
             return new Vector2I
             (
                 Mathf.Max(X, with),
@@ -232,6 +246,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector2I Min(Vector2I with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IMin(this, with);
             return new Vector2I
             (
                 Mathf.Min(X, with.X),
@@ -248,6 +264,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector2I Min(int with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IMini(this, with);
             return new Vector2I
             (
                 Mathf.Min(X, with),
@@ -262,6 +280,8 @@ namespace Godot
         /// <returns>The index of the highest axis.</returns>
         public readonly Axis MaxAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector2IMaxAxisIndex(this);
             return X < Y ? Axis.Y : Axis.X;
         }
 
@@ -272,6 +292,8 @@ namespace Godot
         /// <returns>The index of the lowest axis.</returns>
         public readonly Axis MinAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector2IMinAxisIndex(this);
             return X < Y ? Axis.X : Axis.Y;
         }
 
@@ -283,6 +305,8 @@ namespace Godot
         /// <returns>A vector with all components as either <c>1</c>, <c>-1</c>, or <c>0</c>.</returns>
         public readonly Vector2I Sign()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2ISign(this);
             Vector2I v = this;
             v.X = Mathf.Sign(v.X);
             v.Y = Mathf.Sign(v.Y);

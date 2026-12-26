@@ -68,6 +68,8 @@ namespace Godot
         /// <returns>The modified <see cref="Aabb"/>.</returns>
         public readonly Aabb Abs()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbAbs(this);
             Vector3 end = End;
             Vector3 topLeft = end.Min(_position);
             return new Aabb(topLeft, _size.Abs());
@@ -80,6 +82,8 @@ namespace Godot
         /// <returns>The center.</returns>
         public readonly Vector3 GetCenter()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbGetCenter(this);
             return _position + (_size * 0.5f);
         }
 
@@ -92,6 +96,8 @@ namespace Godot
         /// </returns>
         public readonly bool Encloses(Aabb with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbEncloses(this, with);
             Vector3 srcMin = _position;
             Vector3 srcMax = _position + _size;
             Vector3 dstMin = with._position;
@@ -112,6 +118,8 @@ namespace Godot
         /// <returns>The expanded <see cref="Aabb"/>.</returns>
         public readonly Aabb Expand(Vector3 point)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbExpand(this, point);
             Vector3 begin = _position;
             Vector3 end = _position + _size;
 
@@ -186,6 +194,8 @@ namespace Godot
         /// <returns>A vector representing the normalized longest axis of the <see cref="Aabb"/>.</returns>
         public readonly Vector3 GetLongestAxis()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbGetLongestAxis(this);
             var axis = new Vector3(1f, 0f, 0f);
             real_t maxSize = _size.X;
 
@@ -232,6 +242,8 @@ namespace Godot
         /// <returns>The scalar length of the longest axis of the <see cref="Aabb"/>.</returns>
         public readonly real_t GetLongestAxisSize()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.AabbGetLongestAxisSize(this);
             real_t maxSize = _size.X;
 
             if (_size.Y > maxSize)
@@ -249,6 +261,8 @@ namespace Godot
         /// <returns>A vector representing the normalized shortest axis of the <see cref="Aabb"/>.</returns>
         public readonly Vector3 GetShortestAxis()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbGetShortestAxis(this);
             var axis = new Vector3(1f, 0f, 0f);
             real_t maxSize = _size.X;
 
@@ -295,6 +309,8 @@ namespace Godot
         /// <returns>The scalar length of the shortest axis of the <see cref="Aabb"/>.</returns>
         public readonly real_t GetShortestAxisSize()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.AabbGetShortestAxisSize(this);
             real_t maxSize = _size.X;
 
             if (_size.Y < maxSize)
@@ -314,6 +330,8 @@ namespace Godot
         /// <returns>A vector representing the support.</returns>
         public readonly Vector3 GetSupport(Vector3 dir)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbGetSupport(this, dir);
             Vector3 support = _position;
             if (dir.X > 0.0f)
             {
@@ -337,6 +355,8 @@ namespace Godot
         /// <returns>The grown <see cref="Aabb"/>.</returns>
         public readonly Aabb Grow(real_t by)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbGrow(this, by);
             Aabb res = this;
 
             res._position.X -= by;
@@ -359,6 +379,8 @@ namespace Godot
         /// </returns>
         public readonly bool HasPoint(Vector3 point)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbHasPoint(this, point);
             if (point.X < _position.X)
                 return false;
             if (point.Y < _position.Y)
@@ -386,6 +408,8 @@ namespace Godot
         /// </returns>
         public readonly bool HasSurface()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbHasSurface(this);
             return _size.X > 0.0f || _size.Y > 0.0f || _size.Z > 0.0f;
         }
 
@@ -400,6 +424,8 @@ namespace Godot
         /// </returns>
         public readonly bool HasVolume()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbHasVolume(this);
             return _size.X > 0.0f && _size.Y > 0.0f && _size.Z > 0.0f;
         }
 
@@ -410,6 +436,8 @@ namespace Godot
         /// <returns>The clipped <see cref="Aabb"/>.</returns>
         public readonly Aabb Intersection(Aabb with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbIntersection(this, with);
             Vector3 srcMin = _position;
             Vector3 srcMax = _position + _size;
             Vector3 dstMin = with._position;
@@ -454,6 +482,8 @@ namespace Godot
         /// </returns>
         public readonly bool Intersects(Aabb with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbIntersects(this, with);
             if (_position.X >= with._position.X + with._size.X)
                 return false;
             if (_position.X + _size.X <= with._position.X)
@@ -479,6 +509,8 @@ namespace Godot
         /// </returns>
         public readonly bool IntersectsPlane(Plane plane)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbIntersectsPlane(this, plane);
             ReadOnlySpan<Vector3> points =
             [
                 new Vector3(_position.X, _position.Y, _position.Z),
@@ -579,6 +611,8 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbIsFinite(this);
             return _position.IsFinite() && _size.IsFinite();
         }
 
@@ -589,6 +623,8 @@ namespace Godot
         /// <returns>The merged <see cref="Aabb"/>.</returns>
         public readonly Aabb Merge(Aabb with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbMerge(this, with);
             Vector3 beg1 = _position;
             Vector3 beg2 = with._position;
             var end1 = new Vector3(_size.X, _size.Y, _size.Z) + beg1;
@@ -724,6 +760,8 @@ namespace Godot
         /// <returns>Whether or not the AABBs structures are approximately equal.</returns>
         public readonly bool IsEqualApprox(Aabb other)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.AabbIsEqualApprox(this, other);
             return _position.IsEqualApprox(other._position) && _size.IsEqualApprox(other._size);
         }
 

@@ -111,6 +111,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Abs(real_t)"/> called on each component.</returns>
         public readonly Vector2 Abs()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Abs(this);
             return new Vector2(Mathf.Abs(X), Mathf.Abs(Y));
         }
 
@@ -123,6 +125,8 @@ namespace Godot
         /// <returns>The angle of this vector, in radians.</returns>
         public readonly real_t Angle()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2Angle(this);
             return Mathf.Atan2(Y, X);
         }
 
@@ -133,6 +137,8 @@ namespace Godot
         /// <returns>The angle between the two vectors, in radians.</returns>
         public readonly real_t AngleTo(Vector2 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2AngleTo(this, to);
             return Mathf.Atan2(Cross(to), Dot(to));
         }
 
@@ -143,6 +149,8 @@ namespace Godot
         /// <returns>The angle between the two vectors, in radians.</returns>
         public readonly real_t AngleToPoint(Vector2 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2AngleToPoint(this, to);
             return Mathf.Atan2(to.Y - Y, to.X - X);
         }
 
@@ -152,6 +160,8 @@ namespace Godot
         /// <returns>The <see cref="X"/> component divided by the <see cref="Y"/> component.</returns>
         public readonly real_t Aspect()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2Aspect(this);
             return X / Y;
         }
 
@@ -171,6 +181,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Ceil(real_t)"/> called on each component.</returns>
         public readonly Vector2 Ceil()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Ceil(this);
             return new Vector2(Mathf.Ceil(X), Mathf.Ceil(Y));
         }
 
@@ -215,6 +227,8 @@ namespace Godot
         /// <returns>The cross product value.</returns>
         public readonly real_t Cross(Vector2 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2Cross(this, with);
             return (X * with.Y) - (Y * with.X);
         }
 
@@ -229,6 +243,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector2 CubicInterpolate(Vector2 b, Vector2 preA, Vector2 postB, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2CubicInterpolate(this, b, preA, postB, weight);
             return new Vector2
             (
                 Mathf.CubicInterpolate(X, b.X, preA.X, postB.X, weight),
@@ -252,6 +268,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector2 CubicInterpolateInTime(Vector2 b, Vector2 preA, Vector2 postB, real_t weight, real_t t, real_t preAT, real_t postBT)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2CubicInterpolateInTime(this, b, preA, postB, weight, t, preAT, postBT);
             return new Vector2
             (
                 Mathf.CubicInterpolateInTime(X, b.X, preA.X, postB.X, weight, t, preAT, postBT),
@@ -270,6 +288,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector2 BezierInterpolate(Vector2 control1, Vector2 control2, Vector2 end, real_t t)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2BezierInterpolate(this, control1, control2, end, t);
             return new Vector2
             (
                 Mathf.BezierInterpolate(X, control1.X, control2.X, end.X, t),
@@ -288,6 +308,8 @@ namespace Godot
         /// <returns>The resulting value of the interpolation.</returns>
         public readonly Vector2 BezierDerivative(Vector2 control1, Vector2 control2, Vector2 end, real_t t)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2BezierDerivative(this, control1, control2, end, t);
             return new Vector2(
                 Mathf.BezierDerivative(X, control1.X, control2.X, end.X, t),
                 Mathf.BezierDerivative(Y, control1.Y, control2.Y, end.Y, t)
@@ -301,6 +323,8 @@ namespace Godot
         /// <returns>The direction from this vector to <paramref name="to"/>.</returns>
         public readonly Vector2 DirectionTo(Vector2 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2DirectionTo(this, to);
             return new Vector2(to.X - X, to.Y - Y).Normalized();
         }
 
@@ -313,6 +337,8 @@ namespace Godot
         /// <returns>The squared distance between the two vectors.</returns>
         public readonly real_t DistanceSquaredTo(Vector2 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2DistanceSquaredTo(this, to);
             return (X - to.X) * (X - to.X) + (Y - to.Y) * (Y - to.Y);
         }
 
@@ -323,6 +349,8 @@ namespace Godot
         /// <returns>The distance between the two vectors.</returns>
         public readonly real_t DistanceTo(Vector2 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2DistanceTo(this, to);
             return Mathf.Sqrt((X - to.X) * (X - to.X) + (Y - to.Y) * (Y - to.Y));
         }
 
@@ -333,6 +361,8 @@ namespace Godot
         /// <returns>The dot product of the two vectors.</returns>
         public readonly real_t Dot(Vector2 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2Dot(this, with);
             return (X * with.X) + (Y * with.Y);
         }
 
@@ -342,6 +372,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Floor(real_t)"/> called on each component.</returns>
         public readonly Vector2 Floor()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Floor(this);
             return new Vector2(Mathf.Floor(X), Mathf.Floor(Y));
         }
 
@@ -351,6 +383,8 @@ namespace Godot
         /// <returns>The inverse of this vector.</returns>
         public readonly Vector2 Inverse()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Inverse(this);
             return new Vector2(1 / X, 1 / Y);
         }
 
@@ -361,6 +395,8 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IsFinite(this);
             return Mathf.IsFinite(X) && Mathf.IsFinite(Y);
         }
 
@@ -370,6 +406,8 @@ namespace Godot
         /// <returns>A <see langword="bool"/> indicating whether or not the vector is normalized.</returns>
         public readonly bool IsNormalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IsNormalized(this);
             return Mathf.IsEqualApprox(LengthSquared(), 1, Mathf.Epsilon);
         }
 
@@ -380,6 +418,8 @@ namespace Godot
         /// <returns>The length of this vector.</returns>
         public readonly real_t Length()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2Length(this);
             return Mathf.Sqrt((X * X) + (Y * Y));
         }
 
@@ -391,6 +431,8 @@ namespace Godot
         /// <returns>The squared length of this vector.</returns>
         public readonly real_t LengthSquared()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector2LengthSquared(this);
             return (X * X) + (Y * Y);
         }
 
@@ -403,6 +445,8 @@ namespace Godot
         /// <returns>The resulting vector of the interpolation.</returns>
         public readonly Vector2 Lerp(Vector2 to, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Lerp(this, to, weight);
             return new Vector2
             (
                 Mathf.Lerp(X, to.X, weight),
@@ -417,6 +461,8 @@ namespace Godot
         /// <returns>The vector with its length limited.</returns>
         public readonly Vector2 LimitLength(real_t length = 1.0f)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2LimitLength(this, length);
             Vector2 v = this;
             real_t l = Length();
 
@@ -438,6 +484,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector2 Max(Vector2 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Max(this, with);
             return new Vector2
             (
                 Mathf.Max(X, with.X),
@@ -454,6 +502,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector2 Max(real_t with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Maxf(this, with);
             return new Vector2
             (
                 Mathf.Max(X, with),
@@ -470,6 +520,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector2 Min(Vector2 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Min(this, with);
             return new Vector2
             (
                 Mathf.Min(X, with.X),
@@ -486,6 +538,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector2 Min(real_t with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Minf(this, with);
             return new Vector2
             (
                 Mathf.Min(X, with),
@@ -500,6 +554,8 @@ namespace Godot
         /// <returns>The index of the highest axis.</returns>
         public readonly Axis MaxAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector2MaxAxisIndex(this);
             return X < Y ? Axis.Y : Axis.X;
         }
 
@@ -510,6 +566,8 @@ namespace Godot
         /// <returns>The index of the lowest axis.</returns>
         public readonly Axis MinAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector2MinAxisIndex(this);
             return X < Y ? Axis.X : Axis.Y;
         }
 
@@ -521,6 +579,8 @@ namespace Godot
         /// <returns>The resulting vector.</returns>
         public readonly Vector2 MoveToward(Vector2 to, real_t delta)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2MoveToward(this, to, delta);
             Vector2 v = this;
             Vector2 vd = to - v;
             real_t len = vd.Length();
@@ -536,6 +596,8 @@ namespace Godot
         /// <returns>A normalized version of the vector.</returns>
         public readonly Vector2 Normalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Normalized(this);
             Vector2 v = this;
             v.Normalize();
             return v;
@@ -551,6 +613,8 @@ namespace Godot
         /// </returns>
         public readonly Vector2 PosMod(real_t mod)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Posmod(this, mod);
             Vector2 v;
             v.X = Mathf.PosMod(X, mod);
             v.Y = Mathf.PosMod(Y, mod);
@@ -567,6 +631,8 @@ namespace Godot
         /// </returns>
         public readonly Vector2 PosMod(Vector2 modv)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Posmodv(this, modv);
             Vector2 v;
             v.X = Mathf.PosMod(X, modv.X);
             v.Y = Mathf.PosMod(Y, modv.Y);
@@ -583,6 +649,8 @@ namespace Godot
         /// <returns>The projected vector.</returns>
         public readonly Vector2 Project(Vector2 onNormal)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Project(this, onNormal);
             return onNormal * (Dot(onNormal) / onNormal.LengthSquared());
         }
 
@@ -599,6 +667,8 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized.", nameof(normal));
             }
 #endif
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Reflect(this, normal);
             return (2 * Dot(normal) * normal) - this;
         }
 
@@ -609,6 +679,8 @@ namespace Godot
         /// <returns>The rotated vector.</returns>
         public readonly Vector2 Rotated(real_t angle)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Rotated(this, angle);
             (real_t sin, real_t cos) = Mathf.SinCos(angle);
             return new Vector2
             (
@@ -688,6 +760,8 @@ namespace Godot
         /// <returns>The snapped vector.</returns>
         public readonly Vector2 Snapped(Vector2 step)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Snapped(this, step);
             return new Vector2(Mathf.Snapped(X, step.X), Mathf.Snapped(Y, step.Y));
         }
 
@@ -699,6 +773,8 @@ namespace Godot
         /// <returns>The snapped vector.</returns>
         public readonly Vector2 Snapped(real_t step)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Snappedf(this, step);
             return new Vector2(Mathf.Snapped(X, step), Mathf.Snapped(Y, step));
         }
 
@@ -709,6 +785,8 @@ namespace Godot
         /// <returns>The perpendicular vector.</returns>
         public readonly Vector2 Orthogonal()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2Orthogonal(this);
             return new Vector2(Y, -X);
         }
 
@@ -778,6 +856,8 @@ namespace Godot
         /// <returns>The resulting vector.</returns>
         public static Vector2 FromAngle(real_t angle)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2FromAngle(angle);
             (real_t sin, real_t cos) = Mathf.SinCos(angle);
             return new Vector2(cos, sin);
         }
@@ -1090,6 +1170,8 @@ namespace Godot
         /// <returns>Whether or not the vectors are approximately equal.</returns>
         public readonly bool IsEqualApprox(Vector2 other)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IsEqualApprox(this, other);
             return Mathf.IsEqualApprox(X, other.X) && Mathf.IsEqualApprox(Y, other.Y);
         }
 
@@ -1102,6 +1184,8 @@ namespace Godot
         /// <returns>Whether or not the vector is approximately zero.</returns>
         public readonly bool IsZeroApprox()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector2IsZeroApprox(this);
             return Mathf.IsZeroApprox(X) && Mathf.IsZeroApprox(Y);
         }
 

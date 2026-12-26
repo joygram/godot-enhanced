@@ -282,6 +282,8 @@ namespace Godot
         /// <returns>The determinant of the basis matrix.</returns>
         public readonly real_t Determinant()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.BasisDeterminant(this);
             real_t cofac00 = Row1[1] * Row2[2] - Row1[2] * Row2[1];
             real_t cofac10 = Row1[2] * Row2[0] - Row1[0] * Row2[2];
             real_t cofac20 = Row1[0] * Row2[1] - Row1[1] * Row2[0];
@@ -600,6 +602,8 @@ namespace Godot
         /// <returns>The basis rotation.</returns>
         public readonly Quaternion GetRotationQuaternion()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisGetRotationQuaternion(this);
             Basis orthonormalizedBasis = Orthonormalized();
             real_t det = orthonormalizedBasis.Determinant();
             if (det < 0)
@@ -653,6 +657,8 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisIsFinite(this);
             return Row0.IsFinite() && Row1.IsFinite() && Row2.IsFinite();
         }
 
@@ -725,6 +731,8 @@ namespace Godot
         /// <returns>An orthonormalized basis matrix.</returns>
         public readonly Basis Orthonormalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisOrthonormalized(this);
             Vector3 column0 = this[0];
             Vector3 column1 = this[1];
             Vector3 column2 = this[2];
@@ -747,6 +755,8 @@ namespace Godot
         /// <returns>The rotated basis matrix.</returns>
         public readonly Basis Rotated(Vector3 axis, real_t angle)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisRotated(this, axis, angle);
             return new Basis(axis, angle) * this;
         }
 
@@ -757,6 +767,8 @@ namespace Godot
         /// <returns>The scaled basis matrix.</returns>
         public readonly Basis Scaled(Vector3 scale)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisScaled(this, scale);
             Basis b = this;
             b.Row0 *= scale.X;
             b.Row1 *= scale.Y;
@@ -771,6 +783,8 @@ namespace Godot
         /// <returns>The scaled basis matrix.</returns>
         public readonly Basis ScaledLocal(Vector3 scale)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisScaledLocal(this, scale);
             Basis b = this;
             b.Row0 *= scale;
             b.Row1 *= scale;
@@ -787,6 +801,8 @@ namespace Godot
         /// <returns>The resulting basis matrix of the interpolation.</returns>
         public readonly Basis Slerp(Basis target, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisSlerp(this, target, weight);
             Quaternion from = new Quaternion(this);
             Quaternion to = new Quaternion(target);
 
@@ -805,6 +821,8 @@ namespace Godot
         /// <returns>The resulting dot product.</returns>
         public readonly real_t Tdotx(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.BasisTdotx(this, with);
             return Row0[0] * with[0] + Row1[0] * with[1] + Row2[0] * with[2];
         }
 
@@ -815,6 +833,8 @@ namespace Godot
         /// <returns>The resulting dot product.</returns>
         public readonly real_t Tdoty(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.BasisTdoty(this, with);
             return Row0[1] * with[0] + Row1[1] * with[1] + Row2[1] * with[2];
         }
 
@@ -825,6 +845,8 @@ namespace Godot
         /// <returns>The resulting dot product.</returns>
         public readonly real_t Tdotz(Vector3 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.BasisTdotz(this, with);
             return Row0[2] * with[0] + Row1[2] * with[1] + Row2[2] * with[2];
         }
 
@@ -834,6 +856,8 @@ namespace Godot
         /// <returns>The transposed basis matrix.</returns>
         public readonly Basis Transposed()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisTransposed(this);
             Basis tr = this;
 
             tr.Row0[1] = Row1[0];
@@ -1059,6 +1083,8 @@ namespace Godot
         /// <returns>A pure scale Basis matrix.</returns>
         public static Basis FromScale(Vector3 scale)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisFromScale(scale);
             return new Basis(
                 scale.X, 0, 0,
                 0, scale.Y, 0,
@@ -1179,6 +1205,8 @@ namespace Godot
         /// <returns>Whether or not the bases are approximately equal.</returns>
         public readonly bool IsEqualApprox(Basis other)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.BasisIsEqualApprox(this, other);
             return Row0.IsEqualApprox(other.Row0) && Row1.IsEqualApprox(other.Row1) && Row2.IsEqualApprox(other.Row2);
         }
 

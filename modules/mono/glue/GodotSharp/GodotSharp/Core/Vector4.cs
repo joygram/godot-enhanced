@@ -145,6 +145,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Abs(real_t)"/> called on each component.</returns>
         public readonly Vector4 Abs()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Abs(this);
             return new Vector4(Mathf.Abs(X), Mathf.Abs(Y), Mathf.Abs(Z), Mathf.Abs(W));
         }
 
@@ -154,6 +156,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Ceil(real_t)"/> called on each component.</returns>
         public readonly Vector4 Ceil()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Ceil(this);
             return new Vector4(Mathf.Ceil(X), Mathf.Ceil(Y), Mathf.Ceil(Z), Mathf.Ceil(W));
         }
 
@@ -206,6 +210,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector4 CubicInterpolate(Vector4 b, Vector4 preA, Vector4 postB, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4CubicInterpolate(this, b, preA, postB, weight);
             return new Vector4
             (
                 Mathf.CubicInterpolate(X, b.X, preA.X, postB.X, weight),
@@ -231,6 +237,8 @@ namespace Godot
         /// <returns>The interpolated vector.</returns>
         public readonly Vector4 CubicInterpolateInTime(Vector4 b, Vector4 preA, Vector4 postB, real_t weight, real_t t, real_t preAT, real_t postBT)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4CubicInterpolateInTime(this, b, preA, postB, weight, t, preAT, postBT);
             return new Vector4
             (
                 Mathf.CubicInterpolateInTime(X, b.X, preA.X, postB.X, weight, t, preAT, postBT),
@@ -247,6 +255,8 @@ namespace Godot
         /// <returns>The direction from this vector to <paramref name="to"/>.</returns>
         public readonly Vector4 DirectionTo(Vector4 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4DirectionTo(this, to);
             Vector4 ret = new Vector4(to.X - X, to.Y - Y, to.Z - Z, to.W - W);
             ret.Normalize();
             return ret;
@@ -261,6 +271,8 @@ namespace Godot
         /// <returns>The squared distance between the two vectors.</returns>
         public readonly real_t DistanceSquaredTo(Vector4 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4DistanceSquaredTo(this, to);
             return (to - this).LengthSquared();
         }
 
@@ -271,6 +283,8 @@ namespace Godot
         /// <returns>The distance between the two vectors.</returns>
         public readonly real_t DistanceTo(Vector4 to)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4DistanceTo(this, to);
             return (to - this).Length();
         }
 
@@ -281,6 +295,8 @@ namespace Godot
         /// <returns>The dot product of the two vectors.</returns>
         public readonly real_t Dot(Vector4 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4Dot(this, with);
             return (X * with.X) + (Y * with.Y) + (Z * with.Z) + (W * with.W);
         }
 
@@ -290,6 +306,8 @@ namespace Godot
         /// <returns>A vector with <see cref="Mathf.Floor(real_t)"/> called on each component.</returns>
         public readonly Vector4 Floor()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Floor(this);
             return new Vector4(Mathf.Floor(X), Mathf.Floor(Y), Mathf.Floor(Z), Mathf.Floor(W));
         }
 
@@ -299,6 +317,8 @@ namespace Godot
         /// <returns>The inverse of this vector.</returns>
         public readonly Vector4 Inverse()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Inverse(this);
             return new Vector4(1 / X, 1 / Y, 1 / Z, 1 / W);
         }
 
@@ -309,6 +329,8 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IsFinite(this);
             return Mathf.IsFinite(X) && Mathf.IsFinite(Y) && Mathf.IsFinite(Z) && Mathf.IsFinite(W);
         }
 
@@ -318,6 +340,8 @@ namespace Godot
         /// <returns>A <see langword="bool"/> indicating whether or not the vector is normalized.</returns>
         public readonly bool IsNormalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IsNormalized(this);
             return Mathf.IsEqualApprox(LengthSquared(), 1, Mathf.Epsilon);
         }
 
@@ -328,6 +352,8 @@ namespace Godot
         /// <returns>The length of this vector.</returns>
         public readonly real_t Length()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4Length(this);
             real_t x2 = X * X;
             real_t y2 = Y * Y;
             real_t z2 = Z * Z;
@@ -344,6 +370,8 @@ namespace Godot
         /// <returns>The squared length of this vector.</returns>
         public readonly real_t LengthSquared()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (real_t)NativeMath.Vector4LengthSquared(this);
             real_t x2 = X * X;
             real_t y2 = Y * Y;
             real_t z2 = Z * Z;
@@ -361,6 +389,8 @@ namespace Godot
         /// <returns>The resulting vector of the interpolation.</returns>
         public readonly Vector4 Lerp(Vector4 to, real_t weight)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Lerp(this, to, weight);
             return new Vector4
             (
                 Mathf.Lerp(X, to.X, weight),
@@ -379,6 +409,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector4 Max(Vector4 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Max(this, with);
             return new Vector4
             (
                 Mathf.Max(X, with.X),
@@ -397,6 +429,8 @@ namespace Godot
         /// <returns>The resulting maximum vector.</returns>
         public readonly Vector4 Max(real_t with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Maxf(this, with);
             return new Vector4
             (
                 Mathf.Max(X, with),
@@ -415,6 +449,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector4 Min(Vector4 with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Min(this, with);
             return new Vector4
             (
                 Mathf.Min(X, with.X),
@@ -433,6 +469,8 @@ namespace Godot
         /// <returns>The resulting minimum vector.</returns>
         public readonly Vector4 Min(real_t with)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Minf(this, with);
             return new Vector4
             (
                 Mathf.Min(X, with),
@@ -449,6 +487,8 @@ namespace Godot
         /// <returns>The index of the highest axis.</returns>
         public readonly Axis MaxAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector4MaxAxisIndex(this);
             int max_index = 0;
             real_t max_value = X;
             for (int i = 1; i < 4; i++)
@@ -469,6 +509,8 @@ namespace Godot
         /// <returns>The index of the lowest axis.</returns>
         public readonly Axis MinAxisIndex()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return (Axis)NativeMath.Vector4MinAxisIndex(this);
             int min_index = 0;
             real_t min_value = X;
             for (int i = 1; i < 4; i++)
@@ -488,6 +530,8 @@ namespace Godot
         /// <returns>A normalized version of the vector.</returns>
         public readonly Vector4 Normalized()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Normalized(this);
             Vector4 v = this;
             v.Normalize();
             return v;
@@ -503,6 +547,8 @@ namespace Godot
         /// </returns>
         public readonly Vector4 PosMod(real_t mod)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Posmod(this, mod);
             return new Vector4(
                 Mathf.PosMod(X, mod),
                 Mathf.PosMod(Y, mod),
@@ -521,6 +567,8 @@ namespace Godot
         /// </returns>
         public readonly Vector4 PosMod(Vector4 modv)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Posmodv(this, modv);
             return new Vector4(
                 Mathf.PosMod(X, modv.X),
                 Mathf.PosMod(Y, modv.Y),
@@ -563,6 +611,8 @@ namespace Godot
         /// <returns>The snapped vector.</returns>
         public readonly Vector4 Snapped(Vector4 step)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Snapped(this, step);
             return new Vector4(
                 Mathf.Snapped(X, step.X),
                 Mathf.Snapped(Y, step.Y),
@@ -579,6 +629,8 @@ namespace Godot
         /// <returns>The snapped vector.</returns>
         public readonly Vector4 Snapped(real_t step)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4Snappedf(this, step);
             return new Vector4(
                 Mathf.Snapped(X, step),
                 Mathf.Snapped(Y, step),
@@ -983,6 +1035,8 @@ namespace Godot
         /// <returns>Whether or not the vectors are approximately equal.</returns>
         public readonly bool IsEqualApprox(Vector4 other)
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IsEqualApprox(this, other);
             return Mathf.IsEqualApprox(X, other.X) && Mathf.IsEqualApprox(Y, other.Y) && Mathf.IsEqualApprox(Z, other.Z) && Mathf.IsEqualApprox(W, other.W);
         }
 
@@ -995,6 +1049,8 @@ namespace Godot
         /// <returns>Whether or not the vector is approximately zero.</returns>
         public readonly bool IsZeroApprox()
         {
+            if (NativeInterop.NativeFuncs.IsInitialized)
+                return NativeMath.Vector4IsZeroApprox(this);
             return Mathf.IsZeroApprox(X) && Mathf.IsZeroApprox(Y) && Mathf.IsZeroApprox(Z) && Mathf.IsZeroApprox(W);
         }
 

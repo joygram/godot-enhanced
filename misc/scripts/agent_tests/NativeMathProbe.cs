@@ -5,6 +5,34 @@ public partial class NativeMathProbe : SceneTree
 {
     public override void _Initialize()
     {
+        // Only ordinary C# methods here. Check the generated caches before any explicit ptrcall.
+        if (Vector2.One.LengthSquared() != 2 || Vector2I.One.LengthSquared() != 2 ||
+            Vector3.One.Dot(Vector3.One) != 3 || Vector3I.One.LengthSquared() != 3 ||
+            Vector4.One.Dot(Vector4.One) != 4 || Vector4I.One.LengthSquared() != 4 ||
+            Transform2D.Identity.Determinant() != 1 || !Transform3D.Identity.IsFinite() ||
+            Basis.Identity.Determinant() != 1 || Quaternion.Identity.LengthSquared() != 1 ||
+            Projection.Identity.Determinant() != 1 || new Plane(Vector3.Up, 0).DistanceTo(Vector3.Up) != 1 ||
+            new Rect2(0, 0, 2, 2).GetCenter() != Vector2.One ||
+            new Rect2I(0, 0, 2, 2).GetCenter() != Vector2I.One ||
+            new Aabb(Vector3.Zero, Vector3.One * 2).GetCenter() != Vector3.One ||
+            new Color(1, 0, 0).ToRgba32() != 0xff0000ffu)
+            throw new Exception("Automatic native math results");
+        foreach (string methodName in new[] {
+            "Vector2LengthSquared", "Vector2ILengthSquared", "Vector3Dot", "Vector3ILengthSquared",
+            "Vector4Dot", "Vector4ILengthSquared", "Transform2DDeterminant", "Transform3DIsFinite",
+            "BasisDeterminant", "QuaternionLengthSquared", "ProjectionDeterminant", "PlaneDistanceTo",
+            "Rect2GetCenter", "Rect2IGetCenter", "AabbGetCenter", "ColorToRgba32" })
+        {
+            var cache = typeof(NativeMath).GetField("_" + methodName,
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
+            if (cache == null || (IntPtr)cache.GetValue(null) == IntPtr.Zero)
+                throw new Exception($"Ordinary method bypassed native dispatch {methodName}");
+        }
+        if (new Vector2(0.5f, 2.5f).Round() != new Vector2(0, 2))
+            throw new Exception("Midpoint rounding changed");
+        try { Vector3.One.Clamp(2, 1); throw new Exception("Invalid bounds accepted"); }
+        catch (ArgumentException) { }
+        GD.Print("AUTOMATIC_MATH_OK");
         var resolve = typeof(NativeMath).GetMethod("Resolve",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         foreach (var (type, method, hash) in MathManifest.Methods)
