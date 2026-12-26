@@ -65,8 +65,8 @@ static Transform2D _canvas_get_transform(RendererViewport::Viewport *p_viewport,
 	}
 
 	float scale = 1.0;
-	if (p_viewport->canvas_map.has(p_canvas->parent)) {
-		Transform2D c_xform = p_viewport->canvas_map[p_canvas->parent].transform;
+	if (const RendererViewport::Viewport::CanvasData *parent = p_viewport->canvas_map.getptr(p_canvas->parent)) {
+		Transform2D c_xform = parent->transform;
 		if (p_viewport->snap_2d_transforms_to_pixel) {
 			c_xform.columns[2] = (c_xform.columns[2] * p_canvas->parent_scale + pixel_snap_offset).ceil() / p_canvas->parent_scale;
 		}
@@ -340,9 +340,7 @@ void RendererViewport::_draw_3d(Viewport *p_viewport) {
 
 void RendererViewport::_draw_viewport(Viewport *p_viewport) {
 	if (p_viewport->measure_render_time) {
-		String rt_id = "vp_begin_" + itos(p_viewport->self.get_id());
-		RSG::utilities->capture_timestamp(rt_id);
-		timestamp_vp_map[rt_id] = p_viewport->self;
+		RSG::utilities->capture_timestamp(p_viewport->timestamp_begin);
 	}
 
 	if (OS::get_singleton()->get_current_rendering_method() == "gl_compatibility") {
@@ -771,9 +769,7 @@ void RendererViewport::_draw_viewport(Viewport *p_viewport) {
 	}
 
 	if (p_viewport->measure_render_time) {
-		String rt_id = "vp_end_" + itos(p_viewport->self.get_id());
-		RSG::utilities->capture_timestamp(rt_id);
-		timestamp_vp_map[rt_id] = p_viewport->self;
+		RSG::utilities->capture_timestamp(p_viewport->timestamp_end);
 	}
 }
 
@@ -794,7 +790,6 @@ DisplayServerEnums::WindowID RendererViewport::_get_containing_window(Viewport *
 
 void RendererViewport::draw_viewports(bool p_swap_buffers) {
 	GodotProfileZoneGroupedFirst(_profile_zone, "prepare viewports");
-	timestamp_vp_map.clear();
 
 #ifndef XR_DISABLED
 	// get our xr interface in case we need it
@@ -937,13 +932,7 @@ void RendererViewport::draw_viewports(bool p_swap_buffers) {
 							RSG::rasterizer->gl_end_frame(p_swap_buffers);
 						}
 					} else if (blits.size() > 0) {
-						if (!blit_to_screen_list.has(vp->viewport_to_screen)) {
-							blit_to_screen_list[vp->viewport_to_screen] = Vector<RenderingServerTypes::BlitToScreen>();
-						}
-
-						for (int b = 0; b < blits.size(); b++) {
-							blit_to_screen_list[vp->viewport_to_screen].push_back(blits[b]);
-						}
+						blit_to_screen_list[vp->viewport_to_screen].append_array(blits);
 					}
 				}
 			}
@@ -970,11 +959,7 @@ void RendererViewport::draw_viewports(bool p_swap_buffers) {
 					RSG::rasterizer->blit_render_targets_to_screen(vp->viewport_to_screen, &blit, 1);
 					RSG::rasterizer->gl_end_frame(p_swap_buffers);
 				} else {
-					Vector<RenderingServerTypes::BlitToScreen> *blits = blit_to_screen_list.getptr(vp->viewport_to_screen);
-					if (blits == nullptr) {
-						blits = &blit_to_screen_list.insert(vp->viewport_to_screen, Vector<RenderingServerTypes::BlitToScreen>())->value;
-					}
-					blits->push_back(blit);
+					blit_to_screen_list[vp->viewport_to_screen].push_back(blit);
 				}
 			}
 		}
@@ -1346,10 +1331,10 @@ void RendererViewport::viewport_attach_canvas(RID p_viewport, RID p_canvas) {
 	ERR_FAIL_NULL(canvas);
 
 	canvas->viewports.insert(p_viewport);
-	viewport->canvas_map[p_canvas] = Viewport::CanvasData();
-	viewport->canvas_map[p_canvas].layer = 0;
-	viewport->canvas_map[p_canvas].sublayer = 0;
-	viewport->canvas_map[p_canvas].canvas = canvas;
+	Viewport::CanvasData &data = viewport->canvas_map[p_canvas];
+	data.layer = 0;
+	data.sublayer = 0;
+	data.canvas = canvas;
 }
 
 void RendererViewport::viewport_remove_canvas(RID p_viewport, RID p_canvas) {
@@ -1367,8 +1352,9 @@ void RendererViewport::viewport_set_canvas_transform(RID p_viewport, RID p_canva
 	Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL(viewport);
 
-	ERR_FAIL_COND(!viewport->canvas_map.has(p_canvas));
-	viewport->canvas_map[p_canvas].transform = p_offset;
+	Viewport::CanvasData *data = viewport->canvas_map.getptr(p_canvas);
+	ERR_FAIL_NULL(data);
+	data->transform = p_offset;
 }
 
 void RendererViewport::viewport_set_transparent_background(RID p_viewport, bool p_enabled) {
@@ -1393,9 +1379,10 @@ void RendererViewport::viewport_set_canvas_stacking(RID p_viewport, RID p_canvas
 	Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL(viewport);
 
-	ERR_FAIL_COND(!viewport->canvas_map.has(p_canvas));
-	viewport->canvas_map[p_canvas].layer = p_layer;
-	viewport->canvas_map[p_canvas].sublayer = p_sublayer;
+	Viewport::CanvasData *data = viewport->canvas_map.getptr(p_canvas);
+	ERR_FAIL_NULL(data);
+	data->layer = p_layer;
+	data->sublayer = p_sublayer;
 }
 
 void RendererViewport::viewport_set_positional_shadow_atlas_size(RID p_viewport, int p_size, bool p_16_bits) {
@@ -1600,6 +1587,23 @@ void RendererViewport::viewport_set_measure_render_time(RID p_viewport, bool p_e
 	Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL(viewport);
 
+	if (viewport->measure_render_time == p_enable) {
+		return;
+	}
+	// GPU results can arrive after a viewport stopped drawing. Keep its
+	// timestamp names until measurement is disabled or the RID is freed.
+	if (p_enable) {
+		const String suffix = itos(p_viewport.get_id());
+		viewport->timestamp_begin = "vp_begin_" + suffix;
+		viewport->timestamp_end = "vp_end_" + suffix;
+		timestamp_vp_map[viewport->timestamp_begin] = p_viewport;
+		timestamp_vp_map[viewport->timestamp_end] = p_viewport;
+	} else {
+		timestamp_vp_map.erase(viewport->timestamp_begin);
+		timestamp_vp_map.erase(viewport->timestamp_end);
+		viewport->timestamp_begin = String();
+		viewport->timestamp_end = String();
+	}
 	viewport->measure_render_time = p_enable;
 }
 
@@ -1607,14 +1611,14 @@ float RendererViewport::viewport_get_measured_render_time_cpu(RID p_viewport) co
 	Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL_V(viewport, 0);
 
-	return double(viewport->time_cpu_end - viewport->time_cpu_begin) / 1000.0;
+	return viewport->time_cpu_end >= viewport->time_cpu_begin ? double(viewport->time_cpu_end - viewport->time_cpu_begin) / 1000.0 : 0.0;
 }
 
 float RendererViewport::viewport_get_measured_render_time_gpu(RID p_viewport) const {
 	Viewport *viewport = viewport_owner.get_or_null(p_viewport);
 	ERR_FAIL_NULL_V(viewport, 0);
 
-	return double((viewport->time_gpu_end - viewport->time_gpu_begin) / 1000) / 1000.0;
+	return viewport->time_gpu_end >= viewport->time_gpu_begin ? double(viewport->time_gpu_end - viewport->time_gpu_begin) / 1000000.0 : 0.0;
 }
 
 void RendererViewport::viewport_set_snap_2d_transforms_to_pixel(RID p_viewport, bool p_enabled) {
@@ -1714,6 +1718,9 @@ bool RendererViewport::free(RID p_rid) {
 			num_viewports_with_motion_vectors--;
 		}
 
+		if (viewport->measure_render_time) {
+			viewport_set_measure_render_time(p_rid, false);
+		}
 		viewport_owner.free(p_rid);
 
 		return true;

@@ -528,12 +528,12 @@ RID RendererSceneCull::scenario_get_environment(RID p_scenario) {
 void RendererSceneCull::scenario_remove_viewport_visibility_mask(RID p_scenario, RID p_viewport) {
 	Scenario *scenario = scenario_owner.get_or_null(p_scenario);
 	ERR_FAIL_NULL(scenario);
-	if (!scenario->viewport_visibility_masks.has(p_viewport)) {
+	const uint64_t *mask = scenario->viewport_visibility_masks.getptr(p_viewport);
+	if (!mask) {
 		return;
 	}
 
-	uint64_t mask = scenario->viewport_visibility_masks[p_viewport];
-	scenario->used_viewport_visibility_bits &= ~mask;
+	scenario->used_viewport_visibility_bits &= ~(*mask);
 	scenario->viewport_visibility_masks.erase(p_viewport);
 }
 
@@ -3458,7 +3458,8 @@ void RendererSceneCull::_render_scene(const RendererSceneRender::CameraData *p_c
 		cull_data.render_reflection_probe = render_reflection_probe;
 		cull_data.occlusion_buffer = RendererSceneOcclusionCull::get_singleton()->buffer_get_ptr(p_viewport);
 		cull_data.camera_matrix = &p_camera_data->main_projection;
-		cull_data.visibility_viewport_mask = scenario->viewport_visibility_masks.has(p_viewport) ? scenario->viewport_visibility_masks[p_viewport] : 0;
+		const uint64_t *viewport_mask = scenario->viewport_visibility_masks.getptr(p_viewport);
+		cull_data.visibility_viewport_mask = viewport_mask ? *viewport_mask : 0;
 #ifdef DEBUG_CULL_TIME
 		uint64_t time_from = OS::get_singleton()->get_ticks_usec();
 #endif

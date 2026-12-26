@@ -68,7 +68,7 @@ def run(editor, *, correctness_only=False, vulkan=False):
         checks["NativeMathProbe.cs"] = "NATIVE_MATH_SIGNAL_OK"
         if vulkan:
             checks["material_uniform_probe.gd"] = "MATERIAL_UNIFORMS_OK"
-        for name in ["BindingTarget.cs", "FrameReceiver.cs", "RemovingReceiver.cs", *checks]:
+        for name in ["MatrixChecks.cs", "BindingTarget.cs", "FrameReceiver.cs", "RemovingReceiver.cs", *checks]:
             shutil.copy(TESTS / name, project)
         # Exercise both metadata callbacks above the 2 KiB stack limit.
         (project / "ExtraExports.cs").write_text(

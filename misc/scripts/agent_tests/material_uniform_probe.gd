@@ -1,5 +1,7 @@
 extends SceneTree
 
+signal submitted_frame_drawn
+
 func _initialize():
 	run.call_deferred()
 
@@ -32,7 +34,8 @@ func run():
 		mat.set_shader_parameter("weight", 0.0 if expected == Color.RED else 1.0)
 		if expected == Color.BLUE:
 			mat.set_shader_parameter("tex_b", texture(Color.BLUE))
-		await RenderingServer.frame_post_draw
+		RenderingServer.request_frame_drawn_callback(submitted_frame_drawn.emit)
+		await submitted_frame_drawn
 		var image := root.get_texture().get_image()
 		var pixel := image.get_pixelv(image.get_size() / 2)
 		if abs(pixel.r - expected.r) + abs(pixel.g - expected.g) + abs(pixel.b - expected.b) > 0.08:
@@ -72,7 +75,8 @@ func run():
 	mesh.material_override = spatial
 	for expected in [Color.RED, Color.BLUE]:
 		spatial.set_shader_parameter("tex", texture(expected))
-		await RenderingServer.frame_post_draw
+		RenderingServer.request_frame_drawn_callback(submitted_frame_drawn.emit)
+		await submitted_frame_drawn
 		var image := root.get_texture().get_image()
 		var pixel := image.get_pixelv(image.get_size() / 2)
 		if abs(pixel.r - expected.r) + abs(pixel.g - expected.g) + abs(pixel.b - expected.b) > 0.08:

@@ -62,7 +62,14 @@ class RenderingServerDefault : public RenderingServer {
 	static int changes;
 	RID test_cube;
 
-	List<Callable> frame_drawn_callbacks;
+	Callable post_draw_callback;
+	Mutex frame_callback_mutex;
+	// Only frames with listeners need a batch. The callback target is the
+	// next submission, even if earlier frames are waiting on the main queue.
+	uint64_t submitted_draws = 0;
+	HashMap<uint64_t, LocalVector<Callable>> frame_drawn_callbacks;
+	LocalVector<Callable> spare_callbacks;
+	mutable Mutex frame_profile_mutex;
 
 	static void _changes_changed() {}
 
@@ -88,8 +95,8 @@ class RenderingServerDefault : public RenderingServer {
 	void _thread_exit();
 	void _thread_loop();
 
-	void _draw(bool p_swap_buffers, double frame_step);
-	void _run_post_draw_steps();
+	void _draw(bool p_swap_buffers, double frame_step, uint64_t p_draw_id);
+	void _run_post_draw_steps(uint64_t p_draw_id);
 	void _init();
 	void _finish();
 

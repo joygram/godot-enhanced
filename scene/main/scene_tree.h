@@ -101,6 +101,9 @@ private:
 	CallQueue::Allocator *process_group_call_queue_allocator = nullptr;
 
 	struct ProcessGroup {
+		explicit ProcessGroup(CallQueue::Allocator *p_allocator = nullptr) :
+				call_queue(p_allocator) {}
+
 		CallQueue call_queue;
 		Vector<Node *> nodes;
 		Vector<Node *> physics_nodes;

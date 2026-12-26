@@ -70,10 +70,15 @@ void RenderingServerDefault::_free(RID p_rid) {
 /* EVENT QUEUING */
 
 void RenderingServerDefault::request_frame_drawn_callback(const Callable &p_callable) {
-	frame_drawn_callbacks.push_back(p_callable);
+	MutexLock lock(frame_callback_mutex);
+	LocalVector<Callable> &batch = frame_drawn_callbacks[submitted_draws + 1];
+	if (batch.is_empty()) {
+		batch = std::move(spare_callbacks);
+	}
+	batch.push_back(p_callable);
 }
 
-void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step) {
+void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step, uint64_t p_draw_id) {
 	GodotProfileZoneGroupedFirst(_profile_zone, "rasterizer->begin_frame");
 	RSG::rasterizer->begin_frame(frame_step);
 
@@ -128,21 +133,24 @@ void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step) {
 
 	GodotProfileZoneGrouped(_profile_zone, "post_draw_steps");
 	if (create_thread) {
-		callable_mp(this, &RenderingServerDefault::_run_post_draw_steps).call_deferred();
+		post_draw_callback.call_deferred(p_draw_id);
 	} else {
-		_run_post_draw_steps();
+		_run_post_draw_steps(p_draw_id);
 	}
 
-	if (RSG::utilities->get_captured_timestamps_count()) {
+	const uint32_t timestamp_count = RSG::utilities->get_captured_timestamps_count();
+	Vector<RenderingServerTypes::FrameProfileArea> new_profile;
+	if (timestamp_count) {
 		GodotProfileZoneGrouped(_profile_zone, "frame_profile");
-		Vector<RenderingServerTypes::FrameProfileArea> new_profile;
+		RenderingServerTypes::FrameProfileArea *areas = nullptr;
 		if (RSG::utilities->capturing_timestamps) {
-			new_profile.resize(RSG::utilities->get_captured_timestamps_count());
+			new_profile.resize(timestamp_count);
+			areas = new_profile.ptrw();
 		}
 
 		uint64_t base_cpu = RSG::utilities->get_captured_timestamp_cpu_time(0);
 		uint64_t base_gpu = RSG::utilities->get_captured_timestamp_gpu_time(0);
-		for (uint32_t i = 0; i < RSG::utilities->get_captured_timestamps_count(); i++) {
+		for (uint32_t i = 0; i < timestamp_count; i++) {
 			uint64_t time_cpu = RSG::utilities->get_captured_timestamp_cpu_time(i);
 			uint64_t time_gpu = RSG::utilities->get_captured_timestamp_gpu_time(i);
 
@@ -152,17 +160,20 @@ void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step) {
 				RSG::viewport->handle_timestamp(name, time_cpu, time_gpu);
 			}
 
-			if (RSG::utilities->capturing_timestamps) {
-				new_profile.write[i].gpu_msec = double((time_gpu - base_gpu) / 1000) / 1000.0;
-				new_profile.write[i].cpu_msec = double(time_cpu - base_cpu) / 1000.0;
-				new_profile.write[i].name = RSG::utilities->get_captured_timestamp_name(i);
+			if (areas) {
+				areas[i].gpu_msec = time_gpu >= base_gpu ? double(time_gpu - base_gpu) / 1000000.0 : 0.0;
+				areas[i].cpu_msec = time_cpu >= base_cpu ? double(time_cpu - base_cpu) / 1000.0 : 0.0;
+				areas[i].name = name;
 			}
 		}
-
-		frame_profile = new_profile;
 	}
 
-	frame_profile_frame = RSG::utilities->get_captured_timestamps_frame();
+	const uint64_t captured_frame = RSG::utilities->get_captured_timestamps_frame();
+	{
+		MutexLock lock(frame_profile_mutex);
+		frame_profile = std::move(new_profile);
+		frame_profile_frame = captured_frame;
+	}
 
 	if (print_gpu_profile) {
 		GodotProfileZoneGrouped(_profile_zone, "gpu_profile");
@@ -172,18 +183,14 @@ void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step) {
 		double total_time = 0.0;
 
 		for (int i = 0; i < frame_profile.size() - 1; i++) {
-			String name = frame_profile[i].name;
-			if (name[0] == '<' || name[0] == '>') {
+			const String &name = frame_profile[i].name;
+			if (name.is_empty() || name[0] == '<' || name[0] == '>') {
 				continue;
 			}
 
 			double time = frame_profile[i + 1].gpu_msec - frame_profile[i].gpu_msec;
 
-			if (print_gpu_profile_task_time.has(name)) {
-				print_gpu_profile_task_time[name] += time;
-			} else {
-				print_gpu_profile_task_time[name] = time;
-			}
+			print_gpu_profile_task_time[name] += time;
 		}
 
 		if (frame_profile.size()) {
@@ -212,18 +219,34 @@ void RenderingServerDefault::_draw(bool p_swap_buffers, double frame_step) {
 	RSG::utilities->update_memory_info();
 }
 
-void RenderingServerDefault::_run_post_draw_steps() {
-	while (frame_drawn_callbacks.front()) {
-		Callable c = frame_drawn_callbacks.front()->get();
+void RenderingServerDefault::_run_post_draw_steps(uint64_t p_draw_id) {
+	// A callback may request another frame or trigger a nested draw. Detach
+	// this frame before invoking user code and never hold the lock across it.
+	LocalVector<Callable> callbacks;
+	{
+		MutexLock lock(frame_callback_mutex);
+		if (LocalVector<Callable> *batch = frame_drawn_callbacks.getptr(p_draw_id)) {
+			callbacks = std::move(*batch);
+			frame_drawn_callbacks.erase(p_draw_id);
+		}
+	}
+	for (const Callable &c : callbacks) {
+		if (!c.is_valid()) {
+			continue;
+		}
 		Variant result;
 		Callable::CallError ce;
 		c.callp(nullptr, 0, result, ce);
 		if (ce.error != Callable::CallError::CALL_OK) {
-			String err = Variant::get_callable_error_text(c, nullptr, 0, ce);
-			ERR_PRINT("Error calling frame drawn function: " + err);
+			ERR_PRINT("Error calling frame drawn function: " + Variant::get_callable_error_text(c, nullptr, 0, ce));
 		}
-
-		frame_drawn_callbacks.pop_front();
+	}
+	if (!callbacks.is_empty()) {
+		callbacks.clear();
+		MutexLock lock(frame_callback_mutex);
+		if (spare_callbacks.get_capacity() < callbacks.get_capacity()) {
+			spare_callbacks = std::move(callbacks);
+		}
 	}
 
 	emit_signal(SNAME("frame_post_draw"));
@@ -275,6 +298,7 @@ void RenderingServerDefault::_finish() {
 
 void RenderingServerDefault::init() {
 	if (create_thread) {
+		post_draw_callback = callable_mp(this, &RenderingServerDefault::_run_post_draw_steps);
 		print_verbose("RenderingServerWrapMT: Starting render thread");
 		DisplayServer::get_singleton()->release_rendering_thread();
 		WorkerThreadPool::TaskID tid = WorkerThreadPool::get_singleton()->add_task(callable_mp(this, &RenderingServerDefault::_thread_loop), true, "Rendering Server pump task", true);
@@ -297,6 +321,12 @@ void RenderingServerDefault::finish() {
 			server_task_id = WorkerThreadPool::INVALID_TASK_ID;
 		}
 		server_thread = Thread::MAIN_ID;
+#ifdef RD_ENABLED
+		// The display server destroys the main device after the worker exits.
+		if (RenderingDevice *rd = RenderingDevice::get_singleton()) {
+			rd->make_current();
+		}
+#endif
 	} else {
 		_finish();
 	}
@@ -334,10 +364,12 @@ void RenderingServerDefault::set_frame_profiling_enabled(bool p_enable) {
 }
 
 uint64_t RenderingServerDefault::get_frame_profile_frame() {
+	MutexLock lock(frame_profile_mutex);
 	return frame_profile_frame;
 }
 
 Vector<RenderingServerTypes::FrameProfileArea> RenderingServerDefault::get_frame_profile() {
+	MutexLock lock(frame_profile_mutex);
 	return frame_profile;
 }
 
@@ -447,10 +479,15 @@ void RenderingServerDefault::draw(bool p_present, double frame_step) {
 	// Needs to be done before changes is reset to 0, to not force the editor to redraw.
 	RS::get_singleton()->emit_signal(SNAME("frame_pre_draw"));
 	changes = 0;
+	uint64_t draw_id;
+	{
+		MutexLock lock(frame_callback_mutex);
+		draw_id = ++submitted_draws;
+	}
 	if (create_thread) {
-		command_queue.push(this, &RenderingServerDefault::_draw, p_present, frame_step);
+		command_queue.push(this, &RenderingServerDefault::_draw, p_present, frame_step, draw_id);
 	} else {
-		_draw(p_present, frame_step);
+		_draw(p_present, frame_step, draw_id);
 	}
 }
 

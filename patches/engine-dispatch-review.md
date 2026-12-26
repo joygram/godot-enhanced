@@ -29,3 +29,20 @@ python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mon
 The scanner writes bin/interop-audit/engine-paths.tsv. Omit --vulkan on headless hosts to skip the material probe.
 
 Windows x86-64 Mono editor passed unload, 16,773 signature checks, value marshaling and object filtering. GD passed synchronous deletion, reverse group calls, notifications, property updates, nested one-shot signals, inline and overflow arguments, deferred delivery and dictionary iteration. Vulkan Forward+ on RTX 4080 passed canvas red/green/blue pixel checks and spatial red/blue checks on a glTF round-trip mesh with 36 indices. These checks do not cover web templates, other graphics drivers, input event delivery or release packaging. No throughput claim follows from these tests.
+
+## Native frame lifecycle and Mono matrix checks
+
+The review found that SceneTree dropped detached process group pointers during compaction. Its destructor could only free the groups still present. ProcessGroup now uses the existing page allocator and shared call queue allocator. Retirement clears queued references outside the allocator lock before reclaiming a group. Idle and physics dispatch check current membership. A queued deletion is removed before user destructors run. Cancelling deletion permits a new request.
+
+Frame callbacks now belong to the next render submission after registration. The renderer hands the submission ID back to the main queue, detaches its callbacks under a lock and invokes them without the lock. A callback that registers itself cannot run again from the same batch. A prior frame's delayed post-draw notification may still arrive after a material change. The pixel check waits for the requested submission. The rendering worker returns the device to the main thread before display teardown.
+
+The viewport retains timestamp keys while capture is enabled and removes them at disable or RID destruction. The renderer publishes profile data and its frame ID under one lock. Timestamp subtraction guards against reversed pairs. Canvas parent lookup, canvas updates, window blit aggregation and visibility mask reads avoid repeated hash lookups.
+
+Run correctness checks from the GE root.
+
+```powershell
+python misc/scripts/check_native_frame.py bin/godot.windows.editor.x86_64.console.exe
+python misc/scripts/check_mono_matrix.py
+```
+
+The first check uses a native-only GE build. Vulkan safe and separate modes cover callback ordering and re-registration, release of 130 retired groups' queued payloads, cancellation and repeated deletion, process group migration, shortcut removal and disable, viewport destruction and 2D/3D pixel output. The separate mode is experimental. The second check runs the managed math assembly under .NET 11 Mono browser-wasm in Node. It checks SIMD matrix results and standalone span fallbacks without an initialized engine. It cannot verify the native WASM callback table or renderer. These are correctness checks only.

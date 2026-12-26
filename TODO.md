@@ -12,6 +12,17 @@
 
 `python misc/scripts/audit_dotnet_bindings.py` 실행 후 `bin/interop-audit/bindings.tsv`에서 생성 호출 위치를, `patterns.tsv`에서 추가 검토 후보를 확인한다. 성능과 관리 할당은 [Windows 측정 기록](patches/dotnet-binding-audit.md#integrated-windows-check)에서 확인한다.
 
+### 현재 프레임 및 객체 수명 검증
+
+[검사 범위와 재현 명령](patches/engine-dispatch-review.md#native-frame-lifecycle-and-mono-matrix-checks). 아래 과거 버전의 완료 표시와 현재 변경분의 검증은 별도로 관리한다.
+
+- [x] 처리 그룹과 지연 호출 인자 회수, 그룹 이동, 중복 삭제와 삭제 취소 후 재등록, 입력 도중 제거·비활성화 검사
+- [x] 렌더 제출 번호별 콜백, 재등록, 분리 렌더 스레드 장치 반환, Vulkan 일반·분리 모드 2D 및 3D 픽셀 검사
+- [x] 뷰포트 타임스탬프 수명, 캔버스 조회, 화면 전송 목록, 3D 가시성 마스크 조회 경로 수정
+- [x] Mono browser-wasm 독립 실행에서 2D·3D 변환과 투영 행렬 성분, 동일 버퍼, 역방향 곱셈 검사
+- [ ] 현재 ABI를 사용한 Mono 웹 엔진 내 C# 연동, 렌더링 및 객체 수명 통합 검증
+- [ ] 렌더 및 객체 수명 검토가 끝난 뒤 Mono만 대상으로 성능과 메모리 측정. Windows 에디터의 CoreCLR 기록은 적용하지 않는다.
+
 ### 이번 소스 변경 · [GE 버전별 GDScript 및 C# 비교](patches/dotnet-binding-audit.md#ge-language-comparison)
 
 - 인스턴스 추적은 GDScript의 SelfList, 바인딩 보관은 WorkerThreadPool의 페이지 할당 HashMap을 적용했다. 생성 실패 시 삭제된 인스턴스에 접근하지 않고 재진입으로 교체된 인스턴스를 보존한다.

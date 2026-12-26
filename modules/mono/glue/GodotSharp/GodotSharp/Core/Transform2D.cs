@@ -3,6 +3,7 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 #nullable enable
 
@@ -498,6 +499,19 @@ namespace Godot
         public static Transform2D operator *(Transform2D left, Transform2D right)
         {
             left.Origin = left * right.Origin;
+#if !REAL_T_IS_DOUBLE
+            if (Vector128.IsHardwareAccelerated)
+            {
+                // Evaluate both linear columns together. Translation was applied above.
+                var x = Vector128.Create(left.X.X, left.X.Y, left.X.X, left.X.Y);
+                var y = Vector128.Create(left.Y.X, left.Y.Y, left.Y.X, left.Y.Y);
+                var columns = x * Vector128.Create(right.X.X, right.X.X, right.Y.X, right.Y.X)
+                    + y * Vector128.Create(right.X.Y, right.X.Y, right.Y.Y, right.Y.Y);
+                left.X = Unsafe.BitCast<Vector64<float>, Vector2>(columns.GetLower());
+                left.Y = Unsafe.BitCast<Vector64<float>, Vector2>(columns.GetUpper());
+                return left;
+            }
+#endif
 
             real_t x0 = left.Tdotx(right.X);
             real_t x1 = left.Tdoty(right.X);

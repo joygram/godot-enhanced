@@ -139,6 +139,7 @@ bool Object::_predelete() {
 	_predelete_ok = true;
 	notification(NOTIFICATION_PREDELETE, true);
 	if (!_predelete_ok) {
+		_is_queued_for_deletion = false;
 		return false;
 	}
 

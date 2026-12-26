@@ -1195,6 +1195,9 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 	// if any node is removed, this needs to continue working.
 
 	p_group->call_queue.flush(); // Flush messages before processing.
+	if (p_group->removed) {
+		return;
+	}
 
 	Vector<Node *> &nodes = p_physics ? p_group->physics_nodes : p_group->nodes;
 	if (nodes.is_empty()) {
@@ -1227,7 +1230,7 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 			continue;
 		}
 
-		if (!n->can_process() || !n->is_inside_tree()) {
+		if (n->data.process_group != p_group || !n->is_inside_tree() || !n->can_process()) {
 			continue;
 		}
 
@@ -1239,7 +1242,7 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 					continue;
 				}
 			}
-			if (n->is_physics_processing()) {
+			if (n->data.process_group == p_group && n->is_physics_processing()) {
 				n->notification(Node::NOTIFICATION_PHYSICS_PROCESS);
 			}
 		} else {
@@ -1250,7 +1253,7 @@ void SceneTree::_process_group(ProcessGroup *p_group, bool p_physics) {
 					continue;
 				}
 			}
-			if (n->is_processing()) {
+			if (n->data.process_group == p_group && n->is_processing()) {
 				n->notification(Node::NOTIFICATION_PROCESS);
 			}
 		}
@@ -1267,31 +1270,30 @@ void SceneTree::_process_groups_thread(uint32_t p_index, bool p_physics) {
 
 void SceneTree::_process(bool p_physics) {
 	if (process_groups_dirty) {
+		process_groups_dirty = false;
 		{
 			// First, remove dirty groups.
 			// This needs to be done when not processing to avoid problems.
-			ProcessGroup **pg_ptr = (ProcessGroup **)process_groups.ptr(); // discard constness.
-			uint32_t pg_count = process_groups.size();
-
-			for (uint32_t i = 0; i < pg_count; i++) {
-				if (pg_ptr[i]->removed) {
-					// Replace removed with last.
-					pg_ptr[i] = pg_ptr[pg_count - 1];
-					// Retry
-					i--;
-					pg_count--;
+			// Release queued Variants outside the allocator spin lock. Destructors
+			// can add groups, so compact first and never retain a pointer to the vector.
+			LocalVector<ProcessGroup *> retired;
+			for (uint32_t i = 0; i < process_groups.size();) {
+				if (process_groups[i]->removed) {
+					retired.push_back(process_groups[i]);
+					process_groups.remove_at_unordered(i);
+				} else {
+					++i;
 				}
 			}
-			if (pg_count != process_groups.size()) {
-				process_groups.resize(pg_count);
+			for (ProcessGroup *group : retired) {
+				group->call_queue.clear();
+				group_allocator.free(group);
 			}
 		}
 		{
 			// Then, re-sort groups.
 			process_groups.sort_custom<ProcessGroupSort>();
 		}
-
-		process_groups_dirty = false;
 	}
 
 	// Cache the group count, because during processing new groups may be added.
@@ -1324,7 +1326,7 @@ void SceneTree::_process(bool p_physics) {
 					local_process_group_cache.clear();
 				}
 				for (uint32_t j = from; j < i; j++) {
-					if (process_groups[j]->last_pass == process_last_pass) {
+					if (!process_groups[j]->removed && process_groups[j]->last_pass == process_last_pass) {
 						if (using_threads) {
 							local_process_group_cache.push_back(process_groups[j]);
 						} else {
@@ -1333,7 +1335,7 @@ void SceneTree::_process(bool p_physics) {
 					}
 				}
 
-				if (using_threads) {
+				if (using_threads && !local_process_group_cache.is_empty()) {
 					WorkerThreadPool::GroupID id = WorkerThreadPool::get_singleton()->add_template_group_task(this, &SceneTree::_process_groups_thread, p_physics, local_process_group_cache.size(), -1, true);
 					WorkerThreadPool::get_singleton()->wait_for_group_task_completion(id);
 				}
@@ -1411,7 +1413,7 @@ void SceneTree::_add_process_group(Node *p_node) {
 	_THREAD_SAFE_METHOD_
 	ERR_FAIL_NULL(p_node);
 
-	ProcessGroup *pg = memnew(ProcessGroup);
+	ProcessGroup *pg = group_allocator.alloc(process_group_call_queue_allocator);
 
 	pg->owner = p_node;
 	p_node->data.process_group = pg;
@@ -1530,7 +1532,7 @@ void SceneTree::_call_input_pause(const StringName &p_group, CallInputType p_cal
 			break;
 		}
 		Node *n = ObjectDB::get_instance<Node>(id);
-		if (n) {
+		if (n && n->is_inside_tree() && n->get_tree() == this && !nodes_removed_on_group_call.has(n) && n->is_processing_shortcut_input() && n->can_process()) {
 			n->_call_shortcut_input(p_input);
 		}
 	}
@@ -1656,14 +1658,19 @@ void SceneTree::_flush_delete_queue() {
 
 	while (delete_queue.size()) {
 		Object *obj = ObjectDB::get_instance(delete_queue.front()->get());
-		memdelete(obj);
 		delete_queue.pop_front();
+		if (obj) {
+			memdelete(obj);
+		}
 	}
 }
 
 void SceneTree::queue_delete(RequiredParam<Object> p_object) {
 	_THREAD_SAFE_METHOD_
 	EXTRACT_PARAM_OR_FAIL(object, p_object);
+	if (object->_is_queued_for_deletion) {
+		return;
+	}
 	object->_is_queued_for_deletion = true;
 	delete_queue.push_back(object->get_instance_id());
 }
@@ -2082,7 +2089,8 @@ void SceneTree::set_disable_node_threading(bool p_disable) {
 	node_threading_disabled = p_disable;
 }
 
-SceneTree::SceneTree() {
+SceneTree::SceneTree() :
+		group_allocator(64) {
 	if (singleton == nullptr) {
 		singleton = this;
 	}
@@ -2286,7 +2294,8 @@ SceneTree::~SceneTree() {
 	// Process groups are not deleted immediately, they may remain around. Delete them now.
 	for (uint32_t i = 0; i < process_groups.size(); i++) {
 		if (process_groups[i] != &default_process_group) {
-			memdelete(process_groups[i]);
+			process_groups[i]->call_queue.clear();
+			group_allocator.free(process_groups[i]);
 		}
 	}
 

@@ -19,6 +19,7 @@ def run(baseline, automatic, output):
     props = ElementTree.parse(ROOT / "modules/mono/SdkPackageVersions.props")
     version = props.findtext("PropertyGroup/PackageVersion_Godot_NET_Sdk")
     rows = []
+    expected = (ROOT / "misc/scripts/agent_tests/MathTiming.cs").read_text().count('Measure("') * 9
     with tempfile.TemporaryDirectory(dir=BIN, prefix="math-timing-") as tmp:
         work = Path(tmp)
         project = work / "project"
@@ -56,7 +57,7 @@ def run(baseline, automatic, output):
                         env=env, capture_output=True, timeout=60, check=True)
                     log = (result.stdout + result.stderr).decode(errors="replace")
                     route = "native" if variant == "automatic" else "managed"
-                    if "ROUTE " + route not in log or log.count("TIME,") != 63 or "ERROR:" in log:
+                    if "VM Mono" not in log or "ROUTE " + route not in log or log.count("TIME,") != expected or "ERROR:" in log:
                         raise RuntimeError(log)
                     for line in log.splitlines():
                         if line.startswith("TIME,"):

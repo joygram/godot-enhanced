@@ -2,7 +2,9 @@ using Godot.NativeInterop;
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 #nullable enable
 
@@ -911,6 +913,19 @@ namespace Godot
             W = new Vector4(transform.Origin.X, transform.Origin.Y, transform.Origin.Z, 1);
         }
 
+#if !REAL_T_IS_DOUBLE
+        // Each SIMD lane produces one row of the result column, in scalar accumulation order.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static Vector4 MultiplyColumn(in Projection left, Vector4 column)
+        {
+            var result = Unsafe.BitCast<Vector4, Vector128<float>>(left.X) * column.X
+                + Unsafe.BitCast<Vector4, Vector128<float>>(left.Y) * column.Y
+                + Unsafe.BitCast<Vector4, Vector128<float>>(left.Z) * column.Z
+                + Unsafe.BitCast<Vector4, Vector128<float>>(left.W) * column.W;
+            return Unsafe.BitCast<Vector128<float>, Vector4>(result);
+        }
+#endif
+
         /// <summary>
         /// Composes these two projections by multiplying them
         /// together. This has the effect of applying the right
@@ -921,6 +936,11 @@ namespace Godot
         /// <returns>The composed projection.</returns>
         public static Projection operator *(Projection left, Projection right)
         {
+#if !REAL_T_IS_DOUBLE
+            if (Vector128.IsHardwareAccelerated)
+                return new Projection(MultiplyColumn(left, right.X), MultiplyColumn(left, right.Y),
+                    MultiplyColumn(left, right.Z), MultiplyColumn(left, right.W));
+#endif
             return new Projection(
                 new Vector4(
                     left.X.X * right.X.X + left.Y.X * right.X.Y + left.Z.X * right.X.Z + left.W.X * right.X.W,
@@ -954,6 +974,10 @@ namespace Godot
         /// <returns>The transformed Vector4.</returns>
         public static Vector4 operator *(Projection proj, Vector4 vector)
         {
+#if !REAL_T_IS_DOUBLE
+            if (Vector128.IsHardwareAccelerated)
+                return MultiplyColumn(proj, vector);
+#endif
             return new Vector4(
                 proj.X.X * vector.X + proj.Y.X * vector.Y + proj.Z.X * vector.Z + proj.W.X * vector.W,
                 proj.X.Y * vector.X + proj.Y.Y * vector.Y + proj.Z.Y * vector.Z + proj.W.Y * vector.W,

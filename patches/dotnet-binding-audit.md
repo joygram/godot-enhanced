@@ -274,7 +274,7 @@ python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mon
 
 Windows x86-64 checks matched 369 signatures to the live extension API and resolved all 369 addresses. The standalone test runs before engine initialization. The engine test checks ordinary method results and native address caches for all 16 types before direct NativeMath calls. Value tests sample scalar, vector, string, boolean, Variant intersection, batch transforms, overlap and signal lifecycle. They do not execute every possible argument combination. The web and double-precision configurations have not been verified for this ABI.
 
-## Automatic dispatch timing on Windows
+## Historical automatic dispatch timing on Windows
 
 [Raw samples](native-math-timing.csv) · [Timing probe](../misc/scripts/agent_tests/MathTiming.cs)
 
@@ -316,7 +316,7 @@ The same Windows host and .NET 11 desktop runtime ran three compatible Debug API
 
 The direct entry runs first to give it the same warmup on all variants. The Vector3Cross cache confirms the selected scalar route. The runner rotates process order over three cycles and repeats with tiered compilation disabled. With tiering off, single-vector transforms measured 272.6074 ns automatic and 1.5167 ns fixed. The fixed checksums matched baseline for every case. All 1,134 timed samples recorded zero calling-thread managed allocations. The large transform ratio describes recovery from a regression introduced by automatic dispatch. The original managed baseline is within 2% of the fixed path for each ordinary operation under default JIT settings. No web or whole-game timing is inferred.
 
-Run from the GE root with matching local packages and two archived godotEnhancedSharp.dll files. The runner takes the current assembly from bin/GodotSharp/Api/Debug.
+Historical invocation with two archived assemblies. MathTiming now rejects non-Mono runtimes before measuring. The previous Windows CoreCLR results cannot establish Mono performance. See [native frame and Mono correctness checks](engine-dispatch-review.md#native-frame-lifecycle-and-mono-matrix-checks).
 
 ```powershell
 python misc/scripts/compare_math_routes.py bin/matrix/mathcompare/old/godotEnhancedSharp.dll bin/matrix/mathcompare/before/godotEnhancedSharp.dll patches/native-math-recheck.csv
