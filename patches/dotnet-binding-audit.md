@@ -275,3 +275,26 @@ python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mon
 ```
 
 Windows x86-64 checks matched 369 signatures to the live extension API and resolved all 369 addresses. The standalone test runs before engine initialization. The engine test checks ordinary method results and native address caches for all 16 types before direct NativeMath calls. Value tests sample scalar, vector, string, boolean, Variant intersection, batch transforms, overlap and signal lifecycle. They do not execute every possible argument combination. The web and double-precision configurations have not been verified for this ABI.
+
+## Automatic dispatch timing on Windows
+
+[Raw samples](native-math-timing.csv) · [Timing probe](../misc/scripts/agent_tests/MathTiming.cs)
+
+The Windows GE editor loaded .NET 11.0.0 CoreCLR on an i7-13700K. Both runs used the same editor binary and optimized Debug API configuration. The baseline used the 16 math sources from 3e5a88ef6b, rebuilt against the same generated glue. The automatic route used 59cda39b16. The batch bridge was native in both builds. The probe checked the Vector3Dot address cache after ordinary Dot calls.
+
+Median nanoseconds per item, with default JIT settings and a second pass with DOTNET_TieredCompilation=0. Ratios are automatic time divided by baseline time.
+
+| Operation | Baseline | Automatic | Ratio | Tiering off baseline | Tiering off automatic |
+|---|---:|---:|---:|---:|---:|
+| Vector3.Dot | 0.7904 | 6.6277 | 8.39 | 0.6878 | 6.3377 |
+| Vector3.Cross | 1.0441 | 14.7697 | 14.15 | 0.9579 | 13.0287 |
+| Vector3.DistanceTo | 1.0395 | 8.2916 | 7.98 | 0.9380 | 7.2033 |
+| Quaternion.Slerp | 13.7283 | 43.2682 | 3.15 | 15.5518 | 46.3043 |
+| Transform3D times Vector3 | 1.5678 | 261.9984 | 167.11 | 1.5171 | 270.6802 |
+| TransformBatch, 1024 vectors | 1.3744 | 1.3798 | 1.00 | 1.3424 | 1.3424 |
+
+Run MathTiming.cs as a headless SceneTree script in an optimized net11.0 GE project. Use a fresh process for each run, alternating baseline and automatic in ABBAAB order. The probe warms each operation three times and records nine samples of 262,144 items. Each cell pools 27 samples. All timed loops recorded zero managed bytes allocated on the calling thread. Checksums matched except for Slerp, whose accumulated values differed by about 0.0072 over 262,144 items. These are hot-loop throughput figures. They cannot predict game frame rates or browser performance.
+
+With tiering off, JIT disassembly showed a YMM copy and three native Dot calls in the single-vector transform loop. The generated wrapper sets up a P/Invoke frame, calls Resolve and then calls the function pointer. A separate diagnostic run with DOTNET_EnableAVX=0 and tiering off reduced automatic transform time to 19.78 ns per vector. This indicates sensitivity to SIMD code generation. It does not isolate a particular CPU stall. No global runtime settings changed.
+
+Recommendation for release review: keep inline scalar math for the regressed cases and use the native batch path for contiguous transforms. The measured automatic build remains unchanged.
