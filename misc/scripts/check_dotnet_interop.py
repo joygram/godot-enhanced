@@ -36,6 +36,7 @@ def check_return(name, native, managed):
         "const char *": ("IntPtr",), "GCHandleIntPtr": ("IntPtr",), "Object *": ("IntPtr",), "const MethodBind *": ("IntPtr",),
         "Variant::PTRBuiltInMethod": ("IntPtr",), "String *": ("godot_string*",),
         "godot_variant *": ("godot_variant*",),
+        "ge_node_accessor_func": ("delegate* unmanaged<IntPtr, void*, void>",),
         "godotsharp_class_creation_func": ("delegate* unmanaged<godot_bool, IntPtr>",),
     }
     if native in aliases:

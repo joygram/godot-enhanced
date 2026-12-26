@@ -2963,6 +2963,17 @@ Error BindingsGenerator::_generate_cs_property(const BindingsGenerator::TypeInte
 	return OK;
 }
 
+bool BindingsGenerator::_can_use_node_accessor(const TypeInterface &p_type, const MethodInterface &p_method, const TypeInterface &p_return) {
+	if ((p_type.name != "Node2D" && p_type.name != "Node3D") || !direct_methods.has(&p_method) || p_method.is_static) {
+		return false;
+	}
+	if (p_method.arguments.is_empty()) {
+		return p_return.cs_in_expr_is_unsafe && p_method.name.begins_with("get_");
+	}
+	return p_method.arguments.size() == 1 && p_return.cname == name_cache.type_void && p_method.name.begins_with("set_") &&
+			_get_type_or_null(p_method.arguments.front()->get().type)->cs_in_expr_is_unsafe;
+}
+
 // Keep the native MethodBind and its compatibility hash. Only collapse the
 // managed forwarding stub when every value has a known ptrcall representation.
 void BindingsGenerator::_generate_direct_ptrcall(const TypeInterface &p_type, const MethodInterface &p_method, const TypeInterface &p_return, const String &p_bind, const String &p_group, const String &p_defaults, StringBuilder &r_output) {
@@ -3004,8 +3015,18 @@ void BindingsGenerator::_generate_direct_ptrcall(const TypeInterface &p_type, co
 	if (returns) {
 		r_output << INDENT2 << p_return.c_type << " __result;\n";
 	}
-	r_output << INDENT2 "NativeFuncs.godotsharp_method_bind_ptrcall(" << p_bind << ", " << (instance ? "__self" : "IntPtr.Zero")
+	const bool accessor = _can_use_node_accessor(p_type, p_method, p_return);
+	if (accessor) {
+		r_output << INDENT2 "if (" << p_bind << "Accessor != IntPtr.Zero)\n"
+				 << INDENT2 "{\n"
+				 << INDENT3 "((delegate* unmanaged<IntPtr, void*, void>)" << p_bind << "Accessor)(__self, " << (returns ? "&__result" : "__arg") << ");\n"
+				 << INDENT2 "}\n" INDENT2 "else\n" INDENT2 "{\n";
+	}
+	r_output << (accessor ? INDENT3 : INDENT2) << "NativeFuncs.godotsharp_method_bind_ptrcall(" << p_bind << ", " << (instance ? "__self" : "IntPtr.Zero")
 			 << ", " << (count == 0 ? "null" : (count == 1 ? "&__arg" : "__args")) << ", " << (returns ? "&__result" : "null") << ");\n";
+	if (accessor) {
+		r_output << INDENT2 "}\n";
+	}
 	if (instance && !p_type.is_singleton) {
 		r_output << INDENT2 "global::System.GC.KeepAlive(this);\n";
 	}
@@ -3234,6 +3255,9 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 			p_output << ICALL_CLASSDB_GET_METHOD_WITH_COMPATIBILITY "(" BINDINGS_NATIVE_NAME_FIELD ", MethodName."
 					 << p_imethod.proxy_name << ", " << itos(p_imethod.hash) << "ul"
 					 << ");\n";
+			if (_can_use_node_accessor(p_itype, p_imethod, *return_type)) {
+				p_output << INDENT1 "private static readonly IntPtr " << method_bind_field << "Accessor = NativeFuncs.ResolveNodeAccessor(" << method_bind_field << ");\n";
+			}
 		}
 
 		if (p_imethod.method_doc && p_imethod.method_doc->description.size()) {

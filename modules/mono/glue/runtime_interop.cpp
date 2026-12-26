@@ -52,6 +52,10 @@
 #include "core/variant/variant_internal.h"
 #include "core/variant/variant_op.h"
 #include "core/variant/variant_parser.h"
+#include "scene/2d/node_2d.h"
+#ifndef _3D_DISABLED
+#include "scene/3d/node_3d.h"
+#endif
 
 #ifdef TOOLS_ENABLED
 #include "editor/file_system/editor_file_system.h"
@@ -614,6 +618,53 @@ float godotsharp_color_get_ok_hsl_l(const Color *p_self) {
 // GDNative functions
 
 // gdnative.h
+
+// Resolve once from the checked MethodBind. The hot path uses two pointers
+// on both desktop and wasm. Always call the actual node methods so thread
+// checks, lazy transforms, interpolation and notifications stay intact.
+using ge_node_accessor_func = void (*)(Object *, void *);
+
+ge_node_accessor_func godotsharp_node_accessor(MethodBind *p_bind) {
+	if (!p_bind) {
+		return nullptr;
+	}
+	const StringName owner = p_bind->get_instance_class();
+	const StringName name = p_bind->get_name();
+#define GE_NODE_PROPERTY(m_class, m_type, m_variant, m_property) \
+	if (name == SNAME("get_" #m_property) && p_bind->get_argument_count() == 0 && p_bind->get_argument_type(-1) == Variant::m_variant) { \
+		return [](Object *p_node, void *r_value) { *static_cast<m_type *>(r_value) = static_cast<m_class *>(p_node)->get_##m_property(); }; \
+	} \
+	if (name == SNAME("set_" #m_property) && p_bind->get_argument_count() == 1 && p_bind->get_argument_type(0) == Variant::m_variant && !p_bind->has_return()) { \
+		return [](Object *p_node, void *p_value) { static_cast<m_class *>(p_node)->set_##m_property(*static_cast<const m_type *>(p_value)); }; \
+	}
+
+	if (owner == SNAME("Node2D")) {
+		GE_NODE_PROPERTY(Node2D, Vector2, VECTOR2, position)
+		GE_NODE_PROPERTY(Node2D, Vector2, VECTOR2, global_position)
+		GE_NODE_PROPERTY(Node2D, Vector2, VECTOR2, scale)
+		GE_NODE_PROPERTY(Node2D, Vector2, VECTOR2, global_scale)
+		GE_NODE_PROPERTY(Node2D, Transform2D, TRANSFORM2D, transform)
+		GE_NODE_PROPERTY(Node2D, Transform2D, TRANSFORM2D, global_transform)
+	}
+#ifndef _3D_DISABLED
+	if (owner == SNAME("Node3D")) {
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, position)
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, global_position)
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, scale)
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, rotation)
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, rotation_degrees)
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, global_rotation)
+		GE_NODE_PROPERTY(Node3D, Vector3, VECTOR3, global_rotation_degrees)
+		GE_NODE_PROPERTY(Node3D, Quaternion, QUATERNION, quaternion)
+		GE_NODE_PROPERTY(Node3D, Basis, BASIS, basis)
+		GE_NODE_PROPERTY(Node3D, Basis, BASIS, global_basis)
+		GE_NODE_PROPERTY(Node3D, Transform3D, TRANSFORM3D, transform)
+		GE_NODE_PROPERTY(Node3D, Transform3D, TRANSFORM3D, global_transform)
+	}
+#endif
+#undef GE_NODE_PROPERTY
+	return nullptr;
+}
 
 void godotsharp_method_bind_ptrcall(MethodBind *p_method_bind, Object *p_instance, const void **p_args, void *p_ret) {
 	p_method_bind->ptrcall(p_instance, p_args, p_ret);
@@ -1938,6 +1989,7 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_array_append_math,
 	(void *)godotsharp_string_new_with_utf16_length,
 	(void *)godotsharp_binding_identity,
+	(void *)godotsharp_node_accessor,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

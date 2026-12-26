@@ -821,6 +821,7 @@ class BindingsGenerator {
 	int _determine_enum_prefix(const EnumInterface &p_ienum);
 	void _apply_prefix_to_enum_constants(EnumInterface &p_ienum, int p_prefix_length);
 
+	bool _can_use_node_accessor(const TypeInterface &p_type, const MethodInterface &p_method, const TypeInterface &p_return);
 	void _generate_direct_ptrcall(const TypeInterface &p_type, const MethodInterface &p_method, const TypeInterface &p_return, const String &p_bind, const String &p_group, const String &p_defaults, StringBuilder &r_output);
 	Error _populate_method_icalls_table(const TypeInterface &p_itype);
 

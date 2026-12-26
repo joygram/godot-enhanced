@@ -678,5 +678,14 @@ namespace Godot.NativeInterop
             char* contents, int length);
 
         internal static partial IntPtr godotsharp_binding_identity();
+
+        internal static partial delegate* unmanaged<IntPtr, void*, void> godotsharp_node_accessor(IntPtr method);
+
+        internal static IntPtr ResolveNodeAccessor(IntPtr method)
+        {
+            if (AppContext.TryGetSwitch("Godot.UseGenericNodePtrcall", out bool generic) && generic)
+                return IntPtr.Zero;
+            return (IntPtr)godotsharp_node_accessor(method);
+        }
     }
 }
