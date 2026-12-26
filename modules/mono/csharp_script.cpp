@@ -2753,6 +2753,9 @@ Variant CSharpScript::callp(const StringName &p_method, const Variant **p_args, 
 }
 
 Error CSharpScript::reload(bool p_keep_state) {
+	// A pack without the dotnet feature can still contain C# resources. Keep reload retryable.
+	ERR_FAIL_COND_V_MSG(!GDMonoCache::godot_api_cache_updated, ERR_UNCONFIGURED, "Cannot reload C# script before managed callbacks are initialized. Check the dotnet export feature and runtime startup.");
+
 	if (!reload_invalidated) {
 		return OK;
 	}
