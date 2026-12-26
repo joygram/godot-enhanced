@@ -69,16 +69,15 @@ void Node2D::_edit_set_scale(const Size2 &p_scale) {
 }
 
 Size2 Node2D::_edit_get_scale() const {
-	return scale;
+	return get_scale();
 }
 
 void Node2D::_edit_set_rotation(real_t p_rotation) {
-	rotation = p_rotation;
-	_update_transform();
+	set_rotation(p_rotation);
 }
 
 real_t Node2D::_edit_get_rotation() const {
-	return rotation;
+	return get_rotation();
 }
 
 bool Node2D::_edit_use_rotation() const {
@@ -87,6 +86,9 @@ bool Node2D::_edit_use_rotation() const {
 
 void Node2D::_edit_set_rect(const Rect2 &p_edit_rect) {
 	ERR_FAIL_COND(!_edit_use_rect());
+	if (_is_xform_dirty()) {
+		_update_xform_values();
+	}
 
 	Rect2 r = _edit_get_rect();
 
@@ -158,11 +160,14 @@ void Node2D::reparent(RequiredParam<Node> p_parent, bool p_keep_global_transform
 
 void Node2D::set_position(const Point2 &p_pos) {
 	ERR_THREAD_GUARD;
-	if (_is_xform_dirty()) {
-		_update_xform_values();
-	}
+	// Translation does not change the basis. Preserve arbitrary input matrices
+	// exactly and leave lazy rotation/scale decomposition for its actual users.
 	position = p_pos;
-	_update_transform();
+	transform.columns[2] = p_pos;
+	if (!_is_using_identity_transform()) {
+		RenderingServer::get_singleton()->canvas_item_set_transform(get_canvas_item(), transform);
+	}
+	_notify_transform();
 }
 
 void Node2D::set_rotation(real_t p_radians) {
@@ -206,11 +211,7 @@ void Node2D::set_scale(const Size2 &p_scale) {
 
 Point2 Node2D::get_position() const {
 	ERR_READ_THREAD_GUARD_V(Point2());
-	if (_is_xform_dirty()) {
-		_update_xform_values();
-	}
-
-	return position;
+	return transform.columns[2];
 }
 
 real_t Node2D::get_rotation() const {
@@ -376,6 +377,7 @@ void Node2D::set_global_scale(const Size2 &p_scale) {
 void Node2D::set_transform(const Transform2D &p_transform) {
 	ERR_THREAD_GUARD;
 	transform = p_transform;
+	position = transform.columns[2];
 	_set_xform_dirty(true);
 
 	if (!_is_using_identity_transform()) {
