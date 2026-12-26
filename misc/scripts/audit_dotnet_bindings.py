@@ -110,6 +110,8 @@ def generated():
             calls = re.findall(r"NativeFuncs\.godotsharp_method_bind_(ptrcall|call)\(", body)
             if len(calls) != 1 or "ThrowIfMethodUnavailable" not in body:
                 raise ValueError(f"Invalid native dispatch {name}")
+            if "ThrowIfNullPtr(ptr)" in body:
+                raise ValueError(f"Duplicate receiver guard in {name}")
             if calls == ["ptrcall"] and name.startswith("godot_icall_1_") and "&call_arg," not in body:
                 raise ValueError(f"Single argument pointer missing in {name}")
             if calls == ["ptrcall"]:
@@ -132,12 +134,41 @@ def generated():
         code = path.read_text(encoding="utf-8-sig")
         fields = dict(re.findall(r"(MethodBind\d+) = (?:GodotObject\.)?ClassDB_get_method_with_compatibility\(NativeName, MethodName\.(@?\w+),", code))
         calls = re.findall(r"((?:Editor)?NativeCalls\.godot_icall_\w+)\((MethodBind\d+)", code)
+        # Shared stubs accept prevalidated pointers. Nullable object arguments
+        # may still use GetPtr, but the receiver must always be checked.
+        if re.search(r"NativeCalls\.godot_icall_\w+\(MethodBind\d+, GodotObject\.GetPtr\(Singleton\)", code):
+            raise ValueError(f"Unchecked singleton receiver in {path}")
         if len(fields) != code.count("ClassDB_get_method_with_compatibility("):
             raise ValueError(f"Unparsed method binding in {path}")
         for stub, field in calls:
             seen.add(stub)
             yield path.stem, fields[field], stub, *bodies[stub]
-        if fields.keys() != {field for _, field in calls}:
+        direct = set()
+        for body in re.findall(r"^    [^\n]*unsafe [^\n]+\n    \{(.*?)^    \}", code, re.M | re.S):
+            match = re.search(r"NativeFuncs\.godotsharp_method_bind_ptrcall\((MethodBind\d+), (__self|IntPtr.Zero), (null|&__arg|__args), (null|&__result)\);", body)
+            if not match:
+                continue
+            field, receiver, args, result = match.groups()
+            if f"ThrowIfMethodUnavailable({field});" not in body or field in direct:
+                raise ValueError(f"Invalid direct method guard in {path} {field}")
+            if receiver == "__self":
+                if "GetPtr(this)" in body:
+                    if "GC.KeepAlive(this);" not in body.split(match.group())[1]:
+                        raise ValueError(f"Missing receiver lifetime guard in {path} {field}")
+                elif "GetPtr(Singleton)" not in body or "ThrowIfNullPtr(__self)" not in body:
+                    raise ValueError(f"Missing singleton guard in {path} {field}")
+            if args == "&__arg" and "void* __arg = &" not in body:
+                raise ValueError(f"Missing direct argument in {path} {field}")
+            if args == "__args":
+                storage = re.search(r"CallArgs(\d+) __storage;", body)
+                indices = [int(i) for i in re.findall(r"__args\[(\d+)\] = &", body)]
+                if not storage or indices != list(range(int(storage[1]))):
+                    raise ValueError(f"Incomplete direct arguments in {path} {field}")
+            direct.add(field)
+            yield path.stem, fields[field], "direct", "direct_ptrcall", 0, 0, 0
+        if len(direct) != code.count("NativeFuncs.godotsharp_method_bind_ptrcall("):
+            raise ValueError(f"Unparsed direct binding in {path}")
+        if fields.keys() != direct | {field for _, field in calls}:
             raise ValueError(f"Unlinked method bindings in {path}")
     print(f"{len(classes)} generated files, {len(seen)}/{len(bodies)} stubs referenced")
     if seen != bodies.keys():

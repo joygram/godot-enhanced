@@ -289,6 +289,8 @@ class BindingsGenerator {
 		 * It's not necessary to set this to `true` if [c_type_is_disposable_struct] is already `true`.
 		 */
 		bool c_ret_needs_default_initialization = false;
+		// Plain ptrcall storage with no ownership or lifetime conversion.
+		bool direct_value = false;
 
 		/**
 		 * Used only by Object-derived types.
@@ -660,6 +662,8 @@ class BindingsGenerator {
 	List<InternalCall> method_icalls;
 	/// Stores the unique internal calls from [method_icalls] that are assigned to each method.
 	HashMap<const MethodInterface *, const InternalCall *> method_icalls_map;
+	HashSet<const MethodInterface *> direct_methods;
+	HashSet<const InternalCall *> shared_stubs;
 
 	HashMap<StringName, List<StringName>> blacklisted_methods;
 	HashSet<StringName> compat_singletons;
@@ -817,6 +821,7 @@ class BindingsGenerator {
 	int _determine_enum_prefix(const EnumInterface &p_ienum);
 	void _apply_prefix_to_enum_constants(EnumInterface &p_ienum, int p_prefix_length);
 
+	void _generate_direct_ptrcall(const TypeInterface &p_type, const MethodInterface &p_method, const TypeInterface &p_return, const String &p_bind, const String &p_group, const String &p_defaults, StringBuilder &r_output);
 	Error _populate_method_icalls_table(const TypeInterface &p_itype);
 
 	const TypeInterface *_get_type_or_null(const TypeReference &p_typeref);

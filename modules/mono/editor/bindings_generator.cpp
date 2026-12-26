@@ -164,6 +164,7 @@ void BindingsGenerator::TypeInterface::postsetup_enum_type(BindingsGenerator::Ty
 	// C interface for enums is the same as that of 'uint32_t'. Remember to apply
 	// any of the changes done here to the 'uint32_t' type interface as well.
 
+	r_enum_itype.direct_value = true;
 	r_enum_itype.cs_type = r_enum_itype.proxy_name;
 	r_enum_itype.cs_in_expr = "(int)%0";
 	r_enum_itype.cs_out = "%5%4 (%2)%0(%1);";
@@ -1533,6 +1534,8 @@ Error BindingsGenerator::_populate_method_icalls_table(const TypeInterface &p_it
 		const TypeInterface *return_type = _get_type_or_null(imethod.return_type);
 		ERR_FAIL_NULL_V_MSG(return_type, ERR_BUG, "Return type '" + imethod.return_type.cname + "' was not found.");
 
+		bool direct = !imethod.is_vararg && !imethod.requires_object_call &&
+				(return_type->direct_value || return_type->cname == name_cache.type_void);
 		String im_unique_sig = get_ret_unique_sig(return_type) + ",CallMethodBind";
 
 		if (!imethod.is_static) {
@@ -1546,6 +1549,7 @@ Error BindingsGenerator::_populate_method_icalls_table(const TypeInterface &p_it
 
 			im_unique_sig += ",";
 			im_unique_sig += get_arg_unique_sig(*arg_type);
+			direct = direct && arg_type->direct_value;
 		}
 
 		// godot_icall_{argc}_{icallcount}
@@ -1574,6 +1578,11 @@ Error BindingsGenerator::_populate_method_icalls_table(const TypeInterface &p_it
 		} else {
 			List<InternalCall>::Element *added = method_icalls.push_back(im_icall);
 			method_icalls_map.insert(&imethod, &added->get());
+		}
+		if (direct) {
+			direct_methods.insert(&imethod);
+		} else if (!imethod.requires_object_call) {
+			shared_stubs.insert(method_icalls_map[&imethod]);
 		}
 	}
 
@@ -1757,7 +1766,7 @@ static void emit_ptrcall_block(StringBuilder &r_output, HashSet<int> &r_emitted,
 	}
 	r_emitted.insert(p_count);
 	r_output << MEMBER_BEGIN "[System.Runtime.CompilerServices.InlineArray(" << itos(p_count) << ")]\n"
-			 << INDENT1 "private struct CallArgs" << itos(p_count) << " { private IntPtr _first; }\n";
+			 << INDENT1 "internal struct CallArgs" << itos(p_count) << " { private IntPtr _first; }\n";
 }
 
 static String math_cs_type(Variant::Type p_type) {
@@ -2007,7 +2016,9 @@ Error BindingsGenerator::generate_cs_core_project(const String &p_proj_dir) {
 		if (!icall.is_vararg) {
 			emit_ptrcall_block(cs_icalls_content, emitted_blocks, icall.get_arguments_count());
 		}
-		RETURN_IF_ERROR(_generate_cs_native_calls(icall, cs_icalls_content));
+		if (shared_stubs.has(&icall)) {
+			RETURN_IF_ERROR(_generate_cs_native_calls(icall, cs_icalls_content));
+		}
 	}
 
 	cs_icalls_content.append(CLOSE_BLOCK);
@@ -2156,7 +2167,9 @@ Error BindingsGenerator::generate_cs_editor_project(const String &p_proj_dir) {
 		if (!icall.is_vararg) {
 			emit_ptrcall_block(cs_icalls_content, emitted_blocks, icall.get_arguments_count());
 		}
-		RETURN_IF_ERROR(_generate_cs_native_calls(icall, cs_icalls_content));
+		if (shared_stubs.has(&icall)) {
+			RETURN_IF_ERROR(_generate_cs_native_calls(icall, cs_icalls_content));
+		}
 	}
 
 	cs_icalls_content.append(CLOSE_BLOCK);
@@ -2950,6 +2963,62 @@ Error BindingsGenerator::_generate_cs_property(const BindingsGenerator::TypeInte
 	return OK;
 }
 
+// Keep the native MethodBind and its compatibility hash. Only collapse the
+// managed forwarding stub when every value has a known ptrcall representation.
+void BindingsGenerator::_generate_direct_ptrcall(const TypeInterface &p_type, const MethodInterface &p_method, const TypeInterface &p_return, const String &p_bind, const String &p_group, const String &p_defaults, StringBuilder &r_output) {
+	const int count = p_method.arguments.size();
+	const bool returns = p_return.cname != name_cache.type_void;
+	const bool instance = !p_method.is_static;
+	r_output << p_defaults;
+	if (instance) {
+		r_output << INDENT2 "IntPtr __self = GodotObject.GetPtr(" << (p_type.is_singleton ? CS_PROPERTY_SINGLETON : "this") << ");\n";
+		// GetPtr(this) already rejects disposed and zero native pointers.
+		if (p_type.is_singleton) {
+			r_output << INDENT2 "ExceptionUtils.ThrowIfNullPtr(__self);\n";
+		}
+	}
+	r_output << INDENT2 "ExceptionUtils.ThrowIfMethodUnavailable(" << p_bind << ");\n";
+	if (count > 1) {
+		r_output << INDENT2 << p_group << ".CallArgs" << itos(count) << " __storage;\n"
+				 << INDENT2 "void** __args = (void**)&__storage;\n";
+	}
+	int index = 0;
+	for (const ArgumentInterface &arg : p_method.arguments) {
+		const TypeInterface *type = _get_type_or_null(arg.type);
+		String value = arg.name;
+		if (arg.default_argument.size() && arg.def_param_mode != ArgumentInterface::CONSTANT) {
+			value += "OrDefVal";
+		}
+		if (type->c_type != type->cs_type) {
+			const String local = "__value" + itos(index);
+			r_output << INDENT2 << type->c_type << " " << local << " = " << (type->cs_in_expr.is_empty() ? value : sformat(type->cs_in_expr, value)) << ";\n";
+			value = local;
+		}
+		if (count == 1) {
+			r_output << INDENT2 "void* __arg = &" << value << ";\n";
+		} else {
+			r_output << INDENT2 "__args[" << itos(index) << "] = &" << value << ";\n";
+		}
+		index++;
+	}
+	if (returns) {
+		r_output << INDENT2 << p_return.c_type << " __result;\n";
+	}
+	r_output << INDENT2 "NativeFuncs.godotsharp_method_bind_ptrcall(" << p_bind << ", " << (instance ? "__self" : "IntPtr.Zero")
+			 << ", " << (count == 0 ? "null" : (count == 1 ? "&__arg" : "__args")) << ", " << (returns ? "&__result" : "null") << ");\n";
+	if (instance && !p_type.is_singleton) {
+		r_output << INDENT2 "global::System.GC.KeepAlive(this);\n";
+	}
+	if (returns) {
+		if (p_return.cs_type == "bool") {
+			r_output << INDENT2 "return __result.ToBool();\n";
+		} else {
+			r_output << INDENT2 "return (" << p_return.cs_type << (p_return.is_enum ? ")(int)__result;" : ")__result;") << "\n";
+		}
+	}
+	r_output.append(CLOSE_BLOCK_L1);
+}
+
 Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterface &p_itype, const BindingsGenerator::MethodInterface &p_imethod, int &p_method_bind_count, StringBuilder &p_output, bool p_use_span) {
 	const TypeInterface *return_type = _get_type_or_singleton_or_null(p_imethod.return_type);
 	ERR_FAIL_NULL_V_MSG(return_type, ERR_BUG, "Return type '" + p_imethod.return_type.cname + "' was not found.");
@@ -2996,7 +3065,8 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 
 	String arguments_sig;
 	StringBuilder cs_in_statements;
-	bool cs_in_expr_is_unsafe = false;
+	const bool direct = direct_methods.has(&p_imethod);
+	bool cs_in_expr_is_unsafe = direct;
 
 	String icall_params = method_bind_field;
 
@@ -3011,13 +3081,14 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 					String(), String(), String(), INDENT2);
 		}
 
-		icall_params += ", " + sformat(p_itype.cs_in_expr, self_reference);
+		// Instance receivers are never nullable. Singleton resolution can fail.
+		icall_params += p_itype.is_singleton ? ", GodotObject.GetSingletonPtr(Singleton)" : ", " + sformat(p_itype.cs_in_expr, self_reference);
 	}
 
 	StringBuilder default_args_doc;
 
 	// Retrieve information from the arguments
-	const ArgumentInterface &first = p_imethod.arguments.front()->get();
+	const ArgumentInterface *first = p_imethod.arguments.is_empty() ? nullptr : &p_imethod.arguments.front()->get();
 	for (const ArgumentInterface &iarg : p_imethod.arguments) {
 		const TypeInterface *arg_type = _get_type_or_singleton_or_null(iarg.type);
 		ERR_FAIL_NULL_V_MSG(arg_type, ERR_BUG, "Argument type '" + iarg.type.cname + "' was not found.");
@@ -3043,7 +3114,7 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 		// Add the current arguments to the signature
 		// If the argument has a default value which is not a constant, we will make it Nullable
 		{
-			if (&iarg != &first) {
+			if (&iarg != first) {
 				arguments_sig += ", ";
 			}
 
@@ -3253,6 +3324,11 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 		const InternalCall *im_icall = match->value;
 
 		String im_call = im_icall->editor_only ? BINDINGS_CLASS_NATIVECALLS_EDITOR : BINDINGS_CLASS_NATIVECALLS;
+		if (direct) {
+			_generate_direct_ptrcall(p_itype, p_imethod, *return_type, method_bind_field, im_call, cs_in_statements.as_string(), p_output);
+			p_method_bind_count++;
+			return OK;
+		}
 		im_call += ".";
 		im_call += im_icall->name;
 
@@ -3580,10 +3656,6 @@ Error BindingsGenerator::_generate_cs_native_calls(const InternalCall &p_icall, 
 
 	r_output << MEMBER_BEGIN "internal static unsafe " << (ret_void ? "void" : return_type->c_type_out) << " "
 			 << icall_method << "(" << c_func_sig.as_string() << ")\n" OPEN_BLOCK_L1;
-
-	if (!p_icall.is_static) {
-		r_output << INDENT2 "ExceptionUtils.ThrowIfNullPtr(" CS_PARAM_INSTANCE ");\n";
-	}
 
 	r_output << INDENT2 "ExceptionUtils.ThrowIfMethodUnavailable(" CS_PARAM_METHODBIND ");\n";
 
@@ -4854,6 +4926,7 @@ void BindingsGenerator::_populate_builtin_type_interfaces() {
 	{ \
 		itype = TypeInterface::create_value_type(String(#m_type), String(#m_proxy_name)); \
 		itype.cs_in_expr = "&%0"; \
+		itype.direct_value = true; \
 		itype.cs_in_expr_is_unsafe = true; \
 		builtin_types.insert(itype.cname, itype); \
 	}
@@ -4879,6 +4952,7 @@ void BindingsGenerator::_populate_builtin_type_interfaces() {
 
 	// bool
 	itype = TypeInterface::create_value_type(String("bool"));
+	itype.direct_value = true;
 	itype.cs_in_expr = "%0.ToGodotBool()";
 	itype.cs_out = "%5%4 %0(%1).ToBool();";
 	itype.c_type = "godot_bool";
@@ -4895,6 +4969,7 @@ void BindingsGenerator::_populate_builtin_type_interfaces() {
 #define INSERT_INT_TYPE(m_name, m_int_struct_name) \
 	{ \
 		itype = TypeInterface::create_value_type(String(m_name)); \
+		itype.direct_value = true; \
 		if (itype.name != "long" && itype.name != "ulong") { \
 			itype.c_in = "%5%0 %1_in = %1;\n"; \
 			itype.c_out = "%5%4 (%0)(%1);\n"; \
@@ -4928,6 +5003,7 @@ void BindingsGenerator::_populate_builtin_type_interfaces() {
 		// float
 		itype = TypeInterface();
 		itype.name = "float";
+		itype.direct_value = true;
 		itype.cname = itype.name;
 		itype.proxy_name = "float";
 		itype.cs_type = itype.proxy_name;
@@ -4946,6 +5022,7 @@ void BindingsGenerator::_populate_builtin_type_interfaces() {
 		// double
 		itype = TypeInterface();
 		itype.name = "double";
+		itype.direct_value = true;
 		itype.cname = itype.name;
 		itype.proxy_name = "double";
 		itype.cs_type = itype.proxy_name;

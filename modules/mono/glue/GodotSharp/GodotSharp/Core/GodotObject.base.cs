@@ -103,6 +103,13 @@ namespace Godot
             return instance.NativePtr;
         }
 
+        internal static IntPtr GetSingletonPtr(GodotObject? instance)
+        {
+            IntPtr ptr = GetPtr(instance);
+            ExceptionUtils.ThrowIfNullPtr(ptr);
+            return ptr;
+        }
+
         ~GodotObject()
         {
             Dispose(false);
