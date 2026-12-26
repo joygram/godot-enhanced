@@ -10,8 +10,9 @@ public partial class FrameTest
         using var instance = script.New();
         using var gd = instance.As<Node2D>();
         using var cs = new Node2D();
+        using var spatialNode = new Node3D();
         using var method = new StringName("measure");
-        int[] counts = { 500000, 200000, 20000, 100000, 100000 };
+        int[] counts = { 500000, 200000, 20000, 100000, 100000, 200000, 20000 };
         var buffer = new int[counts[4]];
         for (int k = 0; k < counts.Length; k++)
         {
@@ -27,6 +28,7 @@ public partial class FrameTest
                     {
                         int[] data = null;
                         Vector2 v = default;
+                        Vector3 v3 = default;
                         long before = (long)OS.GetStaticMemoryUsage();
                         long bytes = GC.GetAllocatedBytesForCurrentThread();
                         ulong start = Time.GetTicksUsec();
@@ -44,6 +46,17 @@ public partial class FrameTest
                                 {
                                     cs.Position = new Vector2(i, 1);
                                     sum += (long)cs.Position.X;
+                                }
+                                break;
+                            case 5:
+                                for (int i = 0; i < n; i++) v3 += new Vector3(1, 2, 3);
+                                sum = (long)(v3.X + v3.Y + v3.Z);
+                                break;
+                            case 6:
+                                for (int i = 0; i < n; i++)
+                                {
+                                    spatialNode.Position = new Vector3(i, 1, 2);
+                                    sum += (long)spatialNode.Position.X;
                                 }
                                 break;
                             case 3:

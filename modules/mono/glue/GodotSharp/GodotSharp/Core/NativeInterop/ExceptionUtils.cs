@@ -281,6 +281,7 @@ namespace Godot.NativeInterop
             return variant->Type.ToString();
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static void ThrowIfNullPtr(IntPtr ptr, [CallerArgumentExpression("ptr")] string? paramName = null)
         {
             if (ptr == IntPtr.Zero)
@@ -293,6 +294,7 @@ namespace Godot.NativeInterop
         /// Engine builds can leave out methods, such as RenderingDevice access on the web.
         /// Only calling such a method fails, not the class that declares it.
         /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static void ThrowIfMethodUnavailable(IntPtr method)
         {
             if (method == IntPtr.Zero)

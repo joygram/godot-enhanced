@@ -87,6 +87,7 @@ namespace Godot
         /// </summary>
         public IntPtr NativeInstance => NativePtr;
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         internal static IntPtr GetPtr(GodotObject? instance)
         {
             if (instance == null)

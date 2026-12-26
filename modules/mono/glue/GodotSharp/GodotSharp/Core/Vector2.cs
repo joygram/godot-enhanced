@@ -764,6 +764,7 @@ namespace Godot
         /// </summary>
         /// <param name="x">The vector's X component.</param>
         /// <param name="y">The vector's Y component.</param>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public Vector2(real_t x, real_t y)
         {
             X = x;
@@ -789,11 +790,10 @@ namespace Godot
         /// <param name="left">The left vector.</param>
         /// <param name="right">The right vector.</param>
         /// <returns>The added vector.</returns>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static Vector2 operator +(Vector2 left, Vector2 right)
         {
-            left.X += right.X;
-            left.Y += right.Y;
-            return left;
+            return new Vector2 { X = left.X + right.X, Y = left.Y + right.Y };
         }
 
         /// <summary>
