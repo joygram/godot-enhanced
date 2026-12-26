@@ -267,7 +267,7 @@ namespace Godot.NativeInterop
 
             fixed (char* methodChars = p_mono_string)
             {
-                NativeFuncs.godotsharp_string_new_with_utf16_chars(out godot_string dest, methodChars);
+                NativeFuncs.godotsharp_string_new_with_utf16_length(out godot_string dest, methodChars, p_mono_string.Length);
                 return dest;
             }
         }

@@ -48,6 +48,7 @@
 #include "core/object/method_bind.h"
 #include "core/os/os.h"
 #include "core/string/string_name.h"
+#include "core/variant/variant_internal.h"
 #include "core/variant/variant_op.h"
 #include "core/variant/variant_parser.h"
 
@@ -97,7 +98,56 @@ static void xform_batch(const Transform &p_transform, const VectorType *p_src, V
 	}
 }
 
+// Resize constructs typed defaults. Populate their existing backing storage
+// instead of destroying them and allocating a second Variant per element.
+template <typename T>
+static Error append_math_values(Array *p_array, const void *p_data, int32_t p_count, Variant::Type p_type) {
+	const bool typed = p_array->is_typed();
+	ERR_FAIL_COND_V(typed && p_array->get_typed_builtin() != uint32_t(p_type), ERR_INVALID_PARAMETER);
+	const int old_size = p_array->size();
+	ERR_FAIL_COND_V(p_count > INT32_MAX - old_size, ERR_OUT_OF_MEMORY);
+	const Error err = p_array->resize(old_size + p_count);
+	if (err != OK) {
+		return err;
+	}
+	Variant *dest = &(*p_array)[old_size];
+	const T *src = static_cast<const T *>(p_data);
+	if (typed) {
+		for (int i = 0; i < p_count; ++i) {
+			VariantInternalAccessor<T>::set(&dest[i], src[i]);
+		}
+	} else {
+		for (int i = 0; i < p_count; ++i) {
+			dest[i] = src[i];
+		}
+	}
+	return OK;
+}
+
 extern "C" {
+
+Error godotsharp_array_append_math(Array *p_array, const void *p_data, int32_t p_count, int32_t p_type, int32_t p_stride) {
+	ERR_FAIL_COND_V(!p_data || p_count <= 0, ERR_INVALID_PARAMETER);
+	switch (p_type) {
+		case Variant::TRANSFORM2D:
+			ERR_FAIL_COND_V(p_stride != sizeof(Transform2D), ERR_INVALID_PARAMETER);
+			return append_math_values<Transform2D>(p_array, p_data, p_count, Variant::TRANSFORM2D);
+		case Variant::TRANSFORM3D:
+			ERR_FAIL_COND_V(p_stride != sizeof(Transform3D), ERR_INVALID_PARAMETER);
+			return append_math_values<Transform3D>(p_array, p_data, p_count, Variant::TRANSFORM3D);
+		case Variant::BASIS:
+			ERR_FAIL_COND_V(p_stride != sizeof(Basis), ERR_INVALID_PARAMETER);
+			return append_math_values<Basis>(p_array, p_data, p_count, Variant::BASIS);
+		case Variant::PROJECTION:
+			ERR_FAIL_COND_V(p_stride != sizeof(Projection), ERR_INVALID_PARAMETER);
+			return append_math_values<Projection>(p_array, p_data, p_count, Variant::PROJECTION);
+		case Variant::AABB:
+			ERR_FAIL_COND_V(p_stride != sizeof(AABB), ERR_INVALID_PARAMETER);
+			return append_math_values<AABB>(p_array, p_data, p_count, Variant::AABB);
+		default:
+			return ERR_INVALID_PARAMETER;
+	}
+}
 
 Variant::PTRBuiltInMethod godotsharp_math_method(int32_t p_type, const StringName *p_name, uint32_t p_hash) {
 	ERR_FAIL_COND_V(p_type < Variant::VECTOR2 || p_type > Variant::COLOR, nullptr);
@@ -911,6 +961,31 @@ void godotsharp_string_new_with_utf16_chars(String *r_dest, const char16_t *p_co
 	r_dest->append_utf16(p_contents);
 }
 
+// Managed strings already carry a UTF-16 length. Widen BMP text directly.
+// Keep Godot's BOM, surrogate and embedded null behavior on the general path.
+void godotsharp_string_new_with_utf16_length(String *r_dest, const char16_t *p_contents, int32_t p_length) {
+	memnew_placement(r_dest, String());
+	if (p_length <= 0) {
+		return;
+	}
+	if (p_contents[0] == 0xfeff || p_contents[0] == 0xfffe) {
+		r_dest->append_utf16(p_contents, p_length);
+		return;
+	}
+	ERR_FAIL_COND(r_dest->resize_uninitialized(int64_t(p_length) + 1) != OK);
+	char32_t *dest = r_dest->ptrw();
+	for (int i = 0; i < p_length; ++i) {
+		const char16_t c = p_contents[i];
+		if (c == 0 || (c & 0xf800) == 0xd800) {
+			r_dest->clear();
+			r_dest->append_utf16(p_contents, p_length);
+			return;
+		}
+		dest[i] = c;
+	}
+	dest[p_length] = 0;
+}
+
 // string_name.h
 
 void godotsharp_string_name_new_copy(StringName *r_dest, const StringName *p_src) {
@@ -1248,10 +1323,14 @@ bool godotsharp_dictionary_refill(const Dictionary *p_self, Array *p_scratch, bo
 
 	// Private contiguous storage. Detach once before writing the entire snapshot.
 	Variant *dest = &(*p_scratch)[0];
-	for (const KeyValue<Variant, Variant> &entry : *p_self) {
-		*dest++ = entry.key;
-		if (p_values) {
+	if (p_values) {
+		for (const KeyValue<Variant, Variant> &entry : *p_self) {
+			*dest++ = entry.key;
 			*dest++ = entry.value;
+		}
+	} else {
+		for (const KeyValue<Variant, Variant> &entry : *p_self) {
+			*dest++ = entry.key;
 		}
 	}
 	return true;
@@ -1847,6 +1926,8 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_basis_xform_batch,
 	(void *)godotsharp_projection_xform_batch,
 	(void *)godotsharp_math_method,
+	(void *)godotsharp_array_append_math,
+	(void *)godotsharp_string_new_with_utf16_length,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {

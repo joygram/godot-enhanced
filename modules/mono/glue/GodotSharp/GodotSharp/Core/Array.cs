@@ -609,6 +609,29 @@ namespace Godot.Collections
                 return;
             }
 
+            if (typeof(T) == typeof(Transform2D) || typeof(T) == typeof(Transform3D) ||
+                typeof(T) == typeof(Basis) || typeof(T) == typeof(Projection) || typeof(T) == typeof(Aabb))
+            {
+                var type = typeof(T) == typeof(Transform2D) ? Variant.Type.Transform2D :
+                    typeof(T) == typeof(Transform3D) ? Variant.Type.Transform3D :
+                    typeof(T) == typeof(Basis) ? Variant.Type.Basis :
+                    typeof(T) == typeof(Projection) ? Variant.Type.Projection : Variant.Type.Aabb;
+                var array = (godot_array)NativeValue;
+                unsafe
+                {
+                    ref T data = ref System.Runtime.InteropServices.MemoryMarshal.GetReference(span);
+                    fixed (byte* source = &Unsafe.As<T, byte>(ref data))
+                    {
+                        var error = NativeFuncs.godotsharp_array_append_math(ref array, source, span.Length,
+                            (int)type, Unsafe.SizeOf<T>());
+                        GC.KeepAlive(this);
+                        if (error != Error.Ok)
+                            throw new InvalidOperationException($"Cannot append {type} values: {error}");
+                    }
+                }
+                return;
+            }
+
             int oldCount = Count;
             if (Resize(checked(oldCount + span.Length)) != Error.Ok)
                 throw new InvalidOperationException("Failed to grow the native array.");
@@ -2116,7 +2139,7 @@ namespace Godot.Collections
                 for (int i = 0; i < count; i++)
                     Unsafe.Add(ref output, i) = VariantUtils.ConvertToPlane(items[i]);
             }
-            // Indirect math values are borrowed only during the copy. Writes still need native construction and rollback.
+            // Indirect math values are borrowed only during the copy. Writes use the native batch path.
             else if (typeof(T) == typeof(Transform2D))
             {
                 ref Transform2D output = ref Unsafe.As<T, Transform2D>(ref first);

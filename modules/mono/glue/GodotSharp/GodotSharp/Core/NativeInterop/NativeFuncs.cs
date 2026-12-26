@@ -660,5 +660,11 @@ namespace Godot.NativeInterop
             Vector4* source, Vector4* destination, int count, godot_bool inverse);
 
         internal static partial IntPtr godotsharp_math_method(int type, scoped in godot_string_name name, uint hash);
+
+        internal static partial Error godotsharp_array_append_math(scoped ref godot_array array,
+            void* data, int count, int type, int stride);
+
+        internal static partial void godotsharp_string_new_with_utf16_length(out godot_string destination,
+            char* contents, int length);
     }
 }
