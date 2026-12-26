@@ -681,6 +681,14 @@ namespace Godot.NativeInterop
 
         internal static partial delegate* unmanaged<IntPtr, void*, void> godotsharp_node_accessor(IntPtr method);
 
+        internal static partial int godotsharp_node2d_positions(ulong* ids, Vector2* values, int count, godot_bool write, godot_bool global);
+
+        internal static partial int godotsharp_node2d_transforms(ulong* ids, Transform2D* values, int count, godot_bool write, godot_bool global);
+
+        internal static partial int godotsharp_node3d_positions(ulong* ids, Vector3* values, int count, godot_bool write, godot_bool global);
+
+        internal static partial int godotsharp_node3d_transforms(ulong* ids, Transform3D* values, int count, godot_bool write, godot_bool global);
+
         internal static IntPtr ResolveNodeAccessor(IntPtr method)
         {
             if (AppContext.TryGetSwitch("Godot.UseGenericNodePtrcall", out bool generic) && generic)

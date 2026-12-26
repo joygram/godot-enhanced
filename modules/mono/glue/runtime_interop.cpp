@@ -48,6 +48,7 @@
 #include "core/object/class_db.h"
 #include "core/object/method_bind.h"
 #include "core/os/os.h"
+#include "core/os/thread.h"
 #include "core/string/string_name.h"
 #include "core/variant/variant_internal.h"
 #include "core/variant/variant_op.h"
@@ -127,6 +128,43 @@ static Error append_math_values(Array *p_array, const void *p_data, int32_t p_co
 		}
 	}
 	return OK;
+}
+
+// A setter may emit a synchronous notification that frees a later node.
+// Resolve IDs immediately before use, never retain borrowed pointers across calls.
+template <typename TNode, typename TValue, bool IsTransform>
+static int32_t node_transfer(const uint64_t *p_ids, TValue *p_values, int32_t p_count, bool p_write, bool p_global) {
+	if (!Thread::is_main_thread()) {
+		return -1;
+	}
+	for (int32_t i = 0; i < p_count; ++i) {
+		TNode *node = Object::cast_to<TNode>(ObjectDB::get_instance(ObjectID(p_ids[i])));
+		if (!node || (p_global && !node->is_inside_tree()) || (p_write ? !node->is_accessible_from_caller_thread() : !node->is_readable_from_caller_thread())) {
+			return i;
+		}
+		if constexpr (IsTransform) {
+			if (p_write) {
+				if (p_global) {
+					node->set_global_transform(p_values[i]);
+				} else {
+					node->set_transform(p_values[i]);
+				}
+			} else {
+				p_values[i] = p_global ? node->get_global_transform() : node->get_transform();
+			}
+		} else {
+			if (p_write) {
+				if (p_global) {
+					node->set_global_position(p_values[i]);
+				} else {
+					node->set_position(p_values[i]);
+				}
+			} else {
+				p_values[i] = p_global ? node->get_global_position() : node->get_position();
+			}
+		}
+	}
+	return p_count;
 }
 
 extern "C" {
@@ -623,6 +661,30 @@ float godotsharp_color_get_ok_hsl_l(const Color *p_self) {
 // on both desktop and wasm. Always call the actual node methods so thread
 // checks, lazy transforms, interpolation and notifications stay intact.
 using ge_node_accessor_func = void (*)(Object *, void *);
+
+int32_t godotsharp_node2d_positions(const uint64_t *p_ids, Vector2 *p_values, int32_t p_count, bool p_write, bool p_global) {
+	return node_transfer<Node2D, Vector2, false>(p_ids, p_values, p_count, p_write, p_global);
+}
+
+int32_t godotsharp_node2d_transforms(const uint64_t *p_ids, Transform2D *p_values, int32_t p_count, bool p_write, bool p_global) {
+	return node_transfer<Node2D, Transform2D, true>(p_ids, p_values, p_count, p_write, p_global);
+}
+
+int32_t godotsharp_node3d_positions(const uint64_t *p_ids, Vector3 *p_values, int32_t p_count, bool p_write, bool p_global) {
+#ifndef _3D_DISABLED
+	return node_transfer<Node3D, Vector3, false>(p_ids, p_values, p_count, p_write, p_global);
+#else
+	return -2;
+#endif
+}
+
+int32_t godotsharp_node3d_transforms(const uint64_t *p_ids, Transform3D *p_values, int32_t p_count, bool p_write, bool p_global) {
+#ifndef _3D_DISABLED
+	return node_transfer<Node3D, Transform3D, true>(p_ids, p_values, p_count, p_write, p_global);
+#else
+	return -2;
+#endif
+}
 
 ge_node_accessor_func godotsharp_node_accessor(MethodBind *p_bind) {
 	if (!p_bind) {
@@ -1990,6 +2052,10 @@ static const void *unmanaged_callbacks[]{
 	(void *)godotsharp_string_new_with_utf16_length,
 	(void *)godotsharp_binding_identity,
 	(void *)godotsharp_node_accessor,
+	(void *)godotsharp_node2d_positions,
+	(void *)godotsharp_node2d_transforms,
+	(void *)godotsharp_node3d_positions,
+	(void *)godotsharp_node3d_transforms,
 };
 
 const void **godotsharp::get_runtime_interop_funcs(int32_t &r_size) {
