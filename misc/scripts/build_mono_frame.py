@@ -64,6 +64,15 @@ renderer/rendering_method="gl_compatibility"
         raise RuntimeError("The SDK did not publish the GE API")
     # Fresh Chrome profile per run. Only cache identity matters for this fixture.
     (work / "publish/.dotnet-publish-manifest").write_text(work.name)
+    if args.generic_node_pack:
+        if args.generic_node_pack.resolve() == args.output.resolve():
+            raise ValueError("Comparison packs need distinct output paths")
+        (work / "project.godot").write_text(settings + "\n[probe]\ngeneric_node_ptrcall=true\n")
+        subprocess.run([
+            args.editor.resolve(), "--headless", "--path", work, "--script", "res://pack_mono_frame.gd",
+            "--", "res://publish", args.generic_node_pack.resolve(),
+        ], check=True)
+        (work / "project.godot").write_text(settings)
     subprocess.run([
         args.editor.resolve(), "--headless", "--path", work, "--script", "res://pack_mono_frame.gd",
         "--", "res://publish", args.output.resolve(),
@@ -75,6 +84,7 @@ if __name__ == "__main__":
     parser.add_argument("editor", type=Path)
     parser.add_argument("sdk")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--generic-node-pack", type=Path, help="Also pack the same assemblies with generic node dispatch")
     parser.add_argument("--benchmark", action="store_true")
     parser.add_argument("--threads", action="store_true")
     parser.add_argument("--missing-feature", action="store_true")

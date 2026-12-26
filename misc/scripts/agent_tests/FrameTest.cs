@@ -19,11 +19,15 @@ public partial class FrameTest : Node
     {
         if (Type.GetType("Mono.RuntimeStructs") == null && Type.GetType("Mono.Runtime") == null)
             throw new Exception("Expected Mono");
+        bool generic = ProjectSettings.HasSetting("probe/generic_node_ptrcall");
+        AppContext.SetSwitch("Godot.UseGenericNodePtrcall", generic);
         MatrixChecks.Run();
         CheckCollections();
         CheckMathBatches();
         CheckInterop();
         CheckDirectCalls();
+        VerifyNodeRoute(typeof(Node2D), generic);
+        VerifyNodeRoute(typeof(Node3D), generic);
         CheckDispatch();
         Dispatcher.SynchronizationContext.Post(_ => framePostRan = true, null);
         using var scriptValue = GetScript();
@@ -174,6 +178,26 @@ public partial class FrameTest : Node
             throw new Exception($"Math batch copy {typeof(T)}");
         if (!source[1].Equals(default(T)) || !source[2].Equals(value))
             throw new Exception($"Math batch append {typeof(T)}");
+    }
+
+    private static void VerifyNodeRoute(Type type, bool generic)
+    {
+        // Inspect the actual cached fields outside the timed region. Never
+        // report a comparison where the switch was set after initialization.
+        int resolved = 0;
+        foreach (var field in type.GetFields(System.Reflection.BindingFlags.Static |
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly))
+        {
+            if (field.Name.EndsWith("Accessor", StringComparison.Ordinal) &&
+                (IntPtr)field.GetValue(null) != IntPtr.Zero)
+                resolved++;
+        }
+        // Node2D inherits transform getters from CanvasItem. The interpolated
+        // Node3D getter uses the generic fallback in either configuration.
+        int expected = generic ? 0 : type == typeof(Node2D) ? 10 : 24;
+        if (resolved != expected)
+            throw new Exception($"Unexpected {type.Name} route {resolved} / {expected}");
+        GD.Print($"NODE_ROUTE {type.Name} {resolved}");
     }
 
     private static void CheckDirectCalls()

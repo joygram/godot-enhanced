@@ -172,6 +172,12 @@ def generated():
                 indices = [int(i) for i in re.findall(r"__args\[(\d+)\] = &", body)]
                 if not storage or indices != list(range(int(storage[1]))):
                     raise ValueError(f"Incomplete direct arguments in {path} {field}")
+            if path.stem in ("Node2D", "Node3D") and fields[field] in ("GetPosition", "SetPosition"):
+                operand = "&__result" if fields[field] == "GetPosition" else "__arg"
+                if (f"{field}Accessor = NativeFuncs.ResolveNodeAccessor({field});" not in code or
+                        f"{field}Accessor)(__self, {operand});" not in body or
+                        f"if ({field}Accessor != IntPtr.Zero)" not in body):
+                    raise ValueError(f"Missing cached native position accessor in {path} {field}")
             direct.add(field)
             expected_direct.discard((path.stem, fields[field]))
             yield path.stem, fields[field], "direct", "direct_ptrcall", 0, 0, 0

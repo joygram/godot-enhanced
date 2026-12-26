@@ -11,7 +11,7 @@
 <p align="center"><strong>The Godot you know. More power to build, playtest, and ship.</strong><br>
 <strong>Godot의 강점은 그대로. 게임 제작부터 출시까지 더 강력하게.</strong></p>
 
-<p align="center"><strong>GE 1.7.3 preview · 개발 중 · C# on desktop and Mono Web</strong><br>
+<p align="center"><strong>GE 1.7.4 preview · 개발 중 · C# on desktop and Mono Web</strong><br>
 <strong>41.7× faster C# dictionary traversal · 6.0× faster array traversal</strong><br>
 <strong>C# 사전 순회 41.7배 · 배열 순회 6.0배 빨라졌어요</strong><br>
 Windows x64 · GE 1.5 → 1.6 · .NET 11 · 1,024 items × 50<br>
@@ -66,7 +66,20 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 
 <a id="csharp-en"></a>
 
-### C# bindings in GE 1.7.3
+### C# bindings in GE 1.7.4
+
+[Mono Web node dispatch comparison](patches/ge-1.7.4-node.md) · Same engine and DLLs, 20,000 position writes and reads. Direct calls use cached C++ accessors. GD remains faster in these loops.
+
+| Template | Operation | GD ms | Generic C# ms | Direct C# ms | Time saved | Direct / GD time | Managed B |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ST | Node2D | 1.6750 | 2.8750 | 2.3900 | 16.9% | 1.43× | 0 |
+| ST | Node3D | 1.6800 | 2.7525 | 2.2200 | 19.3% | 1.32× | 0 |
+| MT | Node2D | 1.6450 | 3.6015 | 3.2055 | 11.0% | 1.95× | 0 |
+| MT | Node3D | 1.6155 | 3.3330 | 2.9705 | 10.9% | 1.84× | 0 |
+
+For development builds, use `Godot.NET.Sdk/4.8.0-ge.1.7.4` with the 1.7.4 editor and 1.7.4 Mono templates. Restore the packages and rebuild the game. The loader checks the version and binding identity inside `godotEnhancedSharp.dll`. Renaming a 1.6 DLL cannot make it compatible.
+
+#### GE 1.7.3 generated calls
 
 [Generated API dispatch and Web Mono results](patches/ge-1.7.3-dispatch.md) · 13,288 generated call sites now skip the shared C# forwarding stub. Node position timings fell 9.3–10.5% from the earlier measurements. Typed GDScript remained faster.
 
@@ -78,8 +91,6 @@ Godot Enhanced pairs **Godot 4.8** with **GDX**, a toolkit that lets Codex and C
 | Node3D threaded | 1.678 | 3.360 | 3.755 |
 
 [Web Mono vector and position measurements](patches/ge-web-vector-ab.md) · The managed candidate reduced elapsed time by 34–35% for Vector2 addition and 21–22% for Vector3 addition on fixed 1.7.0 templates. Typed GDScript remained faster in both tests.
-
-For development builds, use `Godot.NET.Sdk/4.8.0-ge.1.7.3` with the 1.7.3 editor and 1.7.3 Mono templates. Restore the packages and rebuild the game. The loader checks the version and binding identity inside `godotEnhancedSharp.dll`. Renaming a 1.6 DLL cannot make it compatible.
 
 [2D, 3D, shaders, lights and particles](patches/ge-render-comparison.md) · [2,048-node process loops and signal lifetime](patches/dotnet-binding-audit.md#current-ge-desktop-verification)
 
@@ -124,7 +135,7 @@ For repeated copies of a `PackedInt32Array`, allocate a large enough `int[]` onc
 
 In the [0.3.0 comparison](ENHANCED_HISTORY.md), Enhanced C# transferred **12.2 MB** versus **21.8 MB** for Unity WebGL. Unity reached the first screen sooner, **3.10 s** versus **4.44 s**. These are medians of three uncached runs of this game.
 
-**GE 1.7.3 C# Web uses Mono only.** Single-threaded and multithreaded templates are available for Debug and Release builds. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
+**GE 1.7.4 C# Web uses Mono only.** The 1.7.4 tests cover single-threaded and multithreaded Release templates. CoreCLR Web work is paused. [Binding benchmarks and runtime comparison](patches/dotnet-binding-audit.md)
 
 Standalone browser tests reproduced a gap in string comparison and hashing without Godot. [Runtime measurements](patches/dotnet-web-runtimes.md#runtime-isolation) · [Research TODO](TODO.md)
 
@@ -299,13 +310,17 @@ Godot Enhanced는 **Godot 4.8**에 게임 제작과 플레이 검증 도구 **GD
 
 <a id="csharp-ko"></a>
 
-### GE 1.7.3 C# 바인딩
+### GE 1.7.4 C# 바인딩
+
+[같은 빌드에서 비교한 노드 호출 시간](patches/ge-1.7.4-node.md) · Node2D 10개와 Node3D 24개 접근자가 C++ 함수를 직접 호출해요. 위치를 2만 번 쓰고 읽는 작업을 측정했고, GD가 여전히 빨랐어요.
+
+개발 빌드는 편집기와 Mono 템플릿을 모두 1.7.4로 맞추고 프로젝트에서 `Godot.NET.Sdk/4.8.0-ge.1.7.4`를 사용하세요. 패키지를 복원한 뒤 게임을 다시 빌드하세요. 런타임은 `godotEnhancedSharp.dll` 내부의 버전과 바인딩 식별자를 검사해요. 1.6 DLL의 파일명만 바꿔서는 사용할 수 없어요.
+
+#### GE 1.7.3 생성 코드
 
 [생성 코드 적용 범위와 웹 측정 결과](patches/ge-1.7.3-dispatch.md) · 13,288개 호출 지점에서 C# 중간 함수를 제거했어요. Node2D와 Node3D의 위치를 2만 회 쓰고 읽는 시간은 이전 측정보다 9.3~10.5% 줄었고, 같은 조건에서 GD가 여전히 빨랐어요. GPU 렌더링은 이 수치에 포함되지 않아요.
 
 [Mono 웹 벡터·노드 비교표](patches/ge-web-vector-ab.md) · 1.7.0 템플릿을 고정하고 관리 코드 변경을 비교했어요. Vector2 덧셈 시간은 34~35%, Vector3 덧셈 시간은 약 21% 줄었어요. 두 항목 모두 타입을 지정한 GDScript가 여전히 빨랐어요.
-
-개발 빌드는 편집기와 Mono 템플릿을 모두 1.7.3으로 맞추고 프로젝트에서 `Godot.NET.Sdk/4.8.0-ge.1.7.3`을 사용하세요. 패키지를 복원한 뒤 게임을 다시 빌드하세요. 런타임은 `godotEnhancedSharp.dll` 내부의 버전과 바인딩 식별자를 검사해요. 1.6 DLL의 파일명만 바꿔서는 사용할 수 없어요.
 
 [2D·3D 셰이더·조명·파티클 비교](patches/ge-render-comparison.md) · [노드 2,048개 처리와 시그널 수명 검사](patches/dotnet-binding-audit.md#current-ge-desktop-verification)
 
@@ -334,7 +349,7 @@ Windows x64 헤드리스에서 최적화한 .NET 11 코드로 측정한 중앙�
 
 [0.3.0 당시 측정](ENHANCED_HISTORY.md)에서 전송량은 Enhanced C# **12.2 MB**, Unity WebGL **21.8 MB**였어요. 첫 화면까지는 각각 **4.44초**, **3.10초**로 Unity가 빨랐어요. 같은 게임을 캐시 없이 세 번 실행한 중앙값이에요.
 
-**GE 1.7.3 C# 웹 빌드는 Mono만 사용해요.** 단일·멀티스레드 각각 Debug와 Release를 지원해요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
+**GE 1.7.4 C# 웹 빌드는 Mono만 사용해요.** 1.7.4에서는 단일·멀티스레드 Release 템플릿을 검증했어요. CoreCLR 웹은 개발과 배포를 보류했어요. [바인딩 최적화와 런타임 비교 결과](patches/dotnet-binding-audit.md)
 
 Godot 없이 같은 DLL을 브라우저에서 실행해도 문자열 비교와 해싱에서 성능 차이가 나타났어요. [런타임 단독 측정](patches/dotnet-web-runtimes.md#runtime-isolation) · [연구 TODO](TODO.md)
 
