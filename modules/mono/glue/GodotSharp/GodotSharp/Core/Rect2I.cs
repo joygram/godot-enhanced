@@ -84,8 +84,6 @@ namespace Godot
         /// </returns>
         public readonly Rect2I Intersection(Rect2I b)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IIntersection(this, b);
             Rect2I newRect = b;
 
             if (!Intersects(newRect))
@@ -112,8 +110,6 @@ namespace Godot
         /// </returns>
         public readonly bool Encloses(Rect2I b)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IEncloses(this, b);
             return b._position.X >= _position.X && b._position.Y >= _position.Y &&
                b._position.X + b._size.X <= _position.X + _size.X &&
                b._position.Y + b._size.Y <= _position.Y + _size.Y;
@@ -126,8 +122,6 @@ namespace Godot
         /// <returns>The expanded <see cref="Rect2I"/>.</returns>
         public readonly Rect2I Expand(Vector2I to)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IExpand(this, to);
             Rect2I expanded = this;
 
             Vector2I begin = expanded._position;
@@ -166,8 +160,6 @@ namespace Godot
         /// <returns>The center.</returns>
         public readonly Vector2I GetCenter()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IGetCenter(this);
             return _position + (_size / 2);
         }
 
@@ -181,8 +173,6 @@ namespace Godot
         /// <returns>The grown <see cref="Rect2I"/>.</returns>
         public readonly Rect2I Grow(int by)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IGrow(this, by);
             Rect2I g = this;
 
             g._position.X -= by;
@@ -206,8 +196,6 @@ namespace Godot
         /// <returns>The grown <see cref="Rect2I"/>.</returns>
         public readonly Rect2I GrowIndividual(int left, int top, int right, int bottom)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IGrowIndividual(this, left, top, right, bottom);
             Rect2I g = this;
 
             g._position.X -= left;
@@ -250,8 +238,6 @@ namespace Godot
         /// </returns>
         public readonly bool HasArea()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IHasArea(this);
             return _size.X > 0 && _size.Y > 0;
         }
 
@@ -265,8 +251,6 @@ namespace Godot
         /// </returns>
         public readonly bool HasPoint(Vector2I point)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IHasPoint(this, point);
             if (point.X < _position.X)
                 return false;
             if (point.Y < _position.Y)
@@ -288,8 +272,6 @@ namespace Godot
         /// <returns>A <see langword="bool"/> for whether or not they are intersecting.</returns>
         public readonly bool Intersects(Rect2I b)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IIntersects(this, b);
             if (_position.X >= b._position.X + b._size.X)
                 return false;
             if (_position.X + _size.X <= b._position.X)
@@ -309,8 +291,6 @@ namespace Godot
         /// <returns>The merged <see cref="Rect2I"/>.</returns>
         public readonly Rect2I Merge(Rect2I b)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Rect2IMerge(this, b);
             Rect2I newRect;
 
             newRect._position = b._position.Min(_position);

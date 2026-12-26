@@ -201,8 +201,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateDepthCorrection(bool flipY)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateDepthCorrection(flipY);
             return new Projection(
                 new Vector4(1, 0, 0, 0),
                 new Vector4(0, flipY ? -1 : 1, 0, 0),
@@ -219,8 +217,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateFitAabb(Aabb aabb)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateFitAabb(aabb);
             Vector3 min = aabb.Position;
             Vector3 max = aabb.Position + aabb.Size;
 
@@ -253,8 +249,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateForHmd(int eye, real_t aspect, real_t intraocularDist, real_t displayWidth, real_t displayToLens, real_t oversample, real_t zNear, real_t zFar)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateForHmd(eye, aspect, intraocularDist, displayWidth, displayToLens, oversample, zNear, zFar);
             real_t f1 = (intraocularDist * (real_t)0.5) / displayToLens;
             real_t f2 = ((displayWidth - intraocularDist) * (real_t)0.5) / displayToLens;
             real_t f3 = (displayWidth / (real_t)4.0) / displayToLens;
@@ -333,8 +327,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateFrustumAspect(real_t size, real_t aspect, Vector2 offset, real_t depthNear, real_t depthFar, bool flipFov)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateFrustumAspect(size, aspect, offset, depthNear, depthFar, flipFov);
             if (!flipFov)
             {
                 size *= aspect;
@@ -349,8 +341,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateLightAtlasRect(Rect2 rect)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateLightAtlasRect(rect);
             return new Projection(
                 new Vector4(rect.Size.X, 0, 0, 0),
                 new Vector4(0, rect.Size.Y, 0, 0),
@@ -372,8 +362,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateOrthogonal(real_t left, real_t right, real_t bottom, real_t top, real_t zNear, real_t zFar)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateOrthogonal(left, right, bottom, top, zNear, zFar);
             Projection proj = Projection.Identity;
             proj.X.X = (real_t)2.0 / (right - left);
             proj.W.X = -((right + left) / (right - left));
@@ -398,8 +386,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreateOrthogonalAspect(real_t size, real_t aspect, real_t zNear, real_t zFar, bool flipFov)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreateOrthogonalAspect(size, aspect, zNear, zFar, flipFov);
             if (!flipFov)
             {
                 size *= aspect;
@@ -420,8 +406,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreatePerspective(real_t fovyDegrees, real_t aspect, real_t zNear, real_t zFar, bool flipFov)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreatePerspective(fovyDegrees, aspect, zNear, zFar, flipFov);
             if (flipFov)
             {
                 fovyDegrees = GetFovy(fovyDegrees, (real_t)1.0 / aspect);
@@ -472,8 +456,6 @@ namespace Godot
         /// <returns>The created projection.</returns>
         public static Projection CreatePerspectiveHmd(real_t fovyDegrees, real_t aspect, real_t zNear, real_t zFar, bool flipFov, int eye, real_t intraocularDist, real_t convergenceDist)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionCreatePerspectiveHmd(fovyDegrees, aspect, zNear, zFar, flipFov, eye, intraocularDist, convergenceDist);
             if (flipFov)
             {
                 fovyDegrees = GetFovy(fovyDegrees, (real_t)1.0 / aspect);
@@ -518,8 +500,6 @@ namespace Godot
         /// <returns>The determinant calculated from this projection.</returns>
         public readonly real_t Determinant()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionDeterminant(this);
             return X.W * Y.Z * Z.Y * W.X - X.Z * Y.W * Z.Y * W.X -
                    X.W * Y.Y * Z.Z * W.X + X.Y * Y.W * Z.Z * W.X +
                    X.Z * Y.Y * Z.W * W.X - X.Y * Y.Z * Z.W * W.X -
@@ -540,8 +520,6 @@ namespace Godot
         /// <returns>The aspect ratio from this projection's viewport.</returns>
         public readonly real_t GetAspect()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionGetAspect(this);
             Vector2 vpHe = GetViewportHalfExtents();
             return vpHe.X / vpHe.Y;
         }
@@ -552,8 +530,6 @@ namespace Godot
         /// <returns>The horizontal field of view of this projection.</returns>
         public readonly real_t GetFov()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionGetFov(this);
             Plane rightPlane = new Plane(X.W - X.X, Y.W - Y.X, Z.W - Z.X, -W.W + W.X).Normalized();
             if (Z.X == 0 && Z.Y == 0)
             {
@@ -575,8 +551,6 @@ namespace Godot
         /// <returns>The vertical field of view of this projection.</returns>
         public static real_t GetFovy(real_t fovx, real_t aspect)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionGetFovy(fovx, aspect);
             return Mathf.RadToDeg(Mathf.Atan(aspect * Mathf.Tan(Mathf.DegToRad(fovx) * (real_t)0.5)) * (real_t)2.0);
         }
 
@@ -586,8 +560,6 @@ namespace Godot
         /// <returns>The level of detail factor for this projection.</returns>
         public readonly real_t GetLodMultiplier()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionGetLodMultiplier(this);
             if (IsOrthogonal())
             {
                 return GetViewportHalfExtents().X;
@@ -608,8 +580,6 @@ namespace Godot
         /// <returns>The number of pixels per meter.</returns>
         public readonly int GetPixelsPerMeter(int forPixelWidth)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (int)NativeMath.ProjectionGetPixelsPerMeter(this, forPixelWidth);
             Vector3 result = this * new Vector3(1, 0, -1);
 
             return (int)((result.X * (real_t)0.5 + (real_t)0.5) * forPixelWidth);
@@ -646,8 +616,6 @@ namespace Godot
         /// <returns>The half extents for this projection's far plane.</returns>
         public readonly Vector2 GetFarPlaneHalfExtents()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionGetFarPlaneHalfExtents(this);
             var res = GetProjectionPlane(Planes.Far).Intersect3(GetProjectionPlane(Planes.Right), GetProjectionPlane(Planes.Top));
             return res is null ? default : new Vector2(res.Value.X, res.Value.Y);
         }
@@ -659,8 +627,6 @@ namespace Godot
         /// <returns>The half extents for this projection's viewport plane.</returns>
         public readonly Vector2 GetViewportHalfExtents()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionGetViewportHalfExtents(this);
             var res = GetProjectionPlane(Planes.Near).Intersect3(GetProjectionPlane(Planes.Right), GetProjectionPlane(Planes.Top));
             return res is null ? default : new Vector2(res.Value.X, res.Value.Y);
         }
@@ -671,8 +637,6 @@ namespace Godot
         /// <returns>The distance beyond which positions are clipped.</returns>
         public readonly real_t GetZFar()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionGetZFar(this);
             return GetProjectionPlane(Planes.Far).D;
         }
 
@@ -682,8 +646,6 @@ namespace Godot
         /// <returns>The distance before which positions are clipped.</returns>
         public readonly real_t GetZNear()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.ProjectionGetZNear(this);
             return -GetProjectionPlane(Planes.Near).D;
         }
 
@@ -693,8 +655,6 @@ namespace Godot
         /// <returns>The flipped projection.</returns>
         public readonly Projection FlippedY()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionFlippedY(this);
             Projection proj = this;
             proj.Y = -proj.Y;
             return proj;
@@ -709,8 +669,6 @@ namespace Godot
         /// <returns>The adjusted projection.</returns>
         public readonly Projection PerspectiveZNearAdjusted(real_t newZNear)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionPerspectiveZnearAdjusted(this, newZNear);
             Projection proj = this;
             real_t zFar = GetZFar();
             real_t zNear = newZNear;
@@ -728,8 +686,6 @@ namespace Godot
         /// <returns>The offsetted projection.</returns>
         public readonly Projection JitterOffseted(Vector2 offset)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionJitterOffseted(this, offset);
             Projection proj = this;
             proj.W.X += offset.X;
             proj.W.Y += offset.Y;
@@ -743,8 +699,6 @@ namespace Godot
         /// <returns>The inverted projection.</returns>
         public readonly Projection Inverse()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionInverse(this);
             Projection proj = this;
             int i, j, k;
             Span<int> pvt_i = stackalloc int[4];
@@ -872,8 +826,6 @@ namespace Godot
         /// <returns>If the projection performs an orthogonal projection.</returns>
         public readonly bool IsOrthogonal()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ProjectionIsOrthogonal(this);
             return W.W == (real_t)1.0;
         }
 

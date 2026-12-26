@@ -16,7 +16,7 @@ public partial class NativeMathProbe : SceneTree
             new Rect2I(0, 0, 2, 2).GetCenter() != Vector2I.One ||
             new Aabb(Vector3.Zero, Vector3.One * 2).GetCenter() != Vector3.One ||
             new Color(1, 0, 0).ToRgba32() != 0xff0000ffu)
-            throw new Exception("Automatic native math results");
+            throw new Exception("Scalar math results");
         foreach (string methodName in new[] {
             "Vector2LengthSquared", "Vector2ILengthSquared", "Vector3Dot", "Vector3ILengthSquared",
             "Vector4Dot", "Vector4ILengthSquared", "Transform2DDeterminant", "Transform3DIsFinite",
@@ -25,14 +25,14 @@ public partial class NativeMathProbe : SceneTree
         {
             var cache = typeof(NativeMath).GetField("_" + methodName,
                 System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic);
-            if (cache == null || (IntPtr)cache.GetValue(null) == IntPtr.Zero)
-                throw new Exception($"Ordinary method bypassed native dispatch {methodName}");
+            if (cache == null || (IntPtr)cache.GetValue(null) != IntPtr.Zero)
+                throw new Exception($"Unexpected scalar native dispatch {methodName}");
         }
         if (new Vector2(0.5f, 2.5f).Round() != new Vector2(0, 2))
             throw new Exception("Midpoint rounding changed");
         try { Vector3.One.Clamp(2, 1); throw new Exception("Invalid bounds accepted"); }
         catch (ArgumentException) { }
-        GD.Print("AUTOMATIC_MATH_OK");
+        GD.Print("SCALAR_MATH_OK");
         var resolve = typeof(NativeMath).GetMethod("Resolve",
             System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         foreach (var (type, method, hash) in MathManifest.Methods)

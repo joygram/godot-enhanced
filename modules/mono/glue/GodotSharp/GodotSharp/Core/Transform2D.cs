@@ -206,8 +206,6 @@ namespace Godot
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public readonly real_t Determinant()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.Transform2DDeterminant(this);
             return (X.X * Y.Y) - (X.Y * Y.X);
         }
 
@@ -220,8 +218,6 @@ namespace Godot
         /// <returns>The transformed vector.</returns>
         public readonly Vector2 BasisXform(Vector2 v)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DBasisXform(this, v);
             return new Vector2(Tdotx(v), Tdoty(v));
         }
 
@@ -238,8 +234,6 @@ namespace Godot
         /// <returns>The inversely transformed vector.</returns>
         public readonly Vector2 BasisXformInv(Vector2 v)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DBasisXformInv(this, v);
             return new Vector2(X.Dot(v), Y.Dot(v));
         }
 
@@ -251,8 +245,6 @@ namespace Godot
         /// <returns>The interpolated transform.</returns>
         public readonly Transform2D InterpolateWith(Transform2D transform, real_t weight)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DInterpolateWith(this, transform, weight);
             return new Transform2D
             (
                 Mathf.LerpAngle(Rotation, transform.Rotation, weight),
@@ -271,8 +263,6 @@ namespace Godot
         /// <returns>The inverse matrix.</returns>
         public readonly Transform2D Inverse()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DInverse(this);
             Transform2D inv = this;
 
             // Swap
@@ -291,8 +281,6 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DIsFinite(this);
             return X.IsFinite() && Y.IsFinite() && Origin.IsFinite();
         }
 
@@ -303,8 +291,6 @@ namespace Godot
         /// <returns>The orthonormalized transform.</returns>
         public readonly Transform2D Orthonormalized()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DOrthonormalized(this);
             Transform2D ortho = this;
 
             Vector2 orthoX = ortho.X;
@@ -329,8 +315,6 @@ namespace Godot
         /// <returns>The rotated transformation matrix.</returns>
         public readonly Transform2D Rotated(real_t angle)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DRotated(this, angle);
             return new Transform2D(angle, new Vector2()) * this;
         }
 
@@ -343,8 +327,6 @@ namespace Godot
         /// <returns>The rotated transformation matrix.</returns>
         public readonly Transform2D RotatedLocal(real_t angle)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DRotatedLocal(this, angle);
             return this * new Transform2D(angle, new Vector2());
         }
 
@@ -357,8 +339,6 @@ namespace Godot
         /// <returns>The scaled transformation matrix.</returns>
         public readonly Transform2D Scaled(Vector2 scale)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DScaled(this, scale);
             Transform2D copy = this;
             copy.X *= scale;
             copy.Y *= scale;
@@ -375,8 +355,6 @@ namespace Godot
         /// <returns>The scaled transformation matrix.</returns>
         public readonly Transform2D ScaledLocal(Vector2 scale)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DScaledLocal(this, scale);
             Transform2D copy = this;
             copy.X *= scale;
             copy.Y *= scale;
@@ -402,8 +380,6 @@ namespace Godot
         /// <returns>The translated matrix.</returns>
         public readonly Transform2D Translated(Vector2 offset)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DTranslated(this, offset);
             Transform2D copy = this;
             copy.Origin += offset;
             return copy;
@@ -418,8 +394,6 @@ namespace Godot
         /// <returns>The translated matrix.</returns>
         public readonly Transform2D TranslatedLocal(Vector2 offset)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DTranslatedLocal(this, offset);
             Transform2D copy = this;
             copy.Origin += copy.BasisXform(offset);
             return copy;
@@ -693,8 +667,6 @@ namespace Godot
         /// <returns>Whether or not the matrices are approximately equal.</returns>
         public readonly bool IsEqualApprox(Transform2D other)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform2DIsEqualApprox(this, other);
             return X.IsEqualApprox(other.X) && Y.IsEqualApprox(other.Y) && Origin.IsEqualApprox(other.Origin);
         }
 

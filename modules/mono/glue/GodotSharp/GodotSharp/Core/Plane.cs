@@ -100,8 +100,6 @@ namespace Godot
         /// <returns>The shortest distance.</returns>
         public readonly real_t DistanceTo(Vector3 point)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.PlaneDistanceTo(this, point);
             return _normal.Dot(point) - _d;
         }
 
@@ -112,8 +110,6 @@ namespace Godot
         /// <value>Equivalent to <see cref="Normal"/> multiplied by <see cref="D"/>.</value>
         public readonly Vector3 GetCenter()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneGetCenter(this);
             return _normal * _d;
         }
 
@@ -126,8 +122,6 @@ namespace Godot
         /// <returns>A <see langword="bool"/> for whether or not the plane has the point.</returns>
         public readonly bool HasPoint(Vector3 point, real_t tolerance = Mathf.Epsilon)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneHasPoint(this, point, tolerance);
             real_t dist = _normal.Dot(point) - _d;
             return Mathf.Abs(dist) <= tolerance;
         }
@@ -219,8 +213,6 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneIsFinite(this);
             return _normal.IsFinite() && Mathf.IsFinite(D);
         }
 
@@ -231,8 +223,6 @@ namespace Godot
         /// <returns>A <see langword="bool"/> for whether or not the point is above the plane.</returns>
         public readonly bool IsPointOver(Vector3 point)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneIsPointOver(this, point);
             return _normal.Dot(point) > _d;
         }
 
@@ -242,8 +232,6 @@ namespace Godot
         /// <returns>A normalized version of the plane.</returns>
         public readonly Plane Normalized()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneNormalized(this);
             real_t len = _normal.Length();
 
             if (len == 0)
@@ -261,8 +249,6 @@ namespace Godot
         /// <returns>The projected point.</returns>
         public readonly Vector3 Project(Vector3 point)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneProject(this, point);
             return point - (_normal * DistanceTo(point));
         }
 
@@ -432,8 +418,6 @@ namespace Godot
         /// <returns>Whether or not the planes are approximately equal.</returns>
         public readonly bool IsEqualApprox(Plane other)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.PlaneIsEqualApprox(this, other);
             return _normal.IsEqualApprox(other._normal) && Mathf.IsEqualApprox(_d, other._d);
         }
 

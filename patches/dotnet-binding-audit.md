@@ -259,9 +259,7 @@ Error status = signal.Connect(handler, GodotObject.ConnectFlags.OneShot);
 
 NativeMath takes the receiver first for instance methods and requires explicit values for all arguments. Each generated method resolves its type, name and signature hash once and caches the native function address. The ptrcall ABI widens scalar floats to double and scalar integers to long. Math structs use the engine build's layout. String arguments and string or Variant results use the existing ownership helpers.
 
-The 369 entries cover registered methods on Vector2/3/4, their integer variants, Rect2, Rect2I, Transform2D, Transform3D, Basis, Projection, Quaternion, Plane, Aabb and Color. Operators, constructors, global utility functions and rendering server APIs are separate surfaces. Once native callbacks initialize, 299 ordinary C# methods across these 16 types automatically use the generated engine entry points. This includes 295 newly routed methods and the four previously connected Basis and Transform2D methods. Existing game code can keep calling direction.Dot(normal), direction.Cross(normal), Quaternion.Slerp and Projection.CreatePerspective. Standalone tools retain managed implementations before engine initialization.
-
-The 369 registry entries and 299 automatic routes measure different surfaces. NativeMath remains available for explicit calls. Some C# contracts require separate handling. For example, Vector2.Round retains .NET midpoint-to-even behavior and Vector3.Clamp still throws for reversed limits. Mathf and System.Math are outside this mapping. Calling a native function for a short operation adds a boundary crossing, so this mapping alone makes no speed guarantee. Prefer TransformBatch for arrays.
+The 369 entries cover registered methods on Vector2/3/4, their integer variants, Rect2, Rect2I, Transform2D, Transform3D, Basis, Projection, Quaternion, Plane, Aabb and Color. Operators, constructors, global utility functions and rendering server APIs are separate surfaces. Scalar calls such as direction.Dot(normal) and direction.Cross(normal) use inlineable managed math. The 295 automatic routes from 59cda39b16 were removed after measuring the regression below. The four pre-existing Basis and Transform2D native helpers remain. Explicit NativeMath calls read a cached pointer and only enter the lookup helper on a cache miss. Some C# contracts require separate handling. For example, Vector2.Round retains .NET midpoint-to-even behavior and Vector3.Clamp still throws for reversed limits. Mathf and System.Math are outside this mapping. Calling a native function for a short operation adds a boundary crossing, so this mapping alone makes no speed guarantee. Prefer TransformBatch for arrays.
 
 Transform2D and Transform3D array multiplication now uses the batch bridge in both directions. TransformBatch also accepts Basis with Vector3 and Projection with Vector4. It pins caller storage for one synchronous call, supports identical input/output and rejects partial overlap or short output. The inverse flag uses the right-multiplication convention, including transpose for Projection. Use an explicit affine inverse where required. Standalone math before engine initialization uses managed batch arithmetic.
 
@@ -297,4 +295,29 @@ Run MathTiming.cs as a headless SceneTree script in an optimized net11.0 GE proj
 
 With tiering off, JIT disassembly showed a YMM copy and three native Dot calls in the single-vector transform loop. The generated wrapper sets up a P/Invoke frame, calls Resolve and then calls the function pointer. A separate diagnostic run with DOTNET_EnableAVX=0 and tiering off reduced automatic transform time to 19.78 ns per vector. This indicates sensitivity to SIMD code generation. It does not isolate a particular CPU stall. No global runtime settings changed.
 
-Recommendation for release review: keep inline scalar math for the regressed cases and use the native batch path for contiguous transforms. The measured automatic build remains unchanged.
+Recommendation for release review: keep inline scalar math for the regressed cases and use the native batch path for contiguous transforms. The following recheck covers the implementation of that recommendation.
+
+
+## Scalar and batch recheck after the dispatch fix
+
+[Raw recheck samples](native-math-recheck.csv) · [Comparison runner](../misc/scripts/compare_math_routes.py)
+
+The same Windows host and .NET 11 desktop runtime ran three compatible Debug API assemblies against the rebuilt GE editor. Baseline uses the 16 math files from 3e5a88ef6b, automatic uses 59cda39b16 and fixed includes the cached lookup change. Each row reports median ns per item from 27 samples per build with default JIT settings.
+
+| Operation | Baseline | Automatic | Fixed |
+|---|---:|---:|---:|
+| Vector3.Dot | 0.7927 | 7.1651 | 0.8053 |
+| Vector3.Cross | 1.0445 | 14.3505 | 1.0441 |
+| Vector3.DistanceTo | 1.0426 | 8.2943 | 1.0456 |
+| Quaternion.Slerp | 13.9164 | 42.9363 | 13.9114 |
+| Transform3D times Vector3 | 1.5926 | 263.9248 | 1.5869 |
+| TransformBatch per vector | 1.3836 | 1.3775 | 1.3744 |
+| Explicit NativeMath.Vector3Dot | 6.9500 | 7.0446 | 6.2668 |
+
+The direct entry runs first to give it the same warmup on all variants. The Vector3Cross cache confirms the selected scalar route. The runner rotates process order over three cycles and repeats with tiered compilation disabled. With tiering off, single-vector transforms measured 272.6074 ns automatic and 1.5167 ns fixed. The fixed checksums matched baseline for every case. All 1,134 timed samples recorded zero calling-thread managed allocations. The large transform ratio describes recovery from a regression introduced by automatic dispatch. The original managed baseline is within 2% of the fixed path for each ordinary operation under default JIT settings. No web or whole-game timing is inferred.
+
+Run from the GE root with matching local packages and two archived godotEnhancedSharp.dll files. The runner takes the current assembly from bin/GodotSharp/Api/Debug.
+
+```powershell
+python misc/scripts/compare_math_routes.py bin/matrix/mathcompare/old/godotEnhancedSharp.dll bin/matrix/mathcompare/before/godotEnhancedSharp.dll patches/native-math-recheck.csv
+```

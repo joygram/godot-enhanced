@@ -37,6 +37,15 @@ public partial class MathTiming : SceneTree
             q[i] = new Quaternion(Vector3.Up, 0.01f + i * 0.001f);
         }
         GD.Print($"RUNTIME {System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription} {typeof(Vector3).Assembly.Location}");
+        // Run the direct entry first so automatic scalar calls cannot pre-warm its JIT tier.
+        Measure("explicit_dot", n * repeats, () =>
+        {
+            double sum = 0;
+            for (int j = 0; j < repeats; j++)
+                for (int i = 0; i < n; i++)
+                    sum += NativeMath.Vector3Dot(a[i], b[i]);
+            return sum;
+        });
         Measure("dot", n * repeats, () =>
         {
             double sum = 0;
@@ -45,8 +54,6 @@ public partial class MathTiming : SceneTree
                     sum += a[i].Dot(b[i]);
             return sum;
         });
-        var cache = typeof(NativeMath).GetField("_Vector3Dot", BindingFlags.Static | BindingFlags.NonPublic);
-        GD.Print("ROUTE " + ((IntPtr)cache.GetValue(null) == IntPtr.Zero ? "managed" : "native"));
         Measure("cross", n * repeats, () =>
         {
             double sum = 0;
@@ -58,6 +65,8 @@ public partial class MathTiming : SceneTree
                 }
             return sum;
         });
+        var cache = typeof(NativeMath).GetField("_Vector3Cross", BindingFlags.Static | BindingFlags.NonPublic);
+        GD.Print("ROUTE " + ((IntPtr)cache.GetValue(null) == IntPtr.Zero ? "managed" : "native"));
         Measure("distance", n * repeats, () =>
         {
             double sum = 0;

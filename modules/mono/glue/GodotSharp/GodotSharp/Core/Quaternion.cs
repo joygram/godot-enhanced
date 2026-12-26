@@ -113,8 +113,6 @@ namespace Godot
         /// <returns>The angle between the quaternions.</returns>
         public readonly real_t AngleTo(Quaternion to)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.QuaternionAngleTo(this, to);
             real_t dot = Dot(to);
             return Mathf.Acos(Mathf.Clamp(dot * dot * 2 - 1, -1, 1));
         }
@@ -140,8 +138,6 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized", nameof(b));
             }
 #endif
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionSphericalCubicInterpolate(this, b, preA, postB, weight);
 
             // Align flip phases.
             Quaternion fromQ = new Basis(this).GetRotationQuaternion();
@@ -211,8 +207,6 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized", nameof(b));
             }
 #endif
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionSphericalCubicInterpolateInTime(this, b, preA, postB, weight, bT, preAT, postBT);
 
             // Align flip phases.
             Quaternion fromQ = new Basis(this).GetRotationQuaternion();
@@ -263,15 +257,11 @@ namespace Godot
         /// <returns>The dot product.</returns>
         public readonly real_t Dot(Quaternion b)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.QuaternionDot(this, b);
             return (X * b.X) + (Y * b.Y) + (Z * b.Z) + (W * b.W);
         }
 
         public readonly Quaternion Exp()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionExp(this);
             Vector3 v = new Vector3(X, Y, Z);
             real_t theta = v.Length();
             v = v.Normalized();
@@ -284,15 +274,11 @@ namespace Godot
 
         public readonly real_t GetAngle()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.QuaternionGetAngle(this);
             return 2 * Mathf.Acos(W);
         }
 
         public readonly Vector3 GetAxis()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionGetAxis(this);
             if (Mathf.Abs(W) > 1 - Mathf.Epsilon)
             {
                 return new Vector3(X, Y, Z);
@@ -333,8 +319,6 @@ namespace Godot
                 throw new InvalidOperationException("Quaternion is not normalized.");
             }
 #endif
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionInverse(this);
             return new Quaternion(-X, -Y, -Z, W);
         }
 
@@ -345,8 +329,6 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionIsFinite(this);
             return Mathf.IsFinite(X) && Mathf.IsFinite(Y) && Mathf.IsFinite(Z) && Mathf.IsFinite(W);
         }
 
@@ -356,15 +338,11 @@ namespace Godot
         /// <returns>A <see langword="bool"/> for whether the quaternion is normalized or not.</returns>
         public readonly bool IsNormalized()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionIsNormalized(this);
             return Mathf.IsEqualApprox(LengthSquared(), 1, Mathf.Epsilon);
         }
 
         public readonly Quaternion Log()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionLog(this);
             Vector3 v = GetAxis() * GetAngle();
             return new Quaternion(v.X, v.Y, v.Z, 0);
         }
@@ -376,8 +354,6 @@ namespace Godot
         /// <value>Equivalent to <c>Mathf.Sqrt(LengthSquared)</c>.</value>
         public readonly real_t Length()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.QuaternionLength(this);
             return Mathf.Sqrt(LengthSquared());
         }
 
@@ -389,8 +365,6 @@ namespace Godot
         /// <value>Equivalent to <c>Dot(this)</c>.</value>
         public readonly real_t LengthSquared()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return (real_t)NativeMath.QuaternionLengthSquared(this);
             return Dot(this);
         }
 
@@ -400,8 +374,6 @@ namespace Godot
         /// <returns>The normalized quaternion.</returns>
         public readonly Quaternion Normalized()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionNormalized(this);
             return this / Length();
         }
 
@@ -426,8 +398,6 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized.", nameof(to));
             }
 #endif
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionSlerp(this, to, weight);
 
             // Calculate cosine.
             real_t cosom = Dot(to);
@@ -493,8 +463,6 @@ namespace Godot
                 throw new ArgumentException("Argument is not normalized", nameof(to));
             }
 #endif
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionSlerpni(this, to, weight);
 
             real_t dot = Dot(to);
 
@@ -642,8 +610,6 @@ namespace Godot
         /// <param name="eulerYXZ">Euler angles that the quaternion will be rotated by.</param>
         public static Quaternion FromEuler(Vector3 eulerYXZ)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionFromEuler(eulerYXZ);
             real_t halfA1 = eulerYXZ.Y * 0.5f;
             real_t halfA2 = eulerYXZ.X * 0.5f;
             real_t halfA3 = eulerYXZ.Z * 0.5f;
@@ -861,8 +827,6 @@ namespace Godot
         /// <returns>Whether or not the quaternions are approximately equal.</returns>
         public readonly bool IsEqualApprox(Quaternion other)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.QuaternionIsEqualApprox(this, other);
             return Mathf.IsEqualApprox(X, other.X) && Mathf.IsEqualApprox(Y, other.Y) && Mathf.IsEqualApprox(Z, other.Z) && Mathf.IsEqualApprox(W, other.W);
         }
 

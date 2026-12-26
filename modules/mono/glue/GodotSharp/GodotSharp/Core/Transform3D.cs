@@ -141,8 +141,6 @@ namespace Godot
         /// <returns>The inverse transformation matrix.</returns>
         public readonly Transform3D AffineInverse()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DAffineInverse(this);
             Basis basisInv = Basis.Inverse();
             return new Transform3D(basisInv, basisInv * -Origin);
         }
@@ -157,8 +155,6 @@ namespace Godot
         /// <returns>The interpolated transform.</returns>
         public readonly Transform3D InterpolateWith(Transform3D transform, real_t weight)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DInterpolateWith(this, transform, weight);
             Vector3 sourceScale = Basis.Scale;
             Quaternion sourceRotation = Basis.GetRotationQuaternion();
             Vector3 sourceLocation = Origin;
@@ -185,8 +181,6 @@ namespace Godot
         /// <returns>The inverse matrix.</returns>
         public readonly Transform3D Inverse()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DInverse(this);
             Basis basisTr = Basis.Transposed();
             return new Transform3D(basisTr, basisTr * -Origin);
         }
@@ -198,8 +192,6 @@ namespace Godot
         /// <returns>Whether this vector is finite or not.</returns>
         public readonly bool IsFinite()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DIsFinite(this);
             return Basis.IsFinite() && Origin.IsFinite();
         }
 
@@ -242,8 +234,6 @@ namespace Godot
         /// <returns>The orthonormalized transform.</returns>
         public readonly Transform3D Orthonormalized()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DOrthonormalized(this);
             return new Transform3D(Basis.Orthonormalized(), Origin);
         }
 
@@ -258,8 +248,6 @@ namespace Godot
         /// <returns>The rotated transformation matrix.</returns>
         public readonly Transform3D Rotated(Vector3 axis, real_t angle)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DRotated(this, axis, angle);
             return new Transform3D(new Basis(axis, angle), new Vector3()) * this;
         }
 
@@ -274,8 +262,6 @@ namespace Godot
         /// <returns>The rotated transformation matrix.</returns>
         public readonly Transform3D RotatedLocal(Vector3 axis, real_t angle)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DRotatedLocal(this, axis, angle);
             Basis tmpBasis = new Basis(axis, angle);
             return new Transform3D(Basis * tmpBasis, Origin);
         }
@@ -289,8 +275,6 @@ namespace Godot
         /// <returns>The scaled transformation matrix.</returns>
         public readonly Transform3D Scaled(Vector3 scale)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DScaled(this, scale);
             return new Transform3D(Basis.Scaled(scale), Origin * scale);
         }
 
@@ -303,8 +287,6 @@ namespace Godot
         /// <returns>The scaled transformation matrix.</returns>
         public readonly Transform3D ScaledLocal(Vector3 scale)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DScaledLocal(this, scale);
             Basis tmpBasis = Basis.FromScale(scale);
             return new Transform3D(Basis * tmpBasis, Origin);
         }
@@ -324,8 +306,6 @@ namespace Godot
         /// <returns>The translated matrix.</returns>
         public readonly Transform3D Translated(Vector3 offset)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DTranslated(this, offset);
             return new Transform3D(Basis, Origin + offset);
         }
 
@@ -338,8 +318,6 @@ namespace Godot
         /// <returns>The translated matrix.</returns>
         public readonly Transform3D TranslatedLocal(Vector3 offset)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DTranslatedLocal(this, offset);
             return new Transform3D(Basis, new Vector3
             (
                 Origin[0] + Basis.Row0.Dot(offset),
@@ -701,8 +679,6 @@ namespace Godot
         /// <returns>Whether or not the matrices are approximately equal.</returns>
         public readonly bool IsEqualApprox(Transform3D other)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.Transform3DIsEqualApprox(this, other);
             return Basis.IsEqualApprox(other.Basis) && Origin.IsEqualApprox(other.Origin);
         }
 

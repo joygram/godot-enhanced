@@ -309,8 +309,6 @@ namespace Godot
         /// <returns>This color blended over <paramref name="over"/>.</returns>
         public readonly Color Blend(Color over)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorBlend(this, over);
             Color res;
 
             float sa = 1.0f - over.A;
@@ -357,8 +355,6 @@ namespace Godot
         /// <returns>The darkened color.</returns>
         public readonly Color Darkened(float amount)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorDarkened(this, amount);
             Color res = this;
             res.R *= 1.0f - amount;
             res.G *= 1.0f - amount;
@@ -372,8 +368,6 @@ namespace Godot
         /// <returns>The inverted color.</returns>
         public readonly Color Inverted()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorInverted(this);
             return new Color(
                 1.0f - R,
                 1.0f - G,
@@ -390,8 +384,6 @@ namespace Godot
         /// <returns>The lightened color.</returns>
         public readonly Color Lightened(float amount)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorLightened(this, amount);
             Color res = this;
             res.R += (1.0f - res.R) * amount;
             res.G += (1.0f - res.G) * amount;
@@ -408,8 +400,6 @@ namespace Godot
         /// <returns>The resulting color of the interpolation.</returns>
         public readonly Color Lerp(Color to, real_t weight)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorLerp(this, to, weight);
             return new Color
             (
                 (float)Mathf.Lerp(R, to.R, weight),
@@ -427,8 +417,6 @@ namespace Godot
         /// <returns>The sRGB color.</returns>
         public readonly Color LinearToSrgb()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorLinearToSrgb(this);
             return new Color(
                 R < 0.0031308f ? 12.92f * R : (1.0f + 0.055f) * (float)Mathf.Pow(R, 1.0f / 2.4f) - 0.055f,
                 G < 0.0031308f ? 12.92f * G : (1.0f + 0.055f) * (float)Mathf.Pow(G, 1.0f / 2.4f) - 0.055f,
@@ -443,8 +431,6 @@ namespace Godot
         /// <returns>The color in linear color space.</returns>
         public readonly Color SrgbToLinear()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorSrgbToLinear(this);
             return new Color(
                 R < 0.04045f ? R * (1.0f / 12.92f) : (float)Mathf.Pow((R + 0.055f) * (float)(1.0 / (1.0 + 0.055)), 2.4f),
                 G < 0.04045f ? G * (1.0f / 12.92f) : (float)Mathf.Pow((G + 0.055f) * (float)(1.0 / (1.0 + 0.055)), 2.4f),
@@ -460,8 +446,6 @@ namespace Godot
         /// <returns>A <see langword="uint"/> representing this color in ABGR32 format.</returns>
         public readonly uint ToAbgr32()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return unchecked((uint)NativeMath.ColorToAbgr32(this));
             uint c = (byte)Math.Round(A * 255);
             c <<= 8;
             c |= (byte)Math.Round(B * 255);
@@ -481,8 +465,6 @@ namespace Godot
         /// <returns>A <see langword="ulong"/> representing this color in ABGR64 format.</returns>
         public readonly ulong ToAbgr64()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return unchecked((ulong)NativeMath.ColorToAbgr64(this));
             ulong c = (ushort)Math.Round(A * 65535);
             c <<= 16;
             c |= (ushort)Math.Round(B * 65535);
@@ -502,8 +484,6 @@ namespace Godot
         /// <returns>A <see langword="uint"/> representing this color in ARGB32 format.</returns>
         public readonly uint ToArgb32()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return unchecked((uint)NativeMath.ColorToArgb32(this));
             uint c = (byte)Math.Round(A * 255);
             c <<= 8;
             c |= (byte)Math.Round(R * 255);
@@ -523,8 +503,6 @@ namespace Godot
         /// <returns>A <see langword="ulong"/> representing this color in ARGB64 format.</returns>
         public readonly ulong ToArgb64()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return unchecked((ulong)NativeMath.ColorToArgb64(this));
             ulong c = (ushort)Math.Round(A * 65535);
             c <<= 16;
             c |= (ushort)Math.Round(R * 65535);
@@ -544,8 +522,6 @@ namespace Godot
         /// <returns>A <see langword="uint"/> representing this color in RGBA32 format.</returns>
         public readonly uint ToRgba32()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return unchecked((uint)NativeMath.ColorToRgba32(this));
             uint c = (byte)Math.Round(R * 255);
             c <<= 8;
             c |= (byte)Math.Round(G * 255);
@@ -565,8 +541,6 @@ namespace Godot
         /// <returns>A <see langword="ulong"/> representing this color in RGBA64 format.</returns>
         public readonly ulong ToRgba64()
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return unchecked((ulong)NativeMath.ColorToRgba64(this));
             ulong c = (ushort)Math.Round(R * 65535);
             c <<= 16;
             c |= (ushort)Math.Round(G * 65535);
@@ -875,8 +849,6 @@ namespace Godot
         /// <returns>The constructed color.</returns>
         public static Color FromHsv(float hue, float saturation, float value, float alpha = 1.0f)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorFromHsv(hue, saturation, value, alpha);
             if (saturation == 0)
             {
                 // Achromatic (gray)
@@ -995,8 +967,6 @@ namespace Godot
         /// <returns>The constructed color.</returns>
         public static Color FromOkHsl(float hue, float saturation, float lightness, float alpha = 1.0f)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorFromOkHsl(hue, saturation, lightness, alpha);
             return NativeFuncs.godotsharp_color_from_ok_hsl(hue, saturation, lightness, alpha);
         }
 
@@ -1008,8 +978,6 @@ namespace Godot
         /// <returns>The constructed color.</returns>
         public static Color FromRgbe9995(uint rgbe)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorFromRgbe9995(rgbe);
             float r = rgbe & 0x1ff;
             float g = (rgbe >> 9) & 0x1ff;
             float b = (rgbe >> 18) & 0x1ff;
@@ -1391,8 +1359,6 @@ namespace Godot
         /// <returns>Whether or not the colors are approximately equal.</returns>
         public readonly bool IsEqualApprox(Color other)
         {
-            if (NativeInterop.NativeFuncs.IsInitialized)
-                return NativeMath.ColorIsEqualApprox(this, other);
             return Mathf.IsEqualApprox(R, other.R) && Mathf.IsEqualApprox(G, other.G) && Mathf.IsEqualApprox(B, other.B) && Mathf.IsEqualApprox(A, other.A);
         }
 

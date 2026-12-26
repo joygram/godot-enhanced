@@ -1787,15 +1787,20 @@ namespace Godot;
 /// <summary>Explicit engine math entry points. Supply all native arguments.</summary>
 public static unsafe class NativeMath
 {
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
     private static nint Resolve(ref nint cache, int type, string method, uint hash)
     {
         nint ptr = System.Threading.Volatile.Read(ref cache);
-        if (ptr != 0)
-            return ptr;
+        return ptr != 0 ? ptr : ResolveCold(ref cache, type, method, hash);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static nint ResolveCold(ref nint cache, int type, string method, uint hash)
+    {
         if (!NativeFuncs.IsInitialized)
             throw new InvalidOperationException("Native math requires an initialized engine.");
         using var name = new StringName(method);
-        ptr = NativeFuncs.godotsharp_math_method(type, name.NativeValue.DangerousSelfRef, hash);
+        nint ptr = NativeFuncs.godotsharp_math_method(type, name.NativeValue.DangerousSelfRef, hash);
         if (ptr == 0)
             throw new MissingMethodException(method);
         System.Threading.Volatile.Write(ref cache, ptr);
