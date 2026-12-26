@@ -341,3 +341,11 @@ The synchronization context synchronizes producers with shutdown and drains a co
 Run the [integrated Mono check](engine-dispatch-review.md#integrated-mono-web-frame-check) with fresh fixture packs after rebuilding glue and assemblies. MONO_DISPATCH_OK covers reentrant callbacks with 2 and 40 arguments, forced collection, zero-argument invocation, captured and ignored signal arguments, scheduler ordering and disposed Send. MONO_WEB_FRAME_OK also requires completion of a deferred callback. The fixture uses the dummy audio driver. It does not test audio, concurrent producer stress, editor hot reload or unloading a script assembly. The binding audit checks for the argument owner guard on every generated vararg stub.
 
 2026-12-26 verification paired the rebuilt Release API with unchanged Mono engine templates at 999c30761d. All four engine configurations passed the normal and missing-feature browser checks (8/8). The audit resolved 1,597 of 1,597 generated stubs and matched 237 runtime, 34 editor and 43 managed callback slots.
+
+### Typed array math batches
+
+Array<T>.AddRange(ReadOnlySpan<T>) and CopyTo(Span<T>) now select the converter once per batch for bool, Vector2I, Vector3I, Vector4, Vector4I, Quaternion, Rect2, Rect2I and Plane. The copy path also reads Transform2D, Basis, Transform3D, Projection and Aabb directly through their typed converters. Creating the latter five still involves native construction per value. Object conversions retain the indexer fallback because constructing a managed wrapper may reenter user code.
+
+The Mono browser test requires MONO_MATH_BATCH_OK for all 14 types, including append to a nonempty array, default values, indexed reads and copying into a slice with sentinel elements. On 2026-12-26 the rebuilt Release API and engine templates 999c30761d passed all four positive and four missing-feature cases. These checks establish functional behavior only.
+
+Other recurring work remains. Mutable dictionary enumeration still snapshots keys and queries live values per step so deletion and replacement during iteration remain observable. CopyTo takes a pair snapshot when live updates are unnecessary. Generated varargs still copy the argument descriptors and construct a pointer table. Neither the pattern counts nor this test establish the relative cost of those paths.

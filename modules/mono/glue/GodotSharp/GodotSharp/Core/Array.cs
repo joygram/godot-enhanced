@@ -684,6 +684,87 @@ namespace Godot.Collections
                         items[oldCount + i] = VariantUtils.CreateFromColor(Unsafe.Add(ref source, i));
                     }
                 }
+                else if (typeof(T) == typeof(bool))
+                {
+                    ref bool source = ref Unsafe.As<T, bool>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromBool(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Vector2I))
+                {
+                    ref Vector2I source = ref Unsafe.As<T, Vector2I>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromVector2I(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Vector3I))
+                {
+                    ref Vector3I source = ref Unsafe.As<T, Vector3I>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromVector3I(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Vector4))
+                {
+                    ref Vector4 source = ref Unsafe.As<T, Vector4>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromVector4(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Vector4I))
+                {
+                    ref Vector4I source = ref Unsafe.As<T, Vector4I>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromVector4I(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Quaternion))
+                {
+                    ref Quaternion source = ref Unsafe.As<T, Quaternion>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromQuaternion(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Rect2))
+                {
+                    ref Rect2 source = ref Unsafe.As<T, Rect2>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromRect2(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Rect2I))
+                {
+                    ref Rect2I source = ref Unsafe.As<T, Rect2I>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromRect2I(Unsafe.Add(ref source, i));
+                    }
+                }
+                else if (typeof(T) == typeof(Plane))
+                {
+                    ref Plane source = ref Unsafe.As<T, Plane>(ref first);
+                    for (int i = 0; i < span.Length; i++)
+                    {
+                        items[oldCount + i].Dispose();
+                        items[oldCount + i] = VariantUtils.CreateFromPlane(Unsafe.Add(ref source, i));
+                    }
+                }
                 else
                 {
                     try
@@ -1980,6 +2061,91 @@ namespace Godot.Collections
                 ref Color output = ref Unsafe.As<T, Color>(ref first);
                 for (int i = 0; i < count; i++)
                     Unsafe.Add(ref output, i) = VariantUtils.ConvertToColor(items[i]);
+            }
+            else if (typeof(T) == typeof(bool))
+            {
+                ref bool output = ref Unsafe.As<T, bool>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToBool(items[i]);
+            }
+            else if (typeof(T) == typeof(Vector2I))
+            {
+                ref Vector2I output = ref Unsafe.As<T, Vector2I>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToVector2I(items[i]);
+            }
+            else if (typeof(T) == typeof(Vector3I))
+            {
+                ref Vector3I output = ref Unsafe.As<T, Vector3I>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToVector3I(items[i]);
+            }
+            else if (typeof(T) == typeof(Vector4))
+            {
+                ref Vector4 output = ref Unsafe.As<T, Vector4>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToVector4(items[i]);
+            }
+            else if (typeof(T) == typeof(Vector4I))
+            {
+                ref Vector4I output = ref Unsafe.As<T, Vector4I>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToVector4I(items[i]);
+            }
+            else if (typeof(T) == typeof(Quaternion))
+            {
+                ref Quaternion output = ref Unsafe.As<T, Quaternion>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToQuaternion(items[i]);
+            }
+            else if (typeof(T) == typeof(Rect2))
+            {
+                ref Rect2 output = ref Unsafe.As<T, Rect2>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToRect2(items[i]);
+            }
+            else if (typeof(T) == typeof(Rect2I))
+            {
+                ref Rect2I output = ref Unsafe.As<T, Rect2I>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToRect2I(items[i]);
+            }
+            else if (typeof(T) == typeof(Plane))
+            {
+                ref Plane output = ref Unsafe.As<T, Plane>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToPlane(items[i]);
+            }
+            // Indirect math values are borrowed only during the copy. Writes still need native construction and rollback.
+            else if (typeof(T) == typeof(Transform2D))
+            {
+                ref Transform2D output = ref Unsafe.As<T, Transform2D>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToTransform2D(items[i]);
+            }
+            else if (typeof(T) == typeof(Basis))
+            {
+                ref Basis output = ref Unsafe.As<T, Basis>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToBasis(items[i]);
+            }
+            else if (typeof(T) == typeof(Transform3D))
+            {
+                ref Transform3D output = ref Unsafe.As<T, Transform3D>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToTransform3D(items[i]);
+            }
+            else if (typeof(T) == typeof(Projection))
+            {
+                ref Projection output = ref Unsafe.As<T, Projection>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToProjection(items[i]);
+            }
+            else if (typeof(T) == typeof(Aabb))
+            {
+                ref Aabb output = ref Unsafe.As<T, Aabb>(ref first);
+                for (int i = 0; i < count; i++)
+                    Unsafe.Add(ref output, i) = VariantUtils.ConvertToAabb(items[i]);
             }
             else
             {

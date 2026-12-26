@@ -58,10 +58,10 @@ engine.startGame().catch(e => console.error('START_FAILED', e.stack));
                 raise RuntimeError("Browser reported an engine failure")
             if args.missing_feature and not any("Completed load for: 'res://main.tscn'" in line for line in logs):
                 raise RuntimeError("Scene loading stopped after the missing feature diagnostic")
-            if not args.missing_feature and not any("MONO_DISPATCH_OK" in line for line in logs):
-                raise RuntimeError("Missing Mono dispatch checks")
-            if not args.missing_feature and not any("MONO_COLLECTIONS_OK" in line for line in logs):
-                raise RuntimeError("Missing Mono collection checks")
+            if not args.missing_feature:
+                for required in ("MONO_DISPATCH_OK", "MONO_COLLECTIONS_OK", "MONO_MATH_BATCH_OK"):
+                    if not any(required in line for line in logs):
+                        raise RuntimeError(f"Missing check: {required}")
             if args.missing_feature == any("MONO_NATIVE_MATRIX_OK" in line for line in logs):
                 raise RuntimeError("Unexpected managed initialization state")
         finally:

@@ -12,6 +12,7 @@ public partial class FrameTest : Node
             throw new Exception("Expected Mono");
         MatrixChecks.Run();
         CheckCollections();
+        CheckMathBatches();
         CheckDispatch();
         AddChild(victim);
         victim.QueueFree();
@@ -111,6 +112,40 @@ public partial class FrameTest : Node
         using var captured = waiting.GetResult()[0];
         if (captured.AsString() != "signal") throw new Exception("Signal argument");
         GD.Print("MONO_DISPATCH_OK");
+    }
+
+    private static void CheckMathBatches()
+    {
+        CheckBatch(true);
+        CheckBatch(new Vector2I(-9, 11));
+        CheckBatch(new Vector3I(3, -2, 8));
+        CheckBatch(new Vector4(1, 2, -3, 4));
+        CheckBatch(new Vector4I(5, -6, 7, 8));
+        CheckBatch(new Quaternion(1, 2, 3, 4));
+        CheckBatch(new Rect2(2, -7, 18, 31));
+        CheckBatch(new Rect2I(-2, 7, 31, 18));
+        CheckBatch(new Plane(Vector3.Up, 9));
+        CheckBatch(new Transform2D(0.5f, new Vector2(7, 8)));
+        CheckBatch(Basis.Identity);
+        CheckBatch(new Transform3D(Basis.Identity, new Vector3(2, 3, 4)));
+        CheckBatch(Projection.Identity);
+        CheckBatch(new Aabb(Vector3.One, new Vector3(3, 4, 5)));
+        GD.Print("MONO_MATH_BATCH_OK");
+    }
+
+    private static void CheckBatch<[MustBeVariant] T>(T value) where T : struct, IEquatable<T>
+    {
+        var source = new Godot.Collections.Array<T>();
+        using var owner = (Godot.Collections.Array)source;
+        source.Add(value);
+        source.AddRange(new T[] { default, value });
+        var output = new T[5];
+        if (source.CopyTo(output.AsSpan(1, 3)) != 3 || !output[0].Equals(default(T)) ||
+            !output[1].Equals(value) || !output[2].Equals(default(T)) ||
+            !output[3].Equals(value) || !output[4].Equals(default(T)))
+            throw new Exception($"Math batch copy {typeof(T)}");
+        if (!source[1].Equals(default(T)) || !source[2].Equals(value))
+            throw new Exception($"Math batch append {typeof(T)}");
     }
 
     private static void CheckCollections()
