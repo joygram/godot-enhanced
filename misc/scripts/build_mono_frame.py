@@ -1,0 +1,67 @@
+"""Create a scratch Mono frame test pack from the local GE SDK and API."""
+import argparse
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[2]
+TESTS = Path(__file__).resolve().parent / "agent_tests"
+
+
+def build(args, work):
+    for name in ("FrameTest.cs", "MatrixChecks.cs", "pack_mono_frame.gd"):
+        shutil.copy(TESTS / name, work)
+    (work / "FrameTest.csproj").write_text(f"""<Project Sdk="Godot.NET.Sdk/{args.sdk}">
+<PropertyGroup>
+  <TargetFramework>net11.0</TargetFramework>
+  <OutputType>Exe</OutputType>
+  <EnableDynamicLoading>true</EnableDynamicLoading>
+  <InvariantGlobalization>true</InvariantGlobalization>
+  <PublishTrimmed>false</PublishTrimmed>
+</PropertyGroup>
+</Project>
+""")
+    (work / "Program.cs").write_text("{}\n")
+    (work / "main.tscn").write_text("""[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://FrameTest.cs" id="1"]
+[node name="Probe" type="Node"]
+script = ExtResource("1")
+""")
+    settings = """config_version=5
+_custom_features="dotnet"
+[application]
+config/name="FrameTest"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.8", "C#")
+[dotnet]
+project/assembly_name="FrameTest"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+"""
+    if args.missing_feature:
+        settings = settings.replace('_custom_features="dotnet"\n', "")
+    (work / "project.godot").write_text(settings)
+    subprocess.run([
+        "dotnet", "publish", "FrameTest.csproj", "-c", "ExportRelease", "-r", "browser-wasm",
+        "--self-contained", "true", "-p:UseMonoRuntime=true", "-p:GodotTargetPlatform=web",
+        f"-p:GodotWebThreads={str(args.threads).lower()}", "-o", "publish",
+    ], cwd=work, check=True)
+    shutil.copy(ROOT / "bin/GodotSharp/Api/Release/godotEnhancedSharp.dll", work / "publish")
+    # Fresh Chrome profile per run. Only cache identity matters for this fixture.
+    (work / "publish/.dotnet-publish-manifest").write_text(work.name)
+    subprocess.run([
+        args.editor.resolve(), "--headless", "--path", work, "--script", "res://pack_mono_frame.gd",
+        "--", "res://publish", args.output.resolve(),
+    ], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("editor", type=Path)
+    parser.add_argument("sdk")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--threads", action="store_true")
+    parser.add_argument("--missing-feature", action="store_true")
+    with tempfile.TemporaryDirectory(dir=ROOT / "bin", prefix="mono-frame-") as tmp:
+        build(parser.parse_args(), Path(tmp))

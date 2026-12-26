@@ -46,3 +46,25 @@ python misc/scripts/check_mono_matrix.py
 ```
 
 The first check uses a native-only GE build. Vulkan safe and separate modes cover callback ordering and re-registration, release of 130 retired groups' queued payloads, cancellation and repeated deletion, process group migration, shortcut removal and disable, viewport destruction and 2D/3D pixel output. The separate mode is experimental. The second check runs the managed math assembly under .NET 11 Mono browser-wasm in Node. It checks SIMD matrix results and standalone span fallbacks without an initialized engine. It cannot verify the native WASM callback table or renderer. These are correctness checks only.
+
+### Integrated Mono Web frame check
+
+A pack containing C# resources but missing the export feature `dotnet` previously reached the uninitialized `ScriptManagerBridge_AddScriptBridge` pointer. The browser reported a null function in `CSharpScript::reload`. Engine commit `999c30761d` returns `ERR_UNCONFIGURED` before clearing the reload flag. The script cannot run until the runtime is available. The negative test expects a diagnostic and no managed execution.
+
+Use the local GE SDK package feed, the matching Release API in `bin/GodotSharp/Api/Release`, .NET 11 WASM tools, a native GE editor, Python Playwright and installed Chrome. The fixture builds an ExportRelease game for both debug and release **engine** templates. It packages the local API DLL, bypasses editor export and uses a fresh browser profile. It does not check SDK distribution, editor export or cache upgrades.
+
+```powershell
+$editor = "bin/godot.windows.editor.x86_64.console.exe"
+$sdk = "4.8.0-ge.1.6.0"
+python misc/scripts/build_mono_frame.py $editor $sdk bin/st.pck
+python misc/scripts/build_mono_frame.py $editor $sdk bin/mt.pck --threads
+python misc/scripts/build_mono_frame.py $editor $sdk bin/no-runtime.pck --missing-feature
+# Set $template to the matching Mono template ZIP and $sha to its embedded engine revision.
+python misc/scripts/check_mono_frame.py $template bin/st.pck $sha
+# For threaded templates use bin/mt.pck in the previous command.
+python misc/scripts/check_mono_frame.py $template bin/no-runtime.pck $sha --missing-feature
+```
+
+The scene checks the Mono runtime, matrix transforms, native Vector3 dot product, one-shot signal removal, three distinct draw callbacks, queued node disposal and red canvas readback at (16, 16). A 3D box must render red on the first submitted frame and blue on both subsequent frames after the callback changes the shader uniform. The negative pack deliberately omits the feature, so the engine never loads its assemblies. WebGL in headless Chrome is a correctness check. Hardware GPU performance, sustained memory use and production gameplay are outside this fixture.
+
+2026-12-26 at engine revision `999c30761d`, DeukBuilder verified all four Mono templates. Single-thread debug, single-thread release, multithread debug and multithread release each passed both browser cases (8/8). Each valid pack printed `MONO_NATIVE_MATRIX_OK` and `MONO_WEB_FRAME_OK`. Each missing-feature pack reported the initialization failure and completed scene loading without executing managed code.
