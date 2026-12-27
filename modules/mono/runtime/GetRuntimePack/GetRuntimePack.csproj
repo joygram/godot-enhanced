@@ -89,7 +89,7 @@
   </Target>
 
   <ItemGroup Condition="'$(UseMonoRuntime)' == 'false'">
-    <Compile Remove="GodotSharpSignatures.g.cs" />
+    <Compile Remove="GodotSharpSignatures.g.cs;SqliteSignatures.cs" />
     <Compile Include="bin/coreclr/CoreSignatures.cs" />
   </ItemGroup>
   <Target Name="GodotCoreCLRCallbacks" BeforeTargets="_CoreCLRGenerateManagedToNative">
