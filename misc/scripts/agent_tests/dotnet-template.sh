@@ -11,7 +11,7 @@ suffix=""
 if [[ " $SCONS_ARGS " == *" threads=no "* ]]; then suffix=".nothreads"; fi
 runtime=mono
 name="godot.web.$target.wasm32$suffix.$runtime"
-python3 - "bin/$name.zip" "$(git rev-parse HEAD)" <<'PY'
+python3 - "bin/$name.zip" "$(git rev-parse HEAD)" "$SCONS_ARGS" <<'PY'
 import sys
 from zipfile import ZipFile
 from xml.etree import ElementTree
@@ -25,6 +25,10 @@ with ZipFile(sys.argv[1]) as archive:
         sys.exit("GE template binary binding mismatch")
     if sys.argv[2].encode() not in wasm:
         sys.exit("Web template does not match the requested commit")
+    if "module_sqlite_enabled=yes" in sys.argv[3].split():
+        for symbol in (b"e_sqlite3", b"sqlite3_open_v2", b"sqlite3_prepare_v2", b"sqlite3_step"):
+            if symbol not in wasm:
+                sys.exit(f"Missing managed SQLite import in Web template: {symbol.decode()}")
     if not archive.read("godot.js"):
         sys.exit("Missing Godot web loader")
 PY

@@ -53,6 +53,7 @@
 #include "core/os/os.h"
 #include "core/os/thread.h"
 #include "core/templates/local_vector.h"
+#include "modules/modules_enabled.gen.h"
 
 #ifdef UNIX_ENABLED
 #include <dlfcn.h>
@@ -74,6 +75,9 @@
 #include <mono/metadata/class.h>
 #include <mono/metadata/object.h>
 #include <mono/utils/mono-logger.h>
+#ifdef MODULE_SQLITE_ENABLED
+#include "web_sqlite.inc"
+#endif
 #endif
 
 GDMono *GDMono::singleton = nullptr;
@@ -691,6 +695,9 @@ godot_plugins_initialize_fn initialize_monovm_and_godot_plugins(bool &r_runtime_
 		setenv("MONO_GC_PARAMS", "nursery-size=1m", 1);
 	}
 	mono_wasm_load_runtime(GD_MONO_WASM_DEBUG_LEVEL, 3, appctx_keys, appctx_values);
+#ifdef MODULE_SQLITE_ENABLED
+	mono_dl_fallback_register(load_web_sqlite, lookup_web_sqlite_symbol, nullptr, nullptr);
+#endif
 
 	mono_trace_set_log_handler(gd_mono_wasm_log, nullptr);
 #ifdef GD_MONO_WASM_AOT
