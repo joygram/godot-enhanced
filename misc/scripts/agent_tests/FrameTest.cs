@@ -51,6 +51,16 @@ public partial class FrameTest : Node
             Code = "shader_type spatial; render_mode unshaded; uniform vec3 tint; void fragment() { ALBEDO = tint; }"
         };
         spatial.SetShaderParameter("tint", Vector3.Right);
+        const string tint = "tint";
+        using (StringName owned = tint)
+        {
+            if (spatial.GetShaderParameter(owned).AsVector3() != Vector3.Right)
+                throw new Exception("Shader parameter name mismatch");
+        }
+        string repeated = new string(tint.ToCharArray());
+        if (spatial.GetShaderParameter(in repeated).AsVector3() != Vector3.Right ||
+            spatial.GetShaderParameter(tint).AsVector3() != Vector3.Right)
+            throw new Exception("Shader parameter cache lifetime");
         AddChild(new MeshInstance3D { Mesh = new BoxMesh(), MaterialOverride = spatial });
         if (NativeMath.Vector3Dot(Vector3.One, Vector3.One) != 3)
             throw new Exception("Native dot mismatch");

@@ -3258,6 +3258,27 @@ Error BindingsGenerator::_generate_cs_method(const BindingsGenerator::TypeInterf
 			if (_can_use_node_accessor(p_itype, p_imethod, *return_type)) {
 				p_output << INDENT1 "private static readonly IntPtr " << method_bind_field << "Accessor = NativeFuncs.ResolveNodeAccessor(" << method_bind_field << ");\n";
 			}
+			// An in-string overload accepts literals while null/default still prefer
+			// the existing by-value StringName overload. Keep the original parameter names.
+			const bool material_param = p_itype.name == "ShaderMaterial" &&
+					(p_imethod.name == "set_shader_parameter" || p_imethod.name == "get_shader_parameter");
+			const bool instance_param = (p_itype.name == "CanvasItem" || p_itype.name == "GeometryInstance3D") &&
+					(p_imethod.name == "set_instance_shader_parameter" || p_imethod.name == "get_instance_shader_parameter");
+			if ((material_param || instance_param) && !p_imethod.is_compat && !p_imethod.is_internal && !p_imethod.is_deprecated) {
+				const bool setter = p_imethod.name.begins_with("set_");
+				const char *parameter = material_param ? "param" : "name";
+				p_output << MEMBER_BEGIN "/// <summary>Reuses the native shader parameter name for repeated string inputs.</summary>\n"
+						 << INDENT1 "public " << (setter ? "void " : "Variant ") << p_imethod.proxy_name
+						 << "(in string " << parameter << (setter ? ", Variant value" : "") << ")\n"
+						 << INDENT1 "{\n"
+						 << INDENT2 "StringName cached = StringName.GetShaderParameterName(" << parameter << ");\n"
+						 << INDENT2 << (setter ? "" : "Variant result = ") << p_imethod.proxy_name << "(cached" << (setter ? ", value" : "") << ");\n"
+						 << INDENT2 "global::System.GC.KeepAlive(cached);\n";
+				if (!setter) {
+					p_output << INDENT2 "return result;\n";
+				}
+				p_output << INDENT1 "}\n";
+			}
 			// Expose strongly typed batches for plain node properties only. Never
 			// reinterpret object, enum, resource or container ownership as raw data.
 			if (direct && !p_imethod.is_static && !p_imethod.is_compat && !p_imethod.is_internal && !p_imethod.is_deprecated &&

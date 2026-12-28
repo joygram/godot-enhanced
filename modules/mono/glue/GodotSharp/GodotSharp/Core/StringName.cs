@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using Godot.NativeInterop;
 
 #nullable enable
@@ -75,6 +76,17 @@ namespace Godot
                 DisposablesTracker.RegisterDisposable(this, ref _registration);
             }
         }
+
+        // Only generated shader calls borrow these names. Never expose a shared
+        // disposable through the public implicit conversion. Weak keys let dynamic
+        // names expire, while literals and reused string instances share one owner.
+        private static class ShaderParameterNames
+        {
+            internal static readonly ConditionalWeakTable<string, StringName> Cache = new();
+        }
+
+        internal static StringName GetShaderParameterName(string? name)
+            => ShaderParameterNames.Cache.GetValue(name ?? string.Empty, static key => new StringName(key));
 
         /// <summary>
         /// Converts a string to a <see cref="StringName"/>.
