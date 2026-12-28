@@ -344,63 +344,83 @@ namespace Godot.NativeInterop
 
         // We avoid the internal call if the stored type is the same we want.
 
+        // Match Variant::booleanize, _to_int and _to_float. Keep engine parsing
+        // and platform-specific out-of-range floating point conversions native.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool ConvertToBool(in godot_variant p_var)
-            => p_var.Type == Variant.Type.Bool ?
-                p_var.Bool.ToBool() :
-                NativeFuncs.godotsharp_variant_as_bool(p_var).ToBool();
+            => p_var.Type switch
+            {
+                Variant.Type.Bool => p_var.Bool.ToBool(),
+                Variant.Type.Int => p_var.Int != 0,
+                Variant.Type.Float => p_var.Float != 0,
+                Variant.Type.Nil => false,
+                _ => ConvertToBoolNative(p_var),
+            };
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static long ConvertToInt64(in godot_variant p_var)
+            => p_var.Type switch
+            {
+                Variant.Type.Int => p_var.Int,
+                Variant.Type.Bool => p_var.Bool.ToBool() ? 1 : 0,
+                Variant.Type.Float when p_var.Float >= long.MinValue && p_var.Float < -(double)long.MinValue
+                    => (long)p_var.Float,
+                Variant.Type.Float or Variant.Type.String => ConvertToInt64Native(p_var),
+                _ => 0,
+            };
+
+        // Keep the interop frame out of the inlined numeric path.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static long ConvertToInt64Native(in godot_variant p_var)
+            => NativeFuncs.godotsharp_variant_as_int(p_var);
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ConvertToBoolNative(in godot_variant p_var)
+            => NativeFuncs.godotsharp_variant_as_bool(p_var).ToBool();
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static double ConvertToFloat64Native(in godot_variant p_var)
+            => NativeFuncs.godotsharp_variant_as_float(p_var);
 
         public static char ConvertToChar(in godot_variant p_var)
-            => (char)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (char)ConvertToInt64(p_var);
 
         public static sbyte ConvertToInt8(in godot_variant p_var)
-            => (sbyte)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (sbyte)ConvertToInt64(p_var);
 
         public static short ConvertToInt16(in godot_variant p_var)
-            => (short)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (short)ConvertToInt64(p_var);
 
         public static int ConvertToInt32(in godot_variant p_var)
-            => (int)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
-
-        public static long ConvertToInt64(in godot_variant p_var)
-            => p_var.Type == Variant.Type.Int ? p_var.Int : NativeFuncs.godotsharp_variant_as_int(p_var);
+            => (int)ConvertToInt64(p_var);
 
         public static byte ConvertToUInt8(in godot_variant p_var)
-            => (byte)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (byte)ConvertToInt64(p_var);
 
         public static ushort ConvertToUInt16(in godot_variant p_var)
-            => (ushort)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (ushort)ConvertToInt64(p_var);
 
         public static uint ConvertToUInt32(in godot_variant p_var)
-            => (uint)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (uint)ConvertToInt64(p_var);
 
         public static ulong ConvertToUInt64(in godot_variant p_var)
-            => (ulong)(p_var.Type == Variant.Type.Int ?
-                p_var.Int :
-                NativeFuncs.godotsharp_variant_as_int(p_var));
+            => (ulong)ConvertToInt64(p_var);
 
         public static float ConvertToFloat32(in godot_variant p_var)
-            => (float)(p_var.Type == Variant.Type.Float ?
-                p_var.Float :
-                NativeFuncs.godotsharp_variant_as_float(p_var));
+            => (float)ConvertToFloat64(p_var);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static double ConvertToFloat64(in godot_variant p_var)
-            => p_var.Type == Variant.Type.Float ?
-                p_var.Float :
-                NativeFuncs.godotsharp_variant_as_float(p_var);
+            => p_var.Type == Variant.Type.Float ? p_var.Float : CoerceToFloat64(p_var);
+
+        private static double CoerceToFloat64(in godot_variant p_var)
+            => p_var.Type switch
+            {
+                Variant.Type.Bool => p_var.Bool.ToBool() ? 1 : 0,
+                Variant.Type.Int => p_var.Int,
+                Variant.Type.String => ConvertToFloat64Native(p_var),
+                _ => 0,
+            };
 
         public static Vector2 ConvertToVector2(in godot_variant p_var)
             => p_var.Type == Variant.Type.Vector2 ?

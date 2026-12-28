@@ -453,6 +453,10 @@ def main():
     import sys
 
     parser = argparse.ArgumentParser(description="Builds all Godot .NET solutions")
+    parser.add_argument(
+        "--editor-ready-to-run", metavar="RID",
+        help="Precompile the editor GodotSharp API for a desktop runtime identifier (e.g. win-x64).",
+    )
     parser.add_argument("--godot-output-dir", type=str, required=True)
     parser.add_argument(
         "--dev-debug",
@@ -500,6 +504,28 @@ def main():
         args.no_deprecated,
         args.werror,
     )
+    if exit_code == 0 and args.editor_ready_to_run:
+        # Keep portable packages and export assemblies independent of the editor RID.
+        import shutil
+        import tempfile
+
+        project = os.path.join(module_dir, "glue/GodotSharp/GodotSharp/GodotSharp.csproj")
+        api = os.path.join(output_dir, "GodotSharp", "Api", "Debug")
+        with tempfile.TemporaryDirectory(dir=api) as staging:
+            properties = [
+                "/restore", "/t:Publish", "/p:Configuration=Debug", "/p:GeneratePackageOnBuild=false",
+                "/p:RuntimeIdentifier=" + args.editor_ready_to_run, "/p:SelfContained=false",
+                "/p:PublishReadyToRun=true", "/p:PublishDir=" + os.path.abspath(staging),
+            ]
+            if args.precision == "double":
+                properties.append("/p:GodotFloat64=true")
+            if args.no_deprecated:
+                properties.append("/p:GodotNoDeprecated=true")
+            if args.werror:
+                properties.append("/p:TreatWarningsAsErrors=true")
+            exit_code = run_msbuild(msbuild_tool, sln=project, chdir_to=module_dir, msbuild_args=properties)
+            if exit_code == 0:
+                shutil.copy2(os.path.join(staging, "godotEnhancedSharp.dll"), api)
     sys.exit(exit_code)
 
 

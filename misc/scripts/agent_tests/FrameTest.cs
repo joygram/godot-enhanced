@@ -22,6 +22,7 @@ public partial class FrameTest : Node
         bool generic = ProjectSettings.HasSetting("probe/generic_node_ptrcall");
         AppContext.SetSwitch("Godot.UseGenericNodePtrcall", generic);
         MatrixChecks.Run();
+        CheckScalarConversions();
         CheckCollections();
         CheckMathBatches();
         CheckInterop();
@@ -270,6 +271,30 @@ public partial class FrameTest : Node
         }
         if (total != 9) throw new Exception("Frozen dictionary");
         GD.Print("MONO_INTEROP_OK");
+    }
+
+    private static void CheckScalarConversions()
+    {
+        const double upper = -(double)long.MinValue;
+        Variant[] samples = {
+            default, true, false, -1L, 0L, long.MaxValue, long.MinValue, -2.75, 0.0, -0.0, 1.25,
+            double.NaN, double.PositiveInfinity, double.NegativeInfinity, Math.BitDecrement(upper),
+            upper, -upper, Math.BitDecrement(-upper), "123.75", Vector2.One, Colors.Red,
+        };
+        foreach (var value in samples)
+        {
+            using var raw = value.CopyNativeVariant();
+            long integer = NativeFuncs.godotsharp_variant_as_int(raw);
+            double real = NativeFuncs.godotsharp_variant_as_float(raw);
+            bool flag = NativeFuncs.godotsharp_variant_as_bool(raw).ToBool();
+            if (value.AsInt64() != integer || value.As<long>() != integer ||
+                value.AsInt32() != (int)integer || value.AsUInt64() != (ulong)integer ||
+                !value.AsDouble().Equals(real) || !value.AsSingle().Equals((float)real) ||
+                value.AsBool() != flag || value.As<bool>() != flag)
+                throw new Exception($"Scalar conversion mismatch for {value.VariantType}");
+            value.Dispose();
+        }
+        GD.Print("MONO_SCALAR_CONVERSIONS_OK");
     }
 
     private static void CheckCollections()

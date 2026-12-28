@@ -10,6 +10,11 @@
    ./modules/mono/build_scripts/build_assemblies.py --godot-output-dir ./bin
    ```
 
+For a desktop editor, append `--editor-ready-to-run win-x64` to step 3,
+using the editor's runtime identifier. This precompiles the Debug API DLL
+to reduce first-use JIT work at the cost of a larger file. NuGet packages
+and exported games keep their portable assemblies.
+
 The paths specified in these examples assume the command is being run from
 the Godot source root.
 
