@@ -122,6 +122,14 @@ public partial class FrameTest
             throw new Exception("Accepted incorrect property receiver");
         }
         catch (InvalidOperationException) { }
+        try
+        {
+            CanvasItem.SetVisibleBatch(new[] { ids2[0], ids3[0] }, visibility);
+            throw new Exception("Accepted incorrect property receiver");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("index 1", StringComparison.Ordinal)) { }
+        if (a.Visible) throw new Exception("Lost valid prefix before receiver type change");
+        a.Visible = true;
         GD.Print("MONO_PROPERTY_BATCH_OK");
         trigger.SetNotifyLocalTransform(true);
         trigger.Victim = a;

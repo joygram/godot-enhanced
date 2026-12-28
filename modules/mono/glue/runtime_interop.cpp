@@ -175,11 +175,23 @@ static int32_t node_property_batch(MethodBind *p_method, const uint64_t *p_ids, 
 		return -3;
 	}
 	const StringName owner = p_method->get_instance_class();
+	// Only native type metadata survives callbacks. Revalidate on every type change.
+	const GDType *checked_type = nullptr;
 	for (int32_t i = 0; i < p_count; ++i, p_data += sizeof(TStorage)) {
 		uint64_t id;
 		memcpy(&id, p_ids + i, sizeof(id));
 		Node *node = Object::cast_to<Node>(ObjectDB::get_instance(ObjectID(id)));
-		if (!node || !node->is_class(owner) || (p_write ? !node->is_accessible_from_caller_thread() : !node->is_readable_from_caller_thread())) {
+		if (!node) {
+			return i;
+		}
+		const GDType &type = node->get_gdtype();
+		if (&type != checked_type) {
+			if (!type.get_name_hierarchy().has(owner)) {
+				return i;
+			}
+			checked_type = &type;
+		}
+		if (p_write ? !node->is_accessible_from_caller_thread() : !node->is_readable_from_caller_thread()) {
 			return i;
 		}
 		// Never cache a node pointer across callbacks or iterations.
