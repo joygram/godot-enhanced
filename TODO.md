@@ -90,6 +90,11 @@
 기능 검사 명령은 `python misc/scripts/check_native_bindings.py bin/godot.windows.editor.x86_64.mono.console.exe --correctness-only`이다. 네이티브 테이블 232개와 일치하는 에디터 및 C# 어셈블리가 필요하다. 이전 템플릿과의 혼용을 피한다.
 
 <!-- release-optimizations:start -->
+## GE 1.8.0 C# 바인딩
+
+- [x] [Windows 성능 비교](patches/ge-1.8.0-csharp.md)에서 셰이더 이름 재사용과 문자열 변환의 시간 및 관리 할당 확인
+- [x] 유니코드 512건, 스칼라 경계값, 동적 이름 회수, 노드 삭제 후 중단 및 SDK 버전 불일치 검증
+
 ## C# 웹 런타임 성능
 
 [측정 방법과 판정 기준](patches/dotnet-web-runtimes.md#runtime-isolation) · [실행별 결과](patches/dotnet-web-runtime-trials.csv)
