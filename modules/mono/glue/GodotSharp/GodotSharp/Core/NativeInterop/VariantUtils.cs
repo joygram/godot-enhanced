@@ -521,23 +521,22 @@ namespace Godot.NativeInterop
         public static GodotObject ConvertToGodotObject(in godot_variant p_var)
             => InteropUtils.UnmanagedGetManaged(ConvertToGodotObjectPtr(p_var));
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public static string ConvertToString(in godot_variant p_var)
-        {
-            switch (p_var.Type)
+            => p_var.Type switch
             {
-                case Variant.Type.Nil:
-                    return ""; // Otherwise, Variant -> String would return the string "Null"
-                case Variant.Type.String:
-                {
-                    // We avoid the internal call if the stored type is the same we want.
-                    return Marshaling.ConvertStringToManaged(p_var.String);
-                }
-                default:
-                {
-                    using godot_string godotString = NativeFuncs.godotsharp_variant_as_string(p_var);
-                    return Marshaling.ConvertStringToManaged(godotString);
-                }
-            }
+                Variant.Type.Nil => string.Empty,
+                Variant.Type.String => Marshaling.ConvertStringToManaged(p_var.String),
+                Variant.Type.Bool => p_var.Bool.ToBool() ? "true" : "false",
+                Variant.Type.Int => p_var.Int.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                _ => ConvertToStringNative(p_var),
+            };
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string ConvertToStringNative(in godot_variant p_var)
+        {
+            using godot_string text = NativeFuncs.godotsharp_variant_as_string(p_var);
+            return Marshaling.ConvertStringToManaged(text);
         }
 
         public static godot_string_name ConvertToNativeStringName(scoped in godot_variant p_var)

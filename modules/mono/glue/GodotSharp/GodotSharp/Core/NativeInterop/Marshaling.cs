@@ -1,6 +1,7 @@
 #pragma warning disable CA1707 // Identifiers should not contain underscores
 
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Godot.Collections;
 using Array = System.Array;
@@ -272,19 +273,51 @@ namespace Godot.NativeInterop
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static unsafe string ConvertStringToManaged(in godot_string p_string)
         {
-            if (p_string.Buffer == IntPtr.Zero)
+            int size = p_string.Size;
+            if (size <= 1)
                 return string.Empty;
 
-            const int SizeOfChar32 = 4;
-            byte* bytes = (byte*)p_string.Buffer;
-            int size = p_string.Size;
-            if (size == 0)
-                return string.Empty;
-            size -= 1; // zero at the end
-            int sizeInBytes = checked(size * SizeOfChar32);
-            return System.Text.Encoding.UTF32.GetString(bytes, sizeInBytes);
+            var scalars = new ReadOnlySpan<uint>((void*)p_string.Buffer, size - 1);
+            return scalars.Length <= 128 ? DecodeShortString(scalars) : DecodeLongString(scalars);
+        }
+
+        // One pass for short strings, with at most 512 bytes of stack storage.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static string DecodeShortString(ReadOnlySpan<uint> scalars)
+        {
+            Span<char> buffer = stackalloc char[scalars.Length * 2];
+            int written = DecodeScalars(buffer, scalars);
+            return new string(buffer[..written]);
+        }
+
+        private static string DecodeLongString(ReadOnlySpan<uint> scalars)
+        {
+            int units = scalars.Length;
+            foreach (uint scalar in scalars)
+            {
+                if (scalar > char.MaxValue && System.Text.Rune.IsValid(scalar))
+                    units = checked(units + 1);
+            }
+            return string.Create(units, scalars, static (output, input) => DecodeScalars(output, input));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        private static int DecodeScalars(Span<char> output, ReadOnlySpan<uint> scalars)
+        {
+            int index = 0;
+            foreach (uint scalar in scalars)
+            {
+                if (scalar <= char.MaxValue && !char.IsSurrogate((char)scalar))
+                    output[index++] = (char)scalar;
+                else if (System.Text.Rune.TryCreate(scalar, out var rune))
+                    index += rune.EncodeToUtf16(output[index..]);
+                else
+                    output[index++] = (char)System.Text.Rune.ReplacementChar.Value;
+            }
+            return index;
         }
 
         // Callable

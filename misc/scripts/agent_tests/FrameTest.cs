@@ -23,6 +23,7 @@ public partial class FrameTest : Node
         AppContext.SetSwitch("Godot.UseGenericNodePtrcall", generic);
         MatrixChecks.Run();
         CheckScalarConversions();
+        CheckStringConversions();
         CheckCollections();
         CheckMathBatches();
         CheckInterop();
@@ -281,6 +282,28 @@ public partial class FrameTest : Node
         }
         if (total != 9) throw new Exception("Frozen dictionary");
         GD.Print("MONO_INTEROP_OK");
+    }
+
+    private static void CheckStringConversions()
+    {
+        foreach (string text in new[] {
+            "", "한글", "a\u0301", "🌙달빛", "\U00010000\U0010ffff",
+            new string('한', 127) + "🌙", new string('한', 128) + "🌙",
+            new string('a', 4096) + "🎮끝",
+        })
+        {
+            using Variant value = text;
+            if (value.AsString() != text || value.As<string>() != text)
+                throw new Exception($"String roundtrip failed at length {text.Length}");
+        }
+        foreach (Variant value in new Variant[] { true, false, 0L, -1L, long.MinValue, long.MaxValue })
+        {
+            using var raw = value.CopyNativeVariant();
+            using var native = NativeFuncs.godotsharp_variant_as_string(raw);
+            if (value.AsString() != Marshaling.ConvertStringToManaged(native))
+                throw new Exception("Scalar string conversion differs from engine");
+        }
+        GD.Print("MONO_STRING_CONVERSIONS_OK");
     }
 
     private static void CheckScalarConversions()
